@@ -52,7 +52,15 @@ th{color:var(--sub);font-weight:600;font-size:12px}
 .why div{padding:3px 0}
 .tag{font-size:11px;padding:0 6px;border-radius:6px;background:#f1f4f9;color:var(--sub);margin-left:6px}
 .foot{margin-top:28px;padding-top:14px;border-top:1px solid var(--line);font-size:12px;color:var(--sub)}
+  .xv{font-size:12px;min-width:640px}
+  .xv th,.xv td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+  .xv th{font-weight:600;color:var(--sub);font-size:11.5px}
+  .xv td .mini{font-size:10.5px;color:var(--sub)}
+  .xv-wrap{page-break-inside:avoid}
 @media (max-width:640px){
+  .xv{min-width:0;font-size:11px;table-layout:fixed}
+  .xv th,.xv td{padding:5px 4px;white-space:normal;word-break:break-all}
+  .xv th:nth-child(4),.xv td:nth-child(4){display:none}
   .wrap{padding:18px 14px 44px}
   h1{font-size:20px}
   .lead{font-size:12px;line-height:1.6}
@@ -163,6 +171,27 @@ ${row("忌音", s => (s.cantHit || []).length ? `<span style="color:#a2540a">${e
 <td class="mini">${fmtDup(s.dup)}</td><td class="sc">${s.total.toFixed(3)}</td></tr>`;
     });
     h += `</tbody></table></div>`;
+    // P27 候选横评：一页并排看完，给家人一起挑
+    const xvRow = s => {
+      const cs = [...s.given].map(c => MAP[c] || { c: c, w: "" });
+      const weak = cs.some(c => (c.l || "S") !== "S");
+      const isGen = ctx.gen && s.given.indexOf(ctx.gen) >= 0;
+      const p = s.parts || {};
+      const clTxt = s.cl && s.cl.length ? (s.cl.some(t => t.indexOf("同音") >= 0) ? "黏连" : "略像") : "";
+      return `<tr><td class="sc">${s.total.toFixed(3)}</td><td><b>${esc(s.name)}</b></td>
+<td>${cs.map(c => `${esc(c.c)}<span class="mini">${esc(c.w || "—")}</span>`).join("·")}</td>
+<td class="mini">${s.wuge.人格}/${s.wuge.地格}/${s.wuge.总格}</td>
+<td>${esc(s.sancai)}</td><td class="mini">${(p.phonetic == null ? "—" : p.phonetic.toFixed(2))}</td>
+<td class="mini">${clTxt ? `<span style="color:#3145a5">${clTxt}</span>` : "—"}</td>
+<td class="mini">${fmtDup(s.dupChar != null ? s.dupChar : s.dup)}</td>
+<td class="mini">${weak ? '<span style="color:#a2540a">补位</span>' : ""}${isGen ? '<span style="color:#5b6b8c">·辈分</span>' : ""}</td></tr>`;
+    };
+    h += `<div class="xv-wrap">
+<div class="mini" style="font-weight:600;color:var(--ink);margin:16px 0 4px">候选横评（${list.length} 名并排看，打印时单独一页）</div>
+<div class="tw"><table class="xv"><thead><tr><th>分</th><th>姓名</th><th>字义五行</th><th>五格 人/地/总</th><th>三才</th><th>顺口</th><th>连读</th><th>同名/年</th><th>标记</th></tr></thead>
+<tbody>${list.map(xvRow).join("")}</tbody></table></div>
+<div class="mini">标记列：「补位」＝名字里有 S 层之外的字（A/B 层，能看但不算精挑）；「辈分」＝含家长指定的辈分字。连读只提示、不进分（见「这些分数怎么来的」第 8 条）。</div>
+</div>`;
     if (list.blockedCount) {
       h += `<div class="mini" style="margin-top:8px">已整名剔除 ${list.blockedCount} 个谐音踩雷组合（${(list.blockedSample || []).map(b => `${b.name}→${b.word}`).join("、")}…），剔除不降权。</div>`;
     }
@@ -199,6 +228,7 @@ ${row("忌音", s => (s.cantHit || []).length ? `<span style="color:#a2540a">${e
   <div><b>5. 顺口度是算出来的，不是感觉。</b>只吃声母／韵母／声调：三音节平仄全交替 +0.16、全同 −0.20；相邻同调 −0.07、上声连读 −0.06（要变调）；字间双声／叠韵各 −0.09、同音节 −0.25；去声收尾 +0.06、上声收尾 −0.05；末字韵母开口（含 a/o/e）+0.08、细音 −0.03；全名鼻音连缀 −0.05。基线 0.60，每条加减都在「逐个看」里列出来。</div>
   <div><b>6. 同名人数只是量级。</b>「同名/年」＝同龄同名约几人（另有「同音族」＝听起来一样，子涵＝梓涵＝紫涵，按音节族求和、不分声调），用 2020 年公安部姓名报告的用字热度 + 百家姓人口占比估，误差约 ±2—3 倍；它只做提醒，不进总分。老名字（张伟、王芳这类）会被低估；「同音/年」按音节族求和，只算名池内的同音字，池外的同音字没算（偏低）。${prov ? `本次按 <b>${prov}</b> 省姓氏集中度调整过（省榜姓氏按省/国占比放大，榜外姓氏按剩余份额统一缩放），省级数据年份与口径见数据文件，量级参考。` : "默认全国口径。"}</div>
   <div><b>7. 证据档位。</b>A 说文本义明确／B 通行字书本义明确／C 仅常用义可推／D 弃权（无定向）。D 档不参与五行契合的分子，只按 0.15 的中性值存在。</div>
+  <div><b>8. 姓名连读只提示、不进分。</b>姓与名首字同音节（陈辰 chén chén、李丽 lǐ lì）、同声母同调、或全名三字同调，只在候选表打「连读」标、在详情说一句。不给权重有三个理由：顺口度里本来就有「同音节 −0.25」；粤语 陈 can4／辰 san4 根本不同音；叠字小名本身合法。与谐音踩雷分开——踩雷整名剔除，连读照常排名。</div>
 </div>`;
 
     h += `<div class="foot">由「起名助手 · 精算版」生成　·　${stamp}　·　字库 1,223 字（S/A/B 三层）　·　引擎 ${esc(prof.version || "")}　·　辩证参考，最终由家长决定</div>`;
@@ -267,6 +297,7 @@ ${row("忌音", s => (s.cantHit || []).length ? `<span style="color:#a2540a">${e
       wuge: { 天格: o.w[0], 人格: o.w[1], 地格: o.w[2], 外格: o.w[3], 总格: o.w[4] },
       sancai: o.c, tones: o.o, renWx: o.r, parts: o.p,
       cant: o.k, cantHit: o.h, dualHit: o.d, dup: o.dp, dupChar: o.dc, dupSound: o.ds,
+      cl: (o.p && o.p.cl) || null,
       euph: o.eu ? { score: o.eu[0], pattern: o.eu[1], notes: o.eu[2] || [] } : null
     }));
     list.blockedCount = p.bl[0];

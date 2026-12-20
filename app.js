@@ -421,6 +421,23 @@
     const x = Math.log10(Math.min(e, 1e6) / 5) / Math.log10(200 / 5);
     return Math.round(w * Math.max(0, Math.min(1, x)) * 10000) / 10000;
   }
+  /* P36 区间版爆款降权：把 [y0,y1] 整个压进曲线取平均。N 必须与 Python PEN_N 相同、同序取点 */
+  const PEN_N = 64;
+  function dupPenIv(y0, y1, w) {
+    if (!w) return 0;
+    const a = y0 > 0 ? y0 : 1e-6;
+    if (!(y1 > a)) return dupPen(a, w);
+    if (y1 <= 5) return 0;
+    if (a >= 200) return Math.round(w * 10000) / 10000;
+    const la = Math.log10(a), lb = Math.log10(y1), den = Math.log10(200 / 5);
+    let acc = 0;
+    for (let i = 0; i < PEN_N; i++) {
+      const e = Math.pow(10, la + (lb - la) * (i + 0.5) / PEN_N);
+      const x = (Math.log10(Math.min(e, 1e6)) - Math.log10(5)) / den;
+      acc += Math.max(0, Math.min(1, x));
+    }
+    return Math.round(w * acc / PEN_N * 10000) / 10000;
+  }
 
   function dupLevel(v) {
     return v < 0.5 ? "极少" : v < 3 ? "少见" : v < 15 ? "正常" : v < 50 ? "偏多" : v < 200 ? "多" : "爆款";
@@ -559,7 +576,9 @@
       // 官方实测优先：新生儿榜命中就用实测人数，没有实测才退回模型
       const dupChar = (anc && anc.kind === "nb") ? anc.perYear : dupModel;
       const dupE = dupMode === "sound" ? soundRisk(surname, a.c, b.c, opt.prov) : dupChar;
-      const dPen = dupPen(dupE, opt.dupW || 0);
+      // P36：char 口径按区间平均扣（同音族的误差结构不同，仍按点值，不硬套）
+      const ivNow = ivOf(surname, a.c, b.c, opt.prov);
+      const dPen = dupMode === "sound" ? dupPen(dupE, opt.dupW || 0) : dupPenIv(ivNow.year[0], ivNow.year[1], opt.dupW || 0);
       const col = (opt.nat === 0) ? { score: 1, hits: [] } : colloc(a, b);
       let total = Wt.element * element + Wt.coverage * coverage + Wt.phonetic * ph +
         Wt.quality * quality + Wt.shape * shapeFin + Wt.rarity * comfort + Wt.taste * taste +
@@ -577,7 +596,7 @@
         dupChar: dupChar,
         dupModel: dupModel,
         sage: soundAgeOf(a.c + b.c),
-        iv: ivOf(surname, a.c, b.c, opt.prov),
+        iv: ivNow,
         anc: anc,
         dupSound: soundRisk(surname, a.c, b.c, opt.prov),
         dupMult: provMult(surname, opt.prov),
@@ -657,5 +676,5 @@
   }
 
   global.APP = { generate, wuge, sancai: sancaiOf, toneOf, shuli, normWeights, MAP, clash, colloc,
-    dupRisk, soundRisk, dupPen, dupLevel, fmtDup, provMult, famOf, euphN, anchorOf, soundAgeOf, ivOf };
+    dupRisk, soundRisk, dupPen, dupLevel, fmtDup, provMult, famOf, euphN, anchorOf, soundAgeOf, ivOf, dupPenIv };
 })(typeof window !== "undefined" ? window : globalThis);

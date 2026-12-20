@@ -233,14 +233,14 @@ ${row("忌音", s => (s.cantHit || []).length ? `<span style="color:#a2540a">${e
 
     // 候选表
     h += `<h2>${ctx.compare && list.length > 1 ? "三" : "二"}、候选（按综合分排序）</h2>
-<div class="mini" style="margin-bottom:6px">打分权重：五行 ${(0.40 * rest).toFixed(2)}／喜用覆盖 ${(0.15 * rest).toFixed(2)}／雅度 ${(0.13 * rest).toFixed(2)}／顺口 ${(0.12 * rest).toFixed(2)}／字质 ${(0.07 * rest).toFixed(2)}／字形 ${(0.07 * rest).toFixed(2)}／稀缺 ${(0.04 * rest).toFixed(2)}／搭配 ${(0.05 * rest).toFixed(2)}／粤语方言 ${dialect.toFixed(2)}${dual ? "　·　音韵路 V2.2 并表已开（旁证）" : "　·　音韵路并表已关"}${(ctx.dupW || 0) ? `　·　爆款降权 −${ctx.dupW.toFixed(2)}（同名 5/年 起扣、200/年 扣满）` : "　·　爆款降权 关"}</div>
+<div class="mini" style="margin-bottom:6px">打分权重：五行 ${(0.40 * rest).toFixed(2)}／喜用覆盖 ${(0.15 * rest).toFixed(2)}／雅度 ${(0.13 * rest).toFixed(2)}／顺口 ${(0.12 * rest).toFixed(2)}／字质 ${(0.07 * rest).toFixed(2)}／字形 ${(0.07 * rest).toFixed(2)}／稀缺 ${(0.04 * rest).toFixed(2)}／搭配 ${(0.05 * rest).toFixed(2)}／粤语方言 ${dialect.toFixed(2)}${dual ? "　·　音韵路 V2.2 并表已开（旁证）" : "　·　音韵路并表已关"}${(ctx.dupW || 0) ? `　·　爆款降权 −${ctx.dupW.toFixed(2)}（同名 5/年 起扣、200/年 扣满；按区间平均扣，不是按点值一刀切）` : "　·　爆款降权 关"}</div>
 <div class="tw"><table class="cand"><thead><tr><th>#</th><th>姓名</th><th>五格（天/人/地/外/总）</th><th>三才</th><th>调型</th><th>${ctx.dupMode === "sound" ? "同音/年" : "同名/年（区间）"}</th><th>分</th></tr></thead><tbody>`;
     list.forEach((s, i) => {
       const w = s.wuge;
       h += `<tr><td>${i + 1}</td><td><b>${esc(s.name)}</b></td>
 <td class="mini">${w.天格}/${w.人格}/${w.地格}/${w.外格}/${w.总格}</td>
 <td>${esc(s.sancai)}</td><td class="mini">${s.tones.join("-")}</td>
-<td class="mini">${fmtDup(s.dup)}</td><td class="sc">${s.total.toFixed(3)}</td></tr>`;
+<td class="mini">${ctx.dupMode === "sound" ? fmtDup(s.dupSound != null ? s.dupSound : s.dup) : (ivYr(s, ctx.surname) || fmtDup(s.dup))}</td><td class="sc">${s.total.toFixed(3)}</td></tr>`;
     });
     h += `</tbody></table></div>`;
     // P27 候选横评：一页并排看完，给家人一起挑
@@ -537,7 +537,7 @@ ${row("忌音", s => (s.cantHit || []).length ? `<span style="color:#a2540a">${e
     <div class="row" style="margin-top:3mm">
       <span>调型 ${esc((s.tones || []).join("-"))}</span>
       <span>顺口 <b>${p.phonetic == null ? "—" : p.phonetic.toFixed(2)}</b></span>
-      <span>同名约 ${esc(fmtDup(s.dupChar != null ? s.dupChar : s.dup))}/年（${esc(global.APP ? APP.dupLevel(s.dupChar != null ? s.dupChar : s.dup) : "")}）</span>
+      <span>同名 ${esc(ivYr(s, ctx.surname) || fmtDup(s.dupChar != null ? s.dupChar : s.dup))}/年（${esc(global.APP ? APP.dupLevel(s.dupChar != null ? s.dupChar : s.dup) : "")}）</span>
       ${(s.cl || (s.clash && s.clash.items && s.clash.items.length)) ? `<span>连读 ${s.cl && s.cl.some(t => t.indexOf("同音") >= 0) ? "黏连（已提示，不建议）" : "略像"}</span>` : ""}
     </div>
   </div>

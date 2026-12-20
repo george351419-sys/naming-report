@@ -15,6 +15,11 @@
   const CONF = { A: "A 说文本义明确", B: "B 通行字书本义明确", C: "C 仅常用义可推", D: "D 弃权" };
   const SHARE_BASE = "https://george351419-sys.github.io/naming-report/";
 
+  function fmtDup(v) {
+    if (v == null) return "—";
+    return v < 0.1 ? "<0.1" : v < 10 ? v.toFixed(1) : String(Math.round(v));
+  }
+
   function esc(s) {
     return String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   }
@@ -62,8 +67,8 @@ th{color:var(--sub);font-weight:600;font-size:12px}
   .cand td{border:0;padding:0}
   .cand td:nth-child(1){width:22px;color:var(--sub);font-size:12px}
   .cand td:nth-child(2){flex:1;font-size:15px;white-space:nowrap}
-  .cand td:nth-child(6){font-size:15px;margin-left:6px;white-space:nowrap}
-  .cand td:nth-child(3),.cand td:nth-child(4),.cand td:nth-child(5){order:3;font-size:11.5px;color:var(--sub);padding-right:10px;border-top:1px dashed #f0f3f8;padding-top:4px;margin-top:4px}
+  .cand td:nth-child(7){font-size:15px;margin-left:6px;white-space:nowrap}
+  .cand td:nth-child(3),.cand td:nth-child(4),.cand td:nth-child(5),.cand td:nth-child(6){order:3;font-size:11.5px;color:var(--sub);padding-right:10px;border-top:1px dashed #f0f3f8;padding-top:4px;margin-top:4px}
   .cand tbody tr::after{content:"";order:2;flex-basis:100%;height:0}
   .cmp{min-width:0!important;table-layout:fixed}
   .cmp th{font-weight:600}
@@ -87,6 +92,7 @@ th{color:var(--sub);font-weight:600;font-size:12px}
   .cand td:nth-child(3)::before{content:"五格 "}
   .cand td:nth-child(4)::before{content:"· 三才 "}
   .cand td:nth-child(5)::before{content:"· 调型 "}
+  .cand td:nth-child(6)::before{content:"· 同名/年 "}
   .mini{font-size:11.5px}
   .why{font-size:12.5px}
 }
@@ -131,6 +137,7 @@ th{color:var(--sub);font-weight:600;font-size:12px}
 ${row("五格", s => `<span class="mini">${s.wuge.天格}/${s.wuge.人格}/${s.wuge.地格}/${s.wuge.外格}/${s.wuge.总格}</span>`)}
 ${row("三才", s => esc(s.sancai))}
 ${row("调型", s => `<span class="mini">${s.tones.join("-")}</span>`)}
+${row("同名/年", s => `<span class="mini">${fmtDup(s.dup)}</span>`)}
 ${row("五行契合", s => (s.parts.element || 0).toFixed(2))}
 ${row("喜用覆盖", s => (s.parts.coverage || 0).toFixed(2))}
 ${row("音韵", s => (s.parts.phonetic || 0).toFixed(2))}
@@ -144,12 +151,13 @@ ${row("忌音", s => (s.cantHit || []).length ? `<span style="color:#a2540a">${e
     // 候选表
     h += `<h2>${ctx.compare && list.length > 1 ? "三" : "二"}、候选（按综合分排序）</h2>
 <div class="mini" style="margin-bottom:6px">打分权重：五行 ${(0.42 * rest).toFixed(2)}／喜用覆盖 ${(0.15 * rest).toFixed(2)}／雅度 ${(0.13 * rest).toFixed(2)}／音韵 ${(0.12 * rest).toFixed(2)}／字质 ${(0.07 * rest).toFixed(2)}／字形 ${(0.07 * rest).toFixed(2)}／稀缺 ${(0.04 * rest).toFixed(2)}／粤语方言 ${dialect.toFixed(2)}${dual ? "　·　音韵路 V2.2 并表已开（旁证）" : "　·　音韵路并表已关"}</div>
-<div class="tw"><table class="cand"><thead><tr><th>#</th><th>姓名</th><th>五格（天/人/地/外/总）</th><th>三才</th><th>调型</th><th>分</th></tr></thead><tbody>`;
+<div class="tw"><table class="cand"><thead><tr><th>#</th><th>姓名</th><th>五格（天/人/地/外/总）</th><th>三才</th><th>调型</th><th>同名/年</th><th>分</th></tr></thead><tbody>`;
     list.forEach((s, i) => {
       const w = s.wuge;
       h += `<tr><td>${i + 1}</td><td><b>${esc(s.name)}</b></td>
 <td class="mini">${w.天格}/${w.人格}/${w.地格}/${w.外格}/${w.总格}</td>
-<td>${esc(s.sancai)}</td><td class="mini">${s.tones.join("-")}</td><td class="sc">${s.total.toFixed(3)}</td></tr>`;
+<td>${esc(s.sancai)}</td><td class="mini">${s.tones.join("-")}</td>
+<td class="mini">${fmtDup(s.dup)}</td><td class="sc">${s.total.toFixed(3)}</td></tr>`;
     });
     h += `</tbody></table></div>`;
     if (list.blockedCount) {
@@ -169,7 +177,7 @@ ${row("忌音", s => (s.cantHit || []).length ? `<span style="color:#a2540a">${e
     <td class="mini">${c.kx == null ? "—" : c.kx}/${c.cn == null ? "—" : c.cn}</td><td class="mini">${esc(c.b)}</td></tr>`).join("")}
   </tbody></table></div>
   <div class="why">
-    <div>分项：五行契合 <b>${p.element}</b>　喜用覆盖 <b>${p.coverage}</b>　音韵 <b>${p.phonetic}</b>　字质 <b>${p.quality}</b>　字形 <b>${p.shape}</b>　雅度 <b>${((p.taste || 0) * 4 + 1).toFixed(1)}/5</b>　稀缺舒适 <b>${p.rarity}</b>　粤语 <b>${p.dialect}</b></div>
+    <div>分项：五行契合 <b>${p.element}</b>　喜用覆盖 <b>${p.coverage}</b>　音韵 <b>${p.phonetic}</b>　字质 <b>${p.quality}</b>　字形 <b>${p.shape}</b>　雅度 <b>${((p.taste || 0) * 4 + 1).toFixed(1)}/5</b>　稀缺舒适 <b>${p.rarity}</b>　粤语 <b>${p.dialect}</b>　同名/年 <b>${fmtDup(s.dup)}</b></div>
     <div>五格（${modeTxt}）：天 ${s.wuge.天格}／人 ${s.wuge.人格}／地 ${s.wuge.地格}／外 ${s.wuge.外格}／总 ${s.wuge.总格}　·　三才 ${esc(s.sancai)}　·　人格数理 ${esc(s.renWx || "")}</div>
     <div>粤拼：${chars.map((c, k) => `${esc(c.c)} ${esc((s.cant || [])[k] || c.j || "—")}`).join("｜")}${(s.cantHit || []).length ? `　<span style="color:#a2540a">忌讳命中：${esc(s.cantHit.join("、"))}</span>` : "　连读无撞音"}</div>
     <div>音韵路：${chars.map((c, k) => `${esc(c.c)} 字义${esc(c.w)}·音韵${esc(c.y || "—")}(${esc((s.dualHit || [])[k] || "—")})`).join("｜")}</div>
@@ -183,7 +191,8 @@ ${row("忌音", s => (s.cantHit || []).length ? `<span style="color:#a2540a">${e
   <div><b>2. 81 数理吉凶不做判定、不计分。</b>同一名字换一套笔画口径，五格数就变、吉凶结论跟着翻，说明它不是名字的属性；本工具只把它当书写习惯的副产品。</div>
   <div><b>3. 粤语方言只扣分、不加分。</b>同音忌讳 −0.5、异调近音 −0.3、名内粤拼重复 −0.3，用来避险，不用来选优。权重由用户调（本次 ${dialect.toFixed(2)}）。</div>
   <div><b>4. 音韵路只作旁证。</b>中古五音五行与字义五行同值才加 0.10×同值率；全库同值率仅 16.4%，所以绝不用它覆盖字义取值。</div>
-  <div><b>5. 证据档位。</b>A 说文本义明确／B 通行字书本义明确／C 仅常用义可推／D 弃权（无定向）。D 档不参与五行契合的分子，只按 0.15 的中性值存在。</div>
+  <div><b>5. 同名人数只是量级。</b>「同名/年」＝全国同龄同名约几人，用 2020 年公安部姓名报告的用字热度 + 百家姓人口占比估，误差约 ±2—3 倍；它只做提醒，不进总分。老名字（张伟、王芳这类）会被低估，同音不同字也没算。</div>
+  <div><b>6. 证据档位。</b>A 说文本义明确／B 通行字书本义明确／C 仅常用义可推／D 弃权（无定向）。D 档不参与五行契合的分子，只按 0.15 的中性值存在。</div>
 </div>`;
 
     h += `<div class="foot">由「起名助手 · 精算版」生成　·　${stamp}　·　字库 1,223 字（S/A/B 三层）　·　引擎 ${esc(prof.version || "")}　·　辩证参考，最终由家长决定</div>`;
@@ -215,7 +224,8 @@ ${row("忌音", s => (s.cantHit || []).length ? `<span style="color:#a2540a">${e
         p: { element: r2(s.parts.element), coverage: r2(s.parts.coverage), taste: s.parts.taste,
              phonetic: r2(s.parts.phonetic), quality: r2(s.parts.quality), shape: r2(s.parts.shape),
              rarity: r2(s.parts.rarity), dialect: r2(s.parts.dialect) },
-        k: s.cant, h: s.cantHit, d: s.dualHit
+        k: s.cant, h: s.cantHit, d: s.dualHit,
+        dp: s.dup == null ? null : Math.round(s.dup * 100) / 100
       };
     });
     const pr = ctx.prof;
@@ -245,7 +255,7 @@ ${row("忌音", s => (s.cantHit || []).length ? `<span style="color:#a2540a">${e
       name: o.n, given: o.g, total: o.t,
       wuge: { 天格: o.w[0], 人格: o.w[1], 地格: o.w[2], 外格: o.w[3], 总格: o.w[4] },
       sancai: o.c, tones: o.o, renWx: o.r, parts: o.p,
-      cant: o.k, cantHit: o.h, dualHit: o.d
+      cant: o.k, cantHit: o.h, dualHit: o.d, dup: o.dp
     }));
     list.blockedCount = p.bl[0];
     list.blockedSample = (p.bl[1] || []).map(a => ({ name: a[0], word: a[1] }));

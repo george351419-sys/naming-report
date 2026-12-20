@@ -1,0 +1,621 @@
+/* 起名助手 · 精算版（Pyodide + bazi_core）· 全库 1,223 字
+ * 喜用来自 bazi_core（浏览器内 CPython/WASM 原样执行），候选生成与打分在 JS。
+ * 本版改动：字库 397 → 1,223（S/A/B 三层可选），雅度 5 级覆盖全库，
+ * 并为 1,223 字做了预计算与桶式取前 N，保证全库枚举也在百毫秒级。
+ */
+(function (global) {
+  // P31：舒适度折线，必须与 naming/rarity.py 的 _CURVE 逐点一致
+  const COMFORT_PTS = [[0, 0.95], [0.25, 0.90], [0.45, 0.84], [0.75, 0.55], [0.90, 0.30]];
+  function comfortOf(x) {
+    const p = COMFORT_PTS;
+    if (x <= p[0][0]) return p[0][1];
+    for (let i = 1; i < p.length; i++) {
+      if (x <= p[i][0]) {
+        const t = (x - p[i - 1][0]) / (p[i][0] - p[i - 1][0]);
+        return Math.round((p[i - 1][1] + (p[i][1] - p[i - 1][1]) * t) * 1e4) / 1e4;
+      }
+    }
+    return p[p.length - 1][1];
+  }
+
+  const DATA = global.DATA;
+  const SHENG = { 木: "火", 火: "土", 土: "金", 金: "水", 水: "木" };
+  const KE = { 木: "土", 土: "水", 水: "火", 火: "金", 金: "木" };
+  const CONF_Q = { A: 1.0, B: 0.8, C: 0.5, D: 0.3 };
+  // 七项固定比例（合 100），再按 (1 − 方言权重) 缩放；方言权重由用户调，默认 0.05
+  const PROP = { element: 40, coverage: 15, taste: 13, phonetic: 12, quality: 7, shape: 7, rarity: 4, colloc: 5 };
+  const W_DEFAULT_DIALECT = 0.05;
+
+  /* P26 姓名连读：姓与名首字同音／同声母同调／三字同调，只提示不进分 */
+  const _VOW = "aeiouv";
+  function _head(fin) { for (const ch of (fin || "")) if (_VOW.includes(ch)) return ch; return ""; }
+  function _sylOf(py) {
+    const base = basePinyin(py || "");
+    const sp = splitBase(base);
+    return { ini: sp.ini, fin: sp.fin, syl: base };
+  }
+  function clash(surname, a, b) {
+    const sp = (DATA.surnamePy || {})[surname];
+    if (!sp || !a || !b) return { level: "", items: [] };
+    const S = _sylOf(sp), A = _sylOf(a.p), B = _sylOf(b.p);
+    const items = [];
+    if (A.syl && A.syl === S.syl) {
+      items.push({ kind: "same_syllable", text: `姓「${surname}」与名首字「${a.c}」同音（${sp}／${a.p}），连读会黏成一段` });
+    } else if (A.ini && A.ini === S.ini && toneOf(a.p) === toneOf(sp) && _head(A.fin) === _head(S.fin)) {
+      items.push({ kind: "same_ini_tone", text: `姓「${surname}」与名首字「${a.c}」同声母同调（${sp}／${a.p}），起头太像` });
+    }
+    const st = toneOf(sp);
+    if (st && toneOf(a.p) === st && b && toneOf(b.p) === st) {
+      items.push({ kind: "same_tone_all", text: `全名三字都是第 ${st} 调（${sp} ${a.p} ${b.p}），读起来平` });
+    }
+    return { level: items.some(i => i.kind === "same_syllable") ? "warn" : (items.length ? "note" : ""), items };
+  }
+
+  /* P25 搭配自然度：只判语义重复与同类堆叠，不判好恶 */
+  const CAT_MAP = {};
+  (function () {
+    const img = "海天 波涛 清澄 滋润 流泉 水边地景 深广 云霞 雨雪 雷电气象 天色清明 光明 晴暗 时节 温暖 花草 香草芳美 茂盛 蔬谷 树木 果木 草木生长 柔韧 山形 高峻 山谷水流 石质 玉色光 玉声 美玉 培厚 平坦 光热火性 寒冽 禾谷".split(" ");
+    const vir = "德性 诚信 福禄 安宁 思虑 安舒 情志 女德婉顺 女名 德行才俊".split(" ");
+    const obj = "玉饰佩 金属器物 楼阁建筑 竹木器 简册 器物 丝帛 色彩 玉部·其它 文墨 衣饰".split(" ");
+    const act = "洗涤 纺织动作 治水 行走 言语 繁复 舟行 饮食 滋养".split(" ");
+    const plc = "江河专名 城邑 水边地景 地势 居所 土地城邑 祭祀".split(" ");
+    const frm = "容貌美 眼目 头面 仪态".split(" ");
+    for (const k of img) CAT_MAP[k] = "意象";
+    for (const k of vir) CAT_MAP[k] = "德性";
+    for (const k of obj) CAT_MAP[k] = "器物";
+    for (const k of act) CAT_MAP[k] = "动作";
+    for (const k of plc) CAT_MAP[k] = "地名";
+    for (const k of frm) CAT_MAP[k] = "形体";
+  })();
+  const STACK = { 器物: 0.35, 动作: 0.30, 地名: 0.30, 德性: 0.25, 形体: 0.20 };
+  function colloc(a, b) {
+    const ya = a.y || "", yb = b.y || "";
+    if (!ya || !yb) return { score: 1, hits: [] };
+    let pen = 0; const hits = [];
+    if (ya === yb) { pen += 0.55; hits.push(`两字同义类（${ya}）语义重复 −0.55`); }
+    const ca = CAT_MAP[ya] || "其它", cb = CAT_MAP[yb] || "其它";
+    if (ca === cb && STACK[ca] && ya !== yb) { pen += STACK[ca]; hits.push(`${ca}叠用（${ya}＋${yb}）−${STACK[ca].toFixed(2)}`); }
+    const pair = ca + "|" + cb;
+    if (pair === "意象|德性" || pair === "德性|意象" || pair === "意象|形体" || pair === "形体|意象") {
+      pen -= 0.15; hits.push("意象＋德性／形貌搭配 +0.15");
+    }
+    pen = Math.max(-0.15, Math.min(1, pen));
+    return { score: Math.max(0, Math.min(1, 1 - pen)), hits };
+  }
+  function weightsOf(wd) {
+    const rest = 1 - wd, out = {};
+    for (const k in PROP) out[k] = PROP[k] / 100 * rest;
+    out.dialect = wd;
+    return out;
+  }
+  // 粤语忌讳音节（有限表，与 Python naming/dialect.py 同源；只提示＋扣分，不整名剔除）
+  const CANT_TABOO = {
+    syu1: ["輸", "书/输同音，港人买书说“买赢”"], hung1: ["凶", "空/凶同音，空屋称“吉屋”"],
+    sit6: ["蝕", "舌/蚀同音，猪舌称“猪脷”"], saan3: ["散", "伞/散同音，送伞忌“散”"],
+    sei2: ["死", "四/死近音，楼盘跳层避 4"], seoi1: ["衰", "衰运"], cau3: ["臭", ""],
+    fu2: ["苦", ""], beng6: ["病", ""], gau2: ["狗", "九/狗同音"], cat1: ["柒", "粤语粗俗语，七同音"],
+  };
+  const CANT_INI = ["gw", "kw", "ng", "b", "p", "m", "f", "d", "t", "n", "l", "g", "k", "h", "w", "z", "c", "s", "j"];
+  function parseJyut(syl) {
+    let s = (syl || "").trim().toLowerCase(), tone = "";
+    if (/\d$/.test(s)) { tone = s.slice(-1); s = s.slice(0, -1); }
+    let ini = "";
+    for (const x of CANT_INI) if (s.startsWith(x) && s.length > x.length) { ini = x; s = s.slice(x.length); break; }
+    return { ini, fin: s, tone, syl: (syl || "").trim().toLowerCase() };
+  }
+  const CANT_IDX = {};
+  for (const k in CANT_TABOO) {
+    const p = parseJyut(k);
+    CANT_IDX[p.ini + "|" + p.fin] = { tone: p.tone, syl: k, word: CANT_TABOO[k][0], why: CANT_TABOO[k][1] };
+  }
+  function dialectHit(c) {
+    if (!c._cs) return null;
+    if (CANT_TABOO[c._cs]) return { pen: 0.5, word: CANT_TABOO[c._cs][0], kind: "同音", why: CANT_TABOO[c._cs][1] };
+    const t = CANT_IDX[c._ci + "|" + c._cf];
+    if (t && t.tone !== c._ct) return { pen: 0.3, word: t.word, kind: "近音", why: t.why };
+    return null;
+  }
+  const UNDIRECT = 0.15;          // 「无定向」字的中性权：不违背喜用，但不能单靠它撑起一个名
+  const TONE = { "ā": 1, "á": 2, "ǎ": 3, "à": 4, "ē": 1, "é": 2, "ě": 3, "è": 4, "ī": 1, "í": 2, "ǐ": 3, "ì": 4, "ō": 1, "ó": 2, "ǒ": 3, "ò": 4, "ū": 1, "ú": 2, "ǔ": 3, "ù": 4, "ǖ": 1, "ǘ": 2, "ǚ": 3, "ǜ": 4, "ń": 2, "ň": 3 };
+  const INIT = { b: 1, p: 1, m: 1, f: 1, d: 1, t: 1, n: 1, l: 1, g: 1, k: 1, h: 1, j: 1, q: 1, x: 1, zh: 1, ch: 1, sh: 1, r: 1, z: 1, c: 1, s: 1 };
+
+  function toneOf(py) { for (const ch of py || "") if (TONE[ch]) return TONE[ch]; return 0; }
+  function basePinyin(py) {
+    return py ? py.toLowerCase().replace(/[üǖǘǚǜ]/g, "v").normalize("NFD").replace(/[\u0300-\u036f]/g, "") : "";
+  }
+  function splitBase(b) {
+    let ini = "";
+    for (const k of ["zh", "ch", "sh"]) if (b.startsWith(k)) { ini = k; break; }
+    if (!ini && INIT[b[0]]) ini = b[0];
+    return { ini, fin: b.slice(ini.length) };
+  }
+  function shuli(n) { return ["水", "木", "木", "火", "火", "土", "土", "金", "金", "水"][n % 10]; }
+  function r2(x) { return Math.round(x * 100) / 100; }
+
+  /* ---------- 预计算（1,223 字，一次） ---------- */
+  const MAP = {};
+  Object.keys(DATA.surnameChar || {}).forEach(ch => { const [kx, cn] = DATA.surnameChar[ch]; MAP[ch] = { kx, cn }; });
+  DATA.chars.forEach(c => { MAP[c.c] = Object.assign({}, MAP[c.c] || {}, c); });
+
+
+  DATA.chars.forEach(enrich);
+  const CH = {};
+  DATA.chars.forEach(c => { CH[c.c] = c; });   // 生成用的原始对象（MAP 里的是精简副本，没有预计算字段）
+
+  /* ---------- 辈分字备用表（P19）：名池外 23 个经典辈分字 ---------- */
+  const GENX = {};
+  Object.keys(DATA.genEx || {}).forEach(ch => {
+    const a = DATA.genEx[ch];
+    GENX[ch] = { c: ch, p: a[0], w: a[1], g: a[2], kx: a[3], cn: a[4], f: a[5], s: a[6],
+                 y: a[7], v: a[8], j: a[9], b: a[10], t: a[11] == null ? 2 : a[11], l: "G", sh: a[12] };
+  });
+  function enrich(c) {
+    c._b = basePinyin(c.p);
+    const sp = splitBase(c._b);
+    c._ini = sp.ini; c._fin = sp.fin; c._tone = toneOf(c.p);
+    c._q = CONF_Q[c.g] !== undefined ? CONF_Q[c.g] : 0.5;
+    c._tn = ((c.t || 3) - 1) / 4;
+    c._con = comfortOf(c.s == null ? 0.6 : c.s);
+    c._kx = c.kx || 10; c._cn = c.cn || 10;
+    const jp = parseJyut(c.j);
+    c._cs = jp.syl; c._ci = jp.ini; c._cf = jp.fin; c._ct = jp.tone;
+    c._dual = (c.y && c.w && c.w !== "无定向") ? (c.y === c.w ? 1 : 0) : -1;
+    const dh = dialectHit(c);
+    c._dhit = dh; c._dpen = dh ? dh.pen : 0;
+    return c;
+  }
+  Object.keys(GENX).forEach(ch => enrich(GENX[ch]));
+  // 辈分备用字（名池外 23 字）要能查全字段：姓氏占位符只有 {kx,cn}，会让详情里拼音/粤拼/音韵变成 undefined
+  Object.keys(GENX).forEach(ch => { MAP[ch] = Object.assign({}, MAP[ch] || {}, GENX[ch]); });
+
+  const SUR = {};
+  Object.keys(DATA.surnames).forEach(s => {
+    const py = (DATA.surnameBase || {})[s] || basePinyin((DATA.surnamePy || {})[s] || "");
+    const sp = splitBase(basePinyin(py));
+    SUR[s] = { kxcn: DATA.surnames[s], base: py ? basePinyin(py) : "", ini: sp.ini, fin: sp.fin, tone: toneOf((DATA.surnamePy || {})[s] || DATA.surnameBase[s] || "") };
+  });
+  const SURPY_KEYS = new Set(Object.keys(DATA.surnamePy || {}));
+
+  function surnameBase(surname) {
+    if (DATA.surnameBase && DATA.surnameBase[surname]) return DATA.surnameBase[surname];
+    if (DATA.surnamePy && DATA.surnamePy[surname]) return basePinyin(DATA.surnamePy[surname]);
+    if (SURPY_KEYS.has(surname)) return basePinyin(DATA.surnamePy[surname]);
+    return "";
+  }
+  function homophone(joinedBase) {
+    for (const bad in DATA.taboo) if (joinedBase.includes(bad)) return DATA.taboo[bad];
+    return null;
+  }
+
+  /* ---------- 五格 / 三才 ---------- */
+  function wuge(surname, given, mode) {
+    const key = mode === "kx" ? "_kx" : "_cn";
+    const st = ch => (MAP[ch] ? (MAP[ch][key] || 10) : 10);
+    const comp = surname.length === 2;
+    const s1 = comp ? st(surname[0]) : 0;
+    const s2 = st(surname[comp ? 1 : 0]);
+    const g = [...given].map(st);
+    return {
+      天格: comp ? s1 + s2 : s2 + 1,
+      人格: s2 + (g[0] || 0),
+      地格: g.length >= 2 ? g[0] + g[1] : (g[0] || 0) + 1,
+      外格: comp ? g[g.length - 1] + s1 : g[g.length - 1] + 1,
+      总格: (comp ? s1 + s2 : s2) + g.reduce((a, b) => a + b, 0),
+    };
+  }
+  function sancaiOf(w) {
+    const a = shuli(w.天格), b = shuli(w.人格), c = shuli(w.地格);
+    let s = 0.5;
+    const pair = (x, y) => { if (SHENG[x] === y || SHENG[y] === x) s += 0.25; else if (KE[x] === y || KE[y] === x) s -= 0.25; };
+    pair(a, b); pair(b, c);
+    return { sancai: a + b + c, score: Math.max(0, Math.min(1, s)) };
+  }
+
+  function normWeights(py) {
+    const out = {};
+    ["木", "火", "土", "金", "水"].forEach(w => {
+      const v = (py.weights && py.weights[w] !== undefined) ? py.weights[w] : 0.3;
+      out[w] = Math.max(-1, Math.min(1, (v - 0.3) / 0.7));
+    });
+    return out;
+  }
+
+  /* ---------- 打分 ---------- */
+  const uni3 = (a, b, c) => ((a === b && b === c) ? 1 / 3 : (a === b || b === c || a === c ? 2 / 3 : 1));
+  const uni2 = (a, b) => (a === b ? 0.5 : 1);
+
+  /* ---------- 顺口度（P18，与 naming/euphony.py 逐条同值） ----------
+     只吃声母/韵母/声调：平仄曲线、同调、上声连读、收尾声调、双声叠韵、开口度、鼻音连缀 */
+  const EU_BASE = 0.60, EU_OPEN = /[aoe]/;
+  const _pz = t => (t === 1 || t === 2 ? 1 : 0);
+  function euphN(T, I, F, n, notes) {
+    const items = [];
+    let sc = EU_BASE;
+    const add = (d, t) => { sc += d; if (notes) items.push([t, Math.floor(d * 100 + 0.5) / 100]); };
+    const known = [];
+    for (let k = 0; k < n; k++) if (T[k]) known.push(T[k]);
+    // 平仄
+    const pairs = [];
+    for (let k = 0; k < n - 1; k++) if (T[k] && T[k + 1]) pairs.push([T[k], T[k + 1]]);
+    if (pairs.length) {
+      let ch = 0;
+      pairs.forEach(([x, y]) => { if (_pz(x) !== _pz(y)) ch++; });
+      if (pairs.length === 2) add(ch === 2 ? 0.16 : (ch === 1 ? 0.06 : -0.20),
+        ch === 2 ? "平仄全交替" : (ch === 1 ? "平仄一处相同" : "全名同平或同仄"));
+      else add(ch ? 0.04 : -0.10, ch ? "平仄相间" : "平仄相同");
+    }
+    // 同调 / 上声连读
+    const same = [];
+    for (let k = 0; k < n - 1; k++) if (T[k] && T[k] === T[k + 1]) same.push([k, T[k]]);
+    const allSame = known.length === 3 && known.every(x => x === known[0]);
+    if (allSame) add(-0.08, "三字同调");
+    else if (same.length) add(-0.07 * same.length, "相邻同调");
+    const up = same.filter(x => x[1] === 3).length;
+    if (up) add(-0.06 * up, "上声连读要变调");
+    // 末字声调
+    if (T[n - 1] === 4) add(0.06, "去声收尾，喊起来干脆");
+    else if (T[n - 1] === 3) add(-0.05, "上声收尾，尾音容易被吞");
+    // 双声 / 叠韵 / 同音节
+    for (let k = 0; k < n - 1; k++) {
+      const tag = k === 0 ? "姓与首字" : `第${k + 1}—${k + 2}字`;
+      if (F[k] && I[k] === I[k + 1] && F[k] === F[k + 1]) { add(-0.25, tag + "同音节重复"); continue; }
+      if (I[k] && I[k] === I[k + 1]) add(-0.09, tag + "双声");
+      if (F[k] && F[k] === F[k + 1]) add(-0.09, tag + "叠韵");
+    }
+    // 开口度
+    const fin = F[n - 1] || "";
+    if (EU_OPEN.test(fin)) add(0.08, "开口收尾（含 -a/-o/-e），喊名字传得远");
+    else if (/n$|ng$/.test(fin)) add(0.01, "鼻音收尾");
+    else if (fin) add(-0.03, "细音收尾（-i/-u/-ü），气声偏弱");
+    let allNasal = true;
+    for (let k = 0; k < n; k++) if (!F[k] || !/n$|ng$/.test(F[k])) allNasal = false;
+    if (allNasal) add(-0.05, "全名鼻音连缀");
+
+    sc = Math.max(0, Math.min(1, sc));
+    let pat = "";
+    for (let k = 0; k < n; k++) pat += T[k] ? (_pz(T[k]) ? "平" : "仄") : "?";
+    return { score: Math.floor(sc * 100 + 0.5) / 100, items, pattern: pat };
+  }
+
+  function shapeOf(surname, a, b, mode, favored) {
+    const key = mode === "kx" ? "_kx" : "_cn";
+    const comp = surname.length === 2;
+    const st = ch => (MAP[ch] ? (MAP[ch][key] || 10) : 10);
+    const s1 = comp ? st(surname[0]) : 0;
+    const s2 = st(surname[comp ? 1 : 0]);
+    const g1 = a[key], g2 = b[key];
+    const w = { 天格: comp ? s1 + s2 : s2 + 1, 人格: s2 + g1, 地格: g1 + g2, 外格: comp ? g2 + s1 : g2 + 1 };
+    w.总格 = (comp ? s1 + s2 : s2) + g1 + g2;
+    const sc = sancaiOf(w);
+    const mean = (g1 + g2) / 2;
+    const bal = Math.max(0, 1 - Math.abs(mean - 11) / 11);
+    const renWx = shuli(w.人格);
+    return { w, sancai: sc.sancai, score: Math.min(1, 0.55 * sc.score + 0.25 * bal + 0.2 * (favored.includes(renWx) ? 1 : 0)), renWx };
+  }
+
+  function idealWarm(wmap, c) {
+    if (c.w === "无定向") return true;
+    return (wmap[c.w] || 0) > 0;
+  }
+
+  // ---- 重名风险（P15）：U = 用字占比，按 2020 公安部姓名报告标定；只在界面提示，不参与打分 ----
+  const SUR_SHARE = (typeof DATA !== "undefined" && DATA.surShare) || {};
+  const BIRTHS = (typeof DATA !== "undefined" && DATA.births) || 9000000;
+  const DUP_BOOST_K = 10000, DUP_BOOST_CAP = 45;
+  // 省级姓氏集中度（只影响同名估算，不影响打分）：省榜姓按省/国占比放大，其余姓按剩余份额统一缩放
+  const PROV = (typeof DATA !== "undefined" && DATA.prov) || {};
+  const PROV_OTHER = (typeof DATA !== "undefined" && DATA.provOther) || {};
+  // 同音族（P17）：音节 → [[字, 用字占比], …]；只用来算「听起来像」的量，不改任何打分
+  const HOMO = (typeof DATA !== "undefined" && DATA.homo) || {};
+  const SYL = (typeof DATA !== "undefined" && DATA.syl) || {};
+
+
+  /* ---- P33 分年代双口径：官方绝对值锚表 ---- */
+  const ANC_NB = (typeof DATA !== "undefined" && DATA.anchorNb) || {};
+  const ANC_AA = (typeof DATA !== "undefined" && DATA.anchorAa) || {};
+  const ANC_AAC = (typeof DATA !== "undefined" && DATA.anchorAaChar) || {};
+  const ANC_AAN = (typeof DATA !== "undefined" && DATA.anchorAaName) || {};
+
+  /* 返回 {kind, perYear?, total?, rank?, chars?, note}
+     nb      = 2021 新生儿榜实测（人/年，同龄同名）
+     aa      = 全龄榜实测（全国同名总人数）
+     aa_rank = 进了全国姓名前 10（只有名次，没有人数）
+     aa_char = 整名都是全龄字榜里的老一代常用字（没有名字级人数） */
+  function anchorOf(surname, g1, g2, prov) {
+    const given = (g1 || "") + (g2 || "");
+    if (!given) return null;
+    const ss = (SUR_SHARE[surname] != null ? SUR_SHARE[surname] : 0.0003) * provMult(surname, prov);
+    if (ANC_NB[given] != null) return { kind: "nb", perYear: ANC_NB[given] * ss, note: "2021 年新生儿榜实测" };
+    if (ANC_AA[given] != null) return { kind: "aa", total: ANC_AA[given] * ss, note: "全龄榜实测（各年龄段合计）" };
+    const full = surname + given;
+    if (ANC_AAN[full] != null) return { kind: "aa_rank", rank: ANC_AAN[full], note: "全国姓名前 10" };
+    const cs = given.split("");
+    if (cs.every(c => ANC_AAC[c])) {
+      return { kind: "aa_char", chars: cs.map(c => [c, ANC_AAC[c]]), note: "老一代常用字" };
+    }
+    return null;
+  }
+
+  function famOf(ch) {
+    const syl = SYL[ch];
+    if (syl && HOMO[syl]) return HOMO[syl];
+    const u = (MAP[ch] && MAP[ch].sh) || 0.0003;
+    return [[ch, u]];
+  }
+  const HOT_MIN = 0.02 * Math.pow(50, -0.6);   // 榜单第 50 名的用字占比 ≈0.0019
+  function pairBoost(u1, u2) {
+    if (Math.min(u1, u2) < HOT_MIN) return 1;
+    return Math.min(1 + DUP_BOOST_K * Math.min(u1, u2), DUP_BOOST_CAP);
+  }
+
+  function soundRisk(surname, g1, g2, prov) {
+    const ss = (SUR_SHARE[surname] != null ? SUR_SHARE[surname] : 0.0003) * provMult(surname, prov);
+    const f1 = famOf(g1), f2 = g2 ? famOf(g2) : famOf(g1);
+    let p = 0;
+    if (!g2) {
+      for (const a of f1) p += 0.5 * a[1] * a[1] * pairBoost(a[1], a[1]);
+    } else {
+      for (const a of f1) for (const b of f2) {
+        p += a[1] * b[1] * pairBoost(a[1], b[1]);
+      }
+    }
+    return BIRTHS * ss * p;
+  }
+
+  function provMult(surname, prov) {
+    if (!prov || !PROV[prov]) return 1;
+    const s = PROV[prov][surname];
+    if (s != null) return s / ((SUR_SHARE[surname] != null) ? SUR_SHARE[surname] : 0.0003);
+    return PROV_OTHER[prov] || 1;
+  }
+
+  function dupRisk(surname, g1, g2, prov) {
+    const ss = (SUR_SHARE[surname] != null ? SUR_SHARE[surname] : 0.0003) * provMult(surname, prov);
+    const u1 = (MAP[g1] && MAP[g1].sh) || 0.0003;
+    const u2 = (MAP[g2] && MAP[g2].sh) || 0.0003;
+    const b = Math.min(1 + DUP_BOOST_K * Math.min(u1, u2), DUP_BOOST_CAP);
+    const p = g2 ? u1 * u2 * b : 0.5 * u1 * u1 * b;
+    return BIRTHS * ss * p;
+  }
+  /* P21 爆款软惩罚：E=5/年 起扣，E=200/年 扣满，扣到 weight 为止（默认 0.03，0＝关） */
+  function dupPen(e, w) {
+    if (!w || !(e > 5)) return 0;
+    const x = Math.log10(Math.min(e, 1e6) / 5) / Math.log10(200 / 5);
+    return Math.round(w * Math.max(0, Math.min(1, x)) * 10000) / 10000;
+  }
+
+  function dupLevel(v) {
+    return v < 0.5 ? "极少" : v < 3 ? "少见" : v < 15 ? "正常" : v < 50 ? "偏多" : v < 200 ? "多" : "爆款";
+  }
+  function fmtDup(v) { return v < 0.1 ? "<0.1" : v < 10 ? v.toFixed(1) : String(Math.round(v)); }
+
+  function generate(surname, prof, opt) {
+    opt = opt || {};
+    const mode = opt.mode || "kx";
+    const sex = opt.sex || "";
+    const tier = opt.tier || "s";
+    const wmap = normWeights(prof);
+    const favored = prof.favored || [];
+    const wd = Math.max(0, Math.min(0.2, opt.dialect === undefined ? W_DEFAULT_DIALECT : opt.dialect));
+    const dupMode = opt.dupMode === "sound" ? "sound" : "char";
+    const Wt = weightsOf(wd);
+    const useDual = opt.dual !== false;
+    const need = favored.reduce((a, w) => a + Math.max(0.01, wmap[w] || 0), 0) || 1;
+    const fem = new Set(DATA.fem), masc = new Set(DATA.masc);
+
+    let pool = DATA.chars.filter(c => {
+      if (tier === "s" && c.l !== "S") return false;
+      if (tier === "sa" && c.l === "B") return false;
+      if (sex === "male" && fem.has(c.c)) return false;
+      if (sex === "female" && masc.has(c.c)) return false;
+      return true;
+    });
+    if (opt.avoid) pool = pool.filter(c => !opt.avoid.includes(c.c));
+    const warm = pool.filter(c => idealWarm(wmap, c));
+    const P = warm.length >= 12 ? warm : pool;
+
+    const sBase = surnameBase(surname);
+    const sIni = SUR[surname] ? SUR[surname].ini : splitBase(sBase).ini;
+    const sFin = SUR[surname] ? SUR[surname].fin : splitBase(sBase).fin;
+    const sTone = SUR[surname] ? SUR[surname].tone : toneOf(sBase);
+    const hasSur = !!sBase;
+    const N = P.length;
+    const buckets = new Array(1001);
+    let blockedCount = 0;
+    const blockedSample = [];
+
+    const vOf = c => (c.w === "无定向" ? UNDIRECT : (wmap[c.w] || 0));
+    const ET = [0, 0, 0], EI = ["", "", ""], EF = ["", "", ""];
+    const nSyl = hasSur ? 3 : 2;
+    if (hasSur) { ET[0] = sTone; EI[0] = sIni; EF[0] = sFin; }
+
+    for (let i = 0; i < N && !opt.gen; i++) {
+      const a = P[i];
+      const va = vOf(a);
+      const ja = a._b;
+      for (let j = 0; j < N; j++) {
+        if (i === j) continue;
+        const b = P[j];
+        // 谐音：先拦，最便宜
+        const joined = sBase + ja + b._b;
+        const bad = homophone(joined);
+        if (bad) {
+          blockedCount++;
+          if (blockedSample.length < 5) blockedSample.push({ name: surname + a.c + b.c, word: bad });
+          continue;
+        }
+        const vb = vOf(b);
+        let element = (va + vb) / 2;
+        if (a.w === b.w && a.w !== "无定向") element *= 0.95;
+        if (element < 0.15) continue;
+
+        // 顺口度（P18）
+        const o = nSyl - 2;
+        ET[o] = a._tone; EI[o] = a._ini; EF[o] = a._fin;
+        ET[o + 1] = b._tone; EI[o + 1] = b._ini; EF[o + 1] = b._fin;
+        let ph = euphN(ET, EI, EF, nSyl, false).score;
+        const wa = (a.v || "").split("·")[0], wb = (b.v || "").split("·")[0];
+        if (wa && wa === wb) ph -= 0.05;                 // 同五音堆叠（如两字全唇音）轻微扣分
+        ph = Math.max(0, Math.min(1, ph));
+
+        const got = Math.max(0, wmap[a.w] || 0) + Math.max(0, wmap[b.w] || 0);
+        let distinct = 0;
+        if ((wmap[a.w] || 0) > 0) distinct++;
+        if ((wmap[b.w] || 0) > 0 && a.w !== b.w) distinct++;
+        const coverage = Math.min(1, got / need) * (distinct >= 2 ? 1 : 0.92);
+
+        const quality = (a._q + b._q) / 2;
+        const taste = (a._tn + b._tn) / 2;
+        const comfort = (a._con + b._con) / 2;
+
+        // 字形先粗算（用平均笔画近似，避免每对都建五格对象）；音韵双路作旁证
+        const mean = (a[mode === "kx" ? "_kx" : "_cn"] + b[mode === "kx" ? "_kx" : "_cn"]) / 2;
+        const bal = Math.max(0, 1 - Math.abs(mean - 11) / 11);
+        const dualR = useDual && a._dual >= 0 && b._dual >= 0 ? (a._dual + b._dual) / 2 : 0;
+        const shapeApprox = Math.min(1, 0.55 * 0.5 + 0.25 * bal + 0.10 * dualR);
+
+        const dial = Math.max(0, 1 - a._dpen - b._dpen - (a._cs && a._cs === b._cs ? 0.3 : 0));
+
+        const total = Wt.element * element + Wt.coverage * coverage + Wt.phonetic * ph +
+          Wt.quality * quality + Wt.shape * shapeApprox + Wt.rarity * comfort + Wt.taste * taste +
+          Wt.dialect * dial;
+        const bkt = Math.min(1000, Math.max(0, Math.round(total * 1000)));
+        (buckets[bkt] || (buckets[bkt] = [])).push(i * N + j);
+      }
+    }
+
+    // 从高分桶往下取，够 1,200 个就停
+    const CAP = 1200, cands = [];
+    for (let bkt = 1000; bkt >= 0 && cands.length < CAP; bkt--) {
+      const arr = buckets[bkt];
+      if (!arr) continue;
+      for (let k = 0; k < arr.length && cands.length < CAP; k++) cands.push(arr[k]);
+    }
+
+    const out = [];
+    /* 一对字 → 一个完整候选（热循环只做粗算，这里算准） */
+    function mk(a, b) {
+      const va = vOf(a), vb = vOf(b);
+      let element = (va + vb) / 2;
+      if (a.w === b.w && a.w !== "无定向") element *= 0.95;
+      const sh = shapeOf(surname, a, b, mode, favored);
+      const o2 = nSyl - 2;
+      ET[o2] = a._tone; EI[o2] = a._ini; EF[o2] = a._fin;
+      ET[o2 + 1] = b._tone; EI[o2 + 1] = b._ini; EF[o2 + 1] = b._fin;
+      const eu = euphN(ET, EI, EF, nSyl, true);
+      let ph = eu.score;
+      const wa2 = (a.v || "").split("·")[0], wb2 = (b.v || "").split("·")[0];
+      if (wa2 && wa2 === wb2) ph -= 0.05;
+      ph = Math.max(0, Math.min(1, ph));
+      const got = Math.max(0, wmap[a.w] || 0) + Math.max(0, wmap[b.w] || 0);
+      let distinct = 0;
+      if ((wmap[a.w] || 0) > 0) distinct++;
+      if ((wmap[b.w] || 0) > 0 && a.w !== b.w) distinct++;
+      const coverage = Math.min(1, got / need) * (distinct >= 2 ? 1 : 0.92);
+      const quality = (a._q + b._q) / 2, taste = (a._tn + b._tn) / 2, comfort = (a._con + b._con) / 2;
+      const dualR2 = useDual && a._dual >= 0 && b._dual >= 0 ? (a._dual + b._dual) / 2 : 0;
+      const shapeFin = Math.min(1, sh.score + 0.10 * dualR2);
+      const dial2 = Math.max(0, 1 - a._dpen - b._dpen - (a._cs && a._cs === b._cs ? 0.3 : 0));
+      const anc = anchorOf(surname, a.c, b.c, opt.prov);
+      const dupModel = dupRisk(surname, a.c, b.c, opt.prov);
+      // 官方实测优先：新生儿榜命中就用实测人数，没有实测才退回模型
+      const dupChar = (anc && anc.kind === "nb") ? anc.perYear : dupModel;
+      const dupE = dupMode === "sound" ? soundRisk(surname, a.c, b.c, opt.prov) : dupChar;
+      const dPen = dupPen(dupE, opt.dupW || 0);
+      const col = (opt.nat === 0) ? { score: 1, hits: [] } : colloc(a, b);
+      let total = Wt.element * element + Wt.coverage * coverage + Wt.phonetic * ph +
+        Wt.quality * quality + Wt.shape * shapeFin + Wt.rarity * comfort + Wt.taste * taste +
+        Wt.dialect * dial2 + (Wt.colloc || 0) * col.score;
+      total -= dPen;
+      return {
+        name: surname + a.c + b.c, given: a.c + b.c,
+        total: Math.round(total * 1000) / 1000,
+        clash: (opt.zuo === 0 ? { level: "", items: [] } : clash(surname, a, b)),
+        parts: { element: r2(element), coverage: r2(coverage), phonetic: r2(ph), quality: r2(quality), shape: r2(shapeFin), taste: r2(taste), rarity: r2(comfort), dialect: r2(dial2), dual: r2(dualR2), dupPen: dPen, colloc: r2(col.score), collocHits: col.hits },
+        wuge: sh.w, sancai: sh.sancai, renWx: sh.renWx, tones: [a._tone, b._tone], tiers: a.l + b.l,
+        cant: [a._cs, b._cs], cantHit: [a._dhit, b._dhit].filter(Boolean).map(h => h.kind + h.word),
+        dualHit: [a, b].map(c => c._dual === 1 ? "同" : (c._dual === 0 ? "异" : "—")),
+        dup: dupE,
+        dupChar: dupChar,
+        dupModel: dupModel,
+        anc: anc,
+        dupSound: soundRisk(surname, a.c, b.c, opt.prov),
+        dupMult: provMult(surname, opt.prov),
+        euph: { score: r2(ph), pattern: eu.pattern, notes: eu.items.map(
+          ([t, d]) => `${d > 0 ? "+" : ""}${d.toFixed(2)} ${t}`) },
+      };
+    }
+
+    /* 家族辈分字（P19）：位置固定，只做 1×N；五行门槛只算自由字 */
+    const genCh = opt.gen ? (GENX[opt.gen] || CH[opt.gen] || null) : null;
+    if (opt.gen && opt.avoid && opt.avoid.includes(opt.gen)) {
+      const err = new Error(`辈分字「${opt.gen}」同时写在避讳字里，请先取消避讳`);
+      err.code = "GEN_CONFLICT";
+      throw err;
+    }
+    if (opt.gen && !genCh) {
+      const err = new Error(`辈分字「${opt.gen}」不在名池（1,223 字）与辈分备用表（23 字）里，请换一个字`);
+      err.code = "GEN_CHAR_MISSING";
+      throw err;
+    }
+    if (genCh) {
+      const pos = opt.genPos | 0;
+      const free = P.filter(c => c.c !== genCh.c);
+      for (const c of free) {
+        if (vOf(c) < 0.15) continue;                       // 自由字自己必须站得住
+        const pairs = pos === 1 ? [[genCh, c]] : pos === 2 ? [[c, genCh]] : [[genCh, c], [c, genCh]];
+        for (const [a, b] of pairs) {
+          const joined = sBase + a._b + b._b;
+          const bad = homophone(joined);
+          if (bad) { blockedCount++; if (blockedSample.length < 5) blockedSample.push({ name: surname + a.c + b.c, word: bad }); continue; }
+          out.push(mk(a, b));
+        }
+      }
+      out.genChar = { ch: genCh.c, wx: genCh.w, pos, extra: genCh.l === "G" };
+    } else {
+      for (const code of cands) {
+        const i = Math.floor(code / N), j = code % N;
+        out.push(mk(P[i], P[j]));
+      }
+    }
+    out.sort((x, y) => y.total - x.total || x.given.localeCompare(y.given));
+    /* P21 多样性：同一个字在所有候选里最多出现 2 次（不分首末）；辈分字豁免。
+       旧口径「首字/末字各 2 次」会让 沐 出现 4 次：沐涵/沐泽/溪沐/湘沐。 */
+    const picked = [], seen = {}, seenRad = {};
+    const genC = out.genChar ? out.genChar.ch : "";
+    const radQ = opt.radQ == null ? 4 : opt.radQ;      // P22：同部首候选配额（0＝不限）
+    const semQ = opt.semQ == null ? 3 : opt.semQ;      // P23：同义类候选配额（0＝不限）
+    const seenSem = {};
+    for (const s of out) {
+      const cnt = {}, rads = {}, sems = {};
+      for (const ch of s.given) {
+        if (ch === genC) continue;
+        cnt[ch] = (cnt[ch] || 0) + 1;
+        const m = MAP[ch];
+        const key = (m && m.r) || ("_" + ch);          // 部首缺失按单字独立，不并桶
+        rads[key] = (rads[key] || 0) + 1;
+        const yk = (m && m.y) || ("_" + ch);
+        sems[yk] = (sems[yk] || 0) + 1;
+      }
+      let ok = true;
+      for (const ch in cnt) if ((seen[ch] || 0) + cnt[ch] > 2) { ok = false; break; }
+      if (ok && radQ) for (const k in rads) if ((seenRad[k] || 0) + rads[k] > radQ) { ok = false; break; }
+      if (ok && semQ) for (const k in sems) if ((seenSem[k] || 0) + sems[k] > semQ) { ok = false; break; }
+      if (!ok) continue;
+      for (const ch in cnt) seen[ch] = (seen[ch] || 0) + cnt[ch];
+      if (radQ) for (const k in rads) seenRad[k] = (seenRad[k] || 0) + rads[k];
+      if (semQ) for (const k in sems) seenSem[k] = (seenSem[k] || 0) + sems[k];
+      picked.push(s);
+      if (picked.length >= (opt.top || 10)) break;
+    }
+    if (out.genChar) picked.genChar = out.genChar;
+    picked.blockedCount = blockedCount;
+    picked.blockedSample = blockedSample;
+    picked.poolSize = P.length;
+    picked.scanned = N * (N - 1);
+    return picked;
+  }
+
+  global.APP = { generate, wuge, sancai: sancaiOf, toneOf, shuli, normWeights, MAP, clash, colloc,
+    dupRisk, soundRisk, dupPen, dupLevel, fmtDup, provMult, famOf, euphN, anchorOf };
+})(typeof window !== "undefined" ? window : globalThis);

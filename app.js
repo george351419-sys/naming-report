@@ -336,6 +336,28 @@
     return null;
   }
 
+  /* ---- P34 同音也分年代：全龄 50 字的同音节成员（只提示，不改数值） ---- */
+  const AA_HOMO = (typeof DATA !== "undefined" && DATA.aaHomo) || {};
+  const AA_SYL = {};
+  for (const syl in AA_HOMO) for (const row of AA_HOMO[syl]) AA_SYL[row[0]] = syl;
+
+  function soundAgeOf(given) {
+    const per = [];
+    let floor = 0, hit = false;
+    for (const c of String(given || "")) {
+      const syl = SYL[c] || AA_SYL[c];
+      const lst = (syl && AA_HOMO[syl]) || [];
+      const me = lst.find(x => x[0] === c);
+      const others = lst.filter(x => x[0] !== c).map(x => ({ ch: x[0], rank: x[1], n: x[2] }));
+      let n = (me && me[2]) ? me[2] : 0;
+      others.forEach(o => { if (o.n && o.n > n) n = o.n; });
+      if (n > floor) floor = n;
+      if (me) hit = true;
+      per.push({ ch: c, syl: syl || "", rank: me ? me[1] : null, others: others, n: n });
+    }
+    return { per: per, floor: floor, hit: hit };
+  }
+
   function famOf(ch) {
     const syl = SYL[ch];
     if (syl && HOMO[syl]) return HOMO[syl];
@@ -538,6 +560,7 @@
         dup: dupE,
         dupChar: dupChar,
         dupModel: dupModel,
+        sage: soundAgeOf(a.c + b.c),
         anc: anc,
         dupSound: soundRisk(surname, a.c, b.c, opt.prov),
         dupMult: provMult(surname, opt.prov),
@@ -617,5 +640,5 @@
   }
 
   global.APP = { generate, wuge, sancai: sancaiOf, toneOf, shuli, normWeights, MAP, clash, colloc,
-    dupRisk, soundRisk, dupPen, dupLevel, fmtDup, provMult, famOf, euphN, anchorOf };
+    dupRisk, soundRisk, dupPen, dupLevel, fmtDup, provMult, famOf, euphN, anchorOf, soundAgeOf };
 })(typeof window !== "undefined" ? window : globalThis);

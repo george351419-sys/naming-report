@@ -352,5 +352,126 @@ ${row("忌音", s => (s.cantHit || []).length ? `<span style="color:#a2540a">${e
     return unpack(JSON.parse(new TextDecoder().decode(raw)));
   }
 
-  global.REPORT = { CSS, body, build, link, decode, pack, unpack, SHARE_BASE, esc };
+
+  /* ---------- P28 定稿卡：A4 竖版严格一页 ---------- */
+  const PRAISE = {
+    "滋润": "如清泉润物，润而不争", "清澄": "澄澈见底，心里不乱", "洗涤": "浣尽浮尘，干净自持",
+    "流泉": "如活水长流，日渐有功", "海天": "胸有海域，眼里有天", "江河": "如江河有源，行远不竭",
+    "水边地景": "临水而居，进退从容", "寒冽": "清冽自守，暑气不侵",
+    "玉": "温润如琢玉，越磨越亮", "金": "铮然有骨，不媚不俗",
+    "草本": "如草木向阳，稳稳生长", "花木": "如花木得时，开在该开的时候",
+    "光明": "自带一盏灯，走到哪儿都亮", "天色": "天光在顶，抬头有方向",
+    "云气": "行云无心，来去自在", "雨露": "如雨如露，润了自己也润了人",
+    "山石": "如石之重，也如石之久", "德性": "守得住善，也守得住底线",
+    "学识": "心里有字，遇事不慌", "文采": "文从心出，光华自来",
+    "安宁": "处变不惊，安而能定", "喜悦": "肯笑的人运气不会太差",
+    "器物": "手中有器，做事有着落", "动作": "肯动肯行，路是自己走宽的",
+    "地名": "心怀故土，走得远也记得回来", "形体": "身正影直，不必多言"
+  };
+  function praiseFor(chars) {
+    const a = (chars[0] || {}), b = (chars[1] || {});
+    const p1 = PRAISE[a.y] || "", p2 = PRAISE[b.y] || "";
+    if (p1 && p2) return `${p1}；${p2}。`;
+    if (p1 || p2) return `${p1 || p2}。`;
+    const wx = { "水": "如水之柔韧", "木": "如木之生长", "火": "如火之热忱", "土": "如土之厚载", "金": "如金之坚正" };
+    const w1 = wx[a.w] || "", w2 = wx[b.w] || "";
+    return w1 && w2 ? `愿${w1.replace("如", "")}，也愿${w2.replace("如", "")}。` : "愿其一生清朗，遇事有解。";
+  }
+
+  function card(ctx, idx) {
+    const list = ctx.list, s = list[idx || 0], prof = ctx.prof || {};
+    const M = ctx.MAP || (global.APP && global.APP.MAP) || {};
+    const chars = [...s.given].map(c => M[c] || { c: c, p: "", w: "", b: "" });
+    const pron = ctx.sex === "male" ? "他" : ctx.sex === "female" ? "她" : "孩子";
+    const spy = (global.DATA && DATA.surnamePy || {})[ctx.surname] || "";
+    const py = [spy].concat(chars.map(c => c.p || "")).filter(Boolean).join(" ");
+    const w = s.wuge, p = s.parts || {};
+    const today = new Date();
+    const stamp = `${today.getFullYear()}年${today.getMonth() + 1}月${today.getDate()}日`;
+    const bz = (prof.bazi || "").split(/\s+/).filter(Boolean);
+    const fav = (prof.favored || []).join("、") || "—";
+    const caut = ((prof.caution || []).concat(prof.disliked || [])).join("、") || "—";
+    const given = chars.map(c => c.c).join("、");
+    const pr = praiseFor(chars);
+    return `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>定稿卡 · ${esc(s.name)}</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:#eef1f6;font-family:"Songti SC","Noto Serif SC",Georgia,"PingFang SC",serif;color:#20242c;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .bar{max-width:210mm;margin:14px auto 0;display:flex;gap:10px;justify-content:flex-end}
+  .bar button{font:inherit;font-size:13px;padding:7px 14px;border-radius:8px;border:1px solid #c9d6ef;background:#fff;color:#1a4fa0;cursor:pointer}
+  .sheet{width:210mm;min-height:297mm;margin:10px auto 30px;background:#fff;padding:15mm 16mm 12mm;display:flex;flex-direction:column;
+         box-shadow:0 2px 18px rgba(20,30,50,.12)}
+  .top{display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid #d8dee9;padding-bottom:5mm}
+  .top .k{font-size:9.5pt;letter-spacing:.22em;color:#7a869a}
+  .top .d{font-size:9pt;color:#8b95a6}
+  .hero{margin:11mm 0 0;text-align:center}
+  .nm{font-size:62pt;line-height:1.08;letter-spacing:.06em;font-weight:600}
+  .py{font-size:11.5pt;color:#6b7688;letter-spacing:.14em;margin-top:4mm}
+  .meta{font-size:10pt;color:#4c5566;margin-top:3mm;letter-spacing:.02em}
+  .sec{margin-top:10mm}
+  .st{font-size:9.5pt;color:#1a4fa0;letter-spacing:.16em;border-left:2.4px solid #1a4fa0;padding-left:6px;margin-bottom:3mm}
+  .four{display:flex;gap:3mm}
+  .four div{flex:1;text-align:center;border:1px solid #e1e6ef;border-radius:5px;padding:3mm 0;font-size:12pt;letter-spacing:.1em}
+  .four div span{display:block;font-size:8pt;color:#9aa4b4;letter-spacing:.1em;margin-top:1.6mm}
+  .row{display:flex;gap:12px;font-size:10pt;color:#3a4252;line-height:1.75;flex-wrap:wrap}
+  .row b{color:#111}
+  .grid2{display:flex;gap:5mm}
+  .chbox{flex:1;border:1px solid #e1e6ef;border-radius:6px;padding:8mm}
+  .chbox .ch{font-size:36pt;line-height:1;letter-spacing:.04em}
+  .chbox .cp{font-size:9.5pt;color:#7a869a;margin-top:1.6mm}
+  .chbox .cw{display:inline-block;font-size:9pt;color:#fff;background:#1a4fa0;border-radius:3px;padding:.8mm 2.4mm;margin-top:2.2mm}
+  .chbox .cb{font-size:9.5pt;color:#4c5566;line-height:1.7;margin-top:3mm;max-height:22mm;overflow:hidden}
+  table.wg{width:100%;border-collapse:collapse;font-size:9.5pt;text-align:center}
+  table.wg th,table.wg td{border:1px solid #e1e6ef;padding:3.2mm 0;font-size:10.5pt}
+  table.wg th{background:#f6f8fc;color:#5d6878;font-weight:500;font-size:8.8pt}
+  .praise{margin-top:auto;border-top:1px solid #d8dee9;padding-top:5mm}
+  .praise .p{font-size:13pt;line-height:1.9;letter-spacing:.04em;text-align:center;color:#14181f}
+  .praise .note{font-size:7.8pt;color:#9aa4b4;text-align:center;margin-top:2.4mm;letter-spacing:.04em}
+  .foot{margin-top:7mm;padding-top:0;font-size:7.8pt;color:#9aa4b4;line-height:1.6;text-align:center;letter-spacing:.03em}
+  @media print{body{background:#fff}.bar{display:none}.sheet{margin:0;box-shadow:none;min-height:auto}}
+  @page{size:A4;margin:0}
+</style></head><body>
+<div class="bar"><button onclick="window.print()">打印 / 存为 PDF</button></div>
+<div class="sheet">
+  <div class="top"><div class="k">起 名 定 稿 卡</div><div class="d">${stamp}　·　字义路 · 精算版</div></div>
+  <div class="hero">
+    <div class="nm">${esc(s.name)}</div>
+    <div class="py">${esc(py)}</div>
+    <div class="meta">${esc(ctx.birth || "")}　${ctx.sex === "male" ? "男" : ctx.sex === "female" ? "女" : ""}${ctx.gen ? `　·　辈分字「${esc(ctx.gen)}」` : ""}</div>
+  </div>
+  <div class="sec">
+    <div class="st">四 柱 与 喜 用</div>
+    <div class="four">${bz.length ? bz.map((x, i) => `<div>${esc(x)}<span>${["年", "月", "日", "时"][i] || ""}</span></div>`).join("") : `<div>—</div>`}</div>
+    <div class="row" style="margin-top:3mm"><span>日主 <b>${esc(prof.dayGan || "")}${esc(prof.dayWx || "")}</b></span><span>${esc(prof.tag || "")}</span><span>喜用 <b>${esc(fav)}</b></span><span>慎忌 ${esc(caut)}</span></div>
+  </div>
+  <div class="sec">
+    <div class="st">字 义</div>
+    <div class="grid2">${chars.map(c => `<div class="chbox"><div class="ch">${esc(c.c)}</div>
+      <div class="cp">${esc(c.p || "")}</div><div class="cw">${esc(c.w || "无定向")}</div>
+      <div class="cb">${esc(c.b || "")}</div></div>`).join("")}</div>
+  </div>
+  <div class="sec">
+    <div class="st">五 格 与 读 感</div>
+    <table class="wg">
+      <tr><th>天格</th><th>人格</th><th>地格</th><th>外格</th><th>总格</th><th>三才</th></tr>
+      <tr><td>${w.天格}</td><td>${w.人格}</td><td>${w.地格}</td><td>${w.外格}</td><td>${w.总格}</td><td>${esc(s.sancai)}</td></tr>
+    </table>
+    <div class="row" style="margin-top:3mm">
+      <span>调型 ${esc((s.tones || []).join("-"))}</span>
+      <span>顺口 <b>${p.phonetic == null ? "—" : p.phonetic.toFixed(2)}</b></span>
+      <span>同名约 ${esc(fmtDup(s.dupChar != null ? s.dupChar : s.dup))}/年（${esc(global.APP ? APP.dupLevel(s.dupChar != null ? s.dupChar : s.dup) : "")}）</span>
+      ${(s.cl || (s.clash && s.clash.items && s.clash.items.length)) ? `<span>连读 ${s.cl && s.cl.some(t => t.indexOf("同音") >= 0) ? "黏连（已提示，不建议）" : "略像"}</span>` : ""}
+    </div>
+  </div>
+  <div class="praise">
+    <div class="p">赠${pron}：${esc(pr)}</div>
+    <div class="note">赠言依「${esc(given)}」二字字义自动拼句，可按下笔时的心里话自行改写</div>
+  </div>
+  <div class="foot">引擎 ${esc(prof.version || "")}　·　字库 1,223 字　·　辩证参考，最终由家长决定　·　本卡为 A4 一页，打印后可直接存档</div>
+</div></body></html>`;
+  }
+
+  global.REPORT = { CSS, body, build, card, praiseFor, link, decode, pack, unpack, SHARE_BASE, esc };
 })(typeof window !== "undefined" ? window : globalThis);

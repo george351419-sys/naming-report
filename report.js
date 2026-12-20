@@ -58,9 +58,10 @@ th{color:var(--sub);font-weight:600;font-size:12px}
   .xv td .mini{font-size:10.5px;color:var(--sub)}
   .xv-wrap{page-break-inside:avoid}
 @media (max-width:640px){
-  .xv{min-width:0;font-size:11px;table-layout:fixed}
+  .tw table.xv,.xv{min-width:0;font-size:11px;table-layout:fixed}
   .xv th,.xv td{padding:5px 4px;white-space:normal;word-break:break-all}
-  .xv th:nth-child(4),.xv td:nth-child(4){display:none}
+  .xv th:nth-child(4),.xv td:nth-child(4),.xv th:nth-child(5),.xv td:nth-child(5),
+  .xv th:nth-child(7),.xv td:nth-child(7),.xv th:nth-child(9),.xv td:nth-child(9){display:none}
   .wrap{padding:18px 14px 44px}
   h1{font-size:20px}
   .lead{font-size:12px;line-height:1.6}
@@ -190,7 +191,7 @@ ${row("忌音", s => (s.cantHit || []).length ? `<span style="color:#a2540a">${e
 <div class="mini" style="font-weight:600;color:var(--ink);margin:16px 0 4px">候选横评（${list.length} 名并排看，打印时单独一页）</div>
 <div class="tw"><table class="xv"><thead><tr><th>分</th><th>姓名</th><th>字义五行</th><th>五格 人/地/总</th><th>三才</th><th>顺口</th><th>连读</th><th>同名/年</th><th>标记</th></tr></thead>
 <tbody>${list.map(xvRow).join("")}</tbody></table></div>
-<div class="mini">标记列：「补位」＝名字里有 S 层之外的字（A/B 层，能看但不算精挑）；「辈分」＝含家长指定的辈分字。连读只提示、不进分（见「这些分数怎么来的」第 8 条）。</div>
+<div class="mini">标记列：「补位」＝名字里有 S 层之外的字（A/B 层，能看但不算精挑）；「辈分」＝含家长指定的辈分字。连读只提示、不进分（见「这些分数怎么来的」第 8 条）。<span class="mini">手机上为免挤压，五格／三才／连读／标记四列隐藏，逐名详情里仍有。</span></div>
 </div>`;
     if (list.blockedCount) {
       h += `<div class="mini" style="margin-top:8px">已整名剔除 ${list.blockedCount} 个谐音踩雷组合（${(list.blockedSample || []).map(b => `${b.name}→${b.word}`).join("、")}…），剔除不降权。</div>`;

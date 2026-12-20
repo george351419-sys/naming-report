@@ -100,6 +100,7 @@ th{color:var(--sub);font-weight:600;font-size:12px}
 
   function body(ctx) {
     const { surname, prof, list, mode, tier, dialect, dual, birth, sex, top } = ctx;
+    const prov = ctx.prov || "";
     const MAP = (global.APP && global.APP.MAP) || {};
     const now = new Date();
     const stamp = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")} ${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
@@ -177,7 +178,7 @@ ${row("忌音", s => (s.cantHit || []).length ? `<span style="color:#a2540a">${e
     <td class="mini">${c.kx == null ? "—" : c.kx}/${c.cn == null ? "—" : c.cn}</td><td class="mini">${esc(c.b)}</td></tr>`).join("")}
   </tbody></table></div>
   <div class="why">
-    <div>分项：五行契合 <b>${p.element}</b>　喜用覆盖 <b>${p.coverage}</b>　音韵 <b>${p.phonetic}</b>　字质 <b>${p.quality}</b>　字形 <b>${p.shape}</b>　雅度 <b>${((p.taste || 0) * 4 + 1).toFixed(1)}/5</b>　稀缺舒适 <b>${p.rarity}</b>　粤语 <b>${p.dialect}</b>　同名/年 <b>${fmtDup(s.dup)}</b></div>
+    <div>分项：五行契合 <b>${p.element}</b>　喜用覆盖 <b>${p.coverage}</b>　音韵 <b>${p.phonetic}</b>　字质 <b>${p.quality}</b>　字形 <b>${p.shape}</b>　雅度 <b>${((p.taste || 0) * 4 + 1).toFixed(1)}/5</b>　稀缺舒适 <b>${p.rarity}</b>　粤语 <b>${p.dialect}</b>　同名/年 <b>${fmtDup(s.dup)}</b>${prov ? `（${prov}）` : ""}</div>
     <div>五格（${modeTxt}）：天 ${s.wuge.天格}／人 ${s.wuge.人格}／地 ${s.wuge.地格}／外 ${s.wuge.外格}／总 ${s.wuge.总格}　·　三才 ${esc(s.sancai)}　·　人格数理 ${esc(s.renWx || "")}</div>
     <div>粤拼：${chars.map((c, k) => `${esc(c.c)} ${esc((s.cant || [])[k] || c.j || "—")}`).join("｜")}${(s.cantHit || []).length ? `　<span style="color:#a2540a">忌讳命中：${esc(s.cantHit.join("、"))}</span>` : "　连读无撞音"}</div>
     <div>音韵路：${chars.map((c, k) => `${esc(c.c)} 字义${esc(c.w)}·音韵${esc(c.y || "—")}(${esc((s.dualHit || [])[k] || "—")})`).join("｜")}</div>
@@ -191,7 +192,7 @@ ${row("忌音", s => (s.cantHit || []).length ? `<span style="color:#a2540a">${e
   <div><b>2. 81 数理吉凶不做判定、不计分。</b>同一名字换一套笔画口径，五格数就变、吉凶结论跟着翻，说明它不是名字的属性；本工具只把它当书写习惯的副产品。</div>
   <div><b>3. 粤语方言只扣分、不加分。</b>同音忌讳 −0.5、异调近音 −0.3、名内粤拼重复 −0.3，用来避险，不用来选优。权重由用户调（本次 ${dialect.toFixed(2)}）。</div>
   <div><b>4. 音韵路只作旁证。</b>中古五音五行与字义五行同值才加 0.10×同值率；全库同值率仅 16.4%，所以绝不用它覆盖字义取值。</div>
-  <div><b>5. 同名人数只是量级。</b>「同名/年」＝全国同龄同名约几人，用 2020 年公安部姓名报告的用字热度 + 百家姓人口占比估，误差约 ±2—3 倍；它只做提醒，不进总分。老名字（张伟、王芳这类）会被低估，同音不同字也没算。</div>
+  <div><b>5. 同名人数只是量级。</b>「同名/年」＝全国同龄同名约几人，用 2020 年公安部姓名报告的用字热度 + 百家姓人口占比估，误差约 ±2—3 倍；它只做提醒，不进总分。老名字（张伟、王芳这类）会被低估，同音不同字也没算。${prov ? `本次按 <b>${prov}</b> 省姓氏集中度调整过（省榜姓氏按省/国占比放大，榜外姓氏按剩余份额统一缩放），省级数据年份与口径见数据文件，量级参考。` : "默认全国口径。"}</div>
   <div><b>6. 证据档位。</b>A 说文本义明确／B 通行字书本义明确／C 仅常用义可推／D 弃权（无定向）。D 档不参与五行契合的分子，只按 0.15 的中性值存在。</div>
 </div>`;
 
@@ -231,7 +232,7 @@ ${row("忌音", s => (s.cantHit || []).length ? `<span style="color:#a2540a">${e
     const pr = ctx.prof;
     return {
       v: 1, s: ctx.surname, b: ctx.birth, x: ctx.sex, m: ctx.mode, t: ctx.tier,
-      dl: ctx.dialect, du: ctx.dual ? 1 : 0, cp: ctx.compare ? 1 : 0,
+      dl: ctx.dialect, du: ctx.dual ? 1 : 0, cp: ctx.compare ? 1 : 0, pv: ctx.prov || "",
       pr: [pr.bazi, pr.version || "", pr.dayGan || "", pr.dayWx || "", pr.tag || "", pr.geju || "",
         pr.favored || [], ((pr.caution || []).concat(pr.disliked || [])), pr.tiaohou || [],
         pr.confidence || 0, pr.status || ""],
@@ -259,7 +260,7 @@ ${row("忌音", s => (s.cantHit || []).length ? `<span style="color:#a2540a">${e
     }));
     list.blockedCount = p.bl[0];
     list.blockedSample = (p.bl[1] || []).map(a => ({ name: a[0], word: a[1] }));
-    return { surname: p.s, birth: p.b, sex: p.x, mode: p.m, tier: p.t, dialect: p.dl, dual: !!p.du,
+    return { surname: p.s, birth: p.b, sex: p.x, mode: p.m, tier: p.t, dialect: p.dl, dual: !!p.du, prov: p.pv || "",
              compare: !!p.cp, prof, list, MAP };
   }
 

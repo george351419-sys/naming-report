@@ -205,6 +205,20 @@ th{color:var(--sub);font-weight:600;font-size:12px}
 }
 @media print{body{font-size:12.5px}.wrap{padding:0 0 20px}h2{margin-top:16px}.card{border-color:#ddd}}`;
 
+  /* P39 权重唯一事实源：页面/报告都不再手写 0.40、0.13 这些数，全部从 DATA.prop 算 */
+  var _WP = (global.DATA && global.DATA.prop) || { element: 38, coverage: 14, taste: 13, phonetic: 12, quality: 7, shape: 7, rarity: 4, colloc: 5 };
+  var _WS = (global.DATA && global.DATA.propSum) || 100;
+  function wEff(k, wd) { return (_WP[k] || 0) / _WS * (1 - wd); }
+  function wLine(wd, dupW, dual) {
+    var q = function (k) { return wEff(k, wd).toFixed(2); };
+    return "打分权重：" + "五行 " + q("element") + "／喜用覆盖 " + q("coverage") + "／雅度 " + q("taste")
+      + "／顺口 " + q("phonetic") + "／字质 " + q("quality") + "／字形 " + q("shape")
+      + "／稀缺 " + q("rarity") + "／搭配 " + q("colloc") + "／粤语方言 " + wd.toFixed(2)
+      + (dual ? "　·　音韵路 V2.2 并表已开（旁证）" : "　·　音韵路并表已关")
+      + (dupW ? "　·　爆款降权 −" + dupW.toFixed(2) + "（同名 5/年 起扣、200/年 扣满；按区间平均扣，不是按点值一刀切）"
+              : "　·　爆款降权 关");
+  }
+
   function body(ctx) {
     const { surname, prof, list, mode, tier, dialect, dual, birth, sex, top } = ctx;
     const prov = ctx.prov || "";
@@ -264,7 +278,7 @@ ${row("忌音", s => (s.cantHit || []).length ? `<span style="color:#a2540a">${e
 
     // 候选表
     h += `<h2>${ctx.compare && list.length > 1 ? "三" : "二"}、候选（按综合分排序）</h2>
-<div class="mini" style="margin-bottom:6px">打分权重：五行 ${(0.40 * rest).toFixed(2)}／喜用覆盖 ${(0.15 * rest).toFixed(2)}／雅度 ${(0.13 * rest).toFixed(2)}／顺口 ${(0.12 * rest).toFixed(2)}／字质 ${(0.07 * rest).toFixed(2)}／字形 ${(0.07 * rest).toFixed(2)}／稀缺 ${(0.04 * rest).toFixed(2)}／搭配 ${(0.05 * rest).toFixed(2)}／粤语方言 ${dialect.toFixed(2)}${dual ? "　·　音韵路 V2.2 并表已开（旁证）" : "　·　音韵路并表已关"}${(ctx.dupW || 0) ? `　·　爆款降权 −${ctx.dupW.toFixed(2)}（同名 5/年 起扣、200/年 扣满；按区间平均扣，不是按点值一刀切）` : "　·　爆款降权 关"}</div>
+<div class="mini" style="margin-bottom:6px">${wLine(dialect, ctx.dupW, dual)}</div>
 <div class="tw"><table class="cand"><thead><tr><th>#</th><th>姓名</th><th>五格（天/人/地/外/总）</th><th>三才</th><th>调型</th><th>${ctx.dupMode === "sound" ? "同音/年" : "同名/年（区间）"}</th><th>分</th></tr></thead><tbody>`;
     list.forEach((s, i) => {
       const w = s.wuge;

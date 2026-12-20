@@ -22,8 +22,10 @@
   const SHENG = { 木: "火", 火: "土", 土: "金", 金: "水", 水: "木" };
   const KE = { 木: "土", 土: "水", 水: "火", 火: "金", 金: "木" };
   const CONF_Q = { A: 1.0, B: 0.8, C: 0.5, D: 0.3 };
-  // 七项固定比例（合 100），再按 (1 − 方言权重) 缩放；方言权重由用户调，默认 0.05
-  const PROP = { element: 40, coverage: 15, taste: 13, phonetic: 12, quality: 7, shape: 7, rarity: 4, colloc: 5 };
+  // 八项固定比例（合 100），再按 (1 − 方言权重) 缩放；方言权重由用户调，默认 0.05
+  // P39：不再手写——从 DATA.prop 读，与 naming/caliber.py 的 PROP_PCT 同一份数
+  const PROP = (DATA && DATA.prop) || { element: 38, coverage: 14, taste: 13, phonetic: 12, quality: 7, shape: 7, rarity: 4, colloc: 5 };
+  const PROP_SUM = (DATA && DATA.propSum) || 100;
   const W_DEFAULT_DIALECT = 0.05;
 
   /* P26 姓名连读：姓与名首字同音／同声母同调／三字同调，只提示不进分 */
@@ -84,7 +86,7 @@
   }
   function weightsOf(wd) {
     const rest = 1 - wd, out = {};
-    for (const k in PROP) out[k] = PROP[k] / 100 * rest;
+    for (const k in PROP) out[k] = PROP[k] / PROP_SUM * rest;
     out.dialect = wd;
     return out;
   }

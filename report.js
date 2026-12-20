@@ -473,5 +473,39 @@ ${row("忌音", s => (s.cantHit || []).length ? `<span style="color:#a2540a">${e
 </div></body></html>`;
   }
 
-  global.REPORT = { CSS, body, build, card, praiseFor, link, decode, pack, unpack, SHARE_BASE, esc };
+
+  /* ---------- P29 家族投票：无后端，靠回传码 ---------- */
+  function _b64(s) { return btoa(unescape(encodeURIComponent(s))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); }
+  function _unb64(s) { return decodeURIComponent(escape(atob(s.replace(/-/g, "+").replace(/_/g, "/")))); }
+  function _chk(s) { let h = 7; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 1296; return h.toString(36).padStart(2, "0"); }
+
+  /** 一张票 → 短码，微信里一句话就能发。 */
+  function voteCode(name, nick) {
+    const body = _b64(JSON.stringify([name, nick || ""]));
+    return "NZ1." + body + "." + _chk(body);
+  }
+  function voteParse(code) {
+    const m = /^NZ1\.([A-Za-z0-9\-_]+)\.([0-9a-z]{2})$/.exec((code || "").trim());
+    if (!m) return null;
+    if (_chk(m[1]) !== m[2]) return null;
+    try { const a = JSON.parse(_unb64(m[1])); return { name: a[0], nick: a[1] || "" }; } catch (e) { return null; }
+  }
+  /** codes: 字符串数组；list: ctx.list。返回按票数排序的行。 */
+  function voteTally(codes, list) {
+    const byName = {}, bad = [];
+    (codes || []).forEach(raw => {
+      const c = voteParse(raw);
+      if (!c) { if ((raw || "").trim()) bad.push(raw.trim()); return; }
+      if (!byName[c.name]) byName[c.name] = { name: c.name, nicks: [] };
+      byName[c.name].nicks.push(c.nick || "未署名");
+    });
+    const rows = Object.keys(byName).map(n => {
+      const s = (list || []).filter(x => x.name === n)[0] || null;
+      return { name: n, votes: byName[n].nicks.length, nicks: byName[n].nicks, inList: !!s, item: s };
+    });
+    rows.sort((a, b) => b.votes - a.votes || a.name.localeCompare(b.name, "zh"));
+    return { rows: rows, bad: bad };
+  }
+
+  global.REPORT = { CSS, body, build, card, praiseFor, link, decode, pack, unpack, voteCode, voteParse, voteTally, SHARE_BASE, esc };
 })(typeof window !== "undefined" ? window : globalThis);

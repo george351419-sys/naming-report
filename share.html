@@ -32,7 +32,23 @@
 #cmpOut input{flex:1;min-width:0;font-size:12px;padding:8px 10px;border:1px solid #c9d6ef;border-radius:8px;color:#1b2433}
 #cmpOut button{width:auto;margin:0;padding:8px 14px;font-size:13px;border:1px solid #c9d6ef;background:#fff;color:#133c9a;border-radius:8px;cursor:pointer}
 body.hasbar{padding-bottom:150px}
-@media print{#pick,.bar{display:none}body.hasbar{padding-bottom:0}}
+/* 投票条 */
+#vote{position:fixed;left:0;right:0;bottom:0;z-index:21;background:rgba(255,255,255,.98);
+  border-top:1px solid #e3e8ef;box-shadow:0 -6px 18px rgba(20,30,60,.07);
+  padding:10px 14px 12px;font:13px -apple-system,"PingFang SC",sans-serif;display:none}
+#vote .hd{display:flex;align-items:center;gap:8px;color:#5b6675;font-size:12.5px;margin-bottom:8px}
+#vote .hd b{color:#1b2433}
+#vote .hd .sp{flex:1}
+#vote .hd input{width:84px;font-size:12.5px;padding:5px 8px;border:1px solid #c9d6ef;border-radius:7px;color:#1b2433}
+#vchips{display:flex;flex-wrap:wrap;gap:8px;max-height:110px;overflow:auto}
+#vchips .chip .v{color:#5b6675;font-size:11px;margin-left:5px}
+#vchips .chip.on .v{color:#c8d6f5}
+#vout{display:none;margin-top:10px;background:#f6f8fc;border:1px solid #e3e8ef;border-radius:10px;padding:10px}
+#vout .hint{color:#5b6675;font-size:12px;line-height:1.65;margin-bottom:6px}
+#vout .code{font:13px/1.5 ui-monospace,Menlo,monospace;word-break:break-all;background:#fff;border:1px dashed #c9d6ef;border-radius:8px;padding:8px 10px;color:#1b2433}
+#vout .row{display:flex;gap:8px;margin-top:8px}
+#vout button{flex:1;padding:9px;border:1px solid #c9d6ef;background:#fff;color:#133c9a;border-radius:8px;font-size:13px;cursor:pointer}
+@media print{#pick,#vote,.bar{display:none}body.hasbar{padding-bottom:0}}
 </style></head><body>
 <div class="bar"><b>只读报告</b><span>起名助手 · 精算版</span><span class="sp"></span>
   <button onclick="window.print()">打印 / 存 PDF</button><a href="./">说明</a></div>
@@ -48,12 +64,23 @@ body.hasbar{padding-bottom:150px}
     <div class="row"><input id="cmpUrl" readonly><button id="cmpCopy">复制</button></div>
   </div>
 </div>
-<script src="report.js?v=28"></script>
+<div id="vote">
+  <div class="hd"><span>选一个你最中意的名字</span><span class="sp"></span>
+    <span>怎么称呼你</span><input id="vn" maxlength="8" placeholder="如 三姑"></div>
+  <div id="vchips"></div>
+  <div id="vout">
+    <div class="hint">把下面这行「回传码」发回给发起人（微信直接粘贴即可），他那边统计票数。</div>
+    <div class="code" id="vcode"></div>
+    <div class="row"><button id="vcopy">复制回传码</button></div>
+  </div>
+</div>
+<script src="report.js?v=29"></script>
 <script>
 (function () {
   var out = document.getElementById('out');
   var CTX = null, picks = {};
   var HKEY = 'nr_pick_' + (location.hash || '').slice(0, 28);
+  var VOTE = /[?&#]vt=1/.test((location.hash || '') + (location.search || ''));
   function $(id) { return document.getElementById(id); }
 
   function refresh() {
@@ -96,6 +123,7 @@ body.hasbar{padding-bottom:150px}
       box.appendChild(b);
     });
     $('clr').onclick = function () { picks = {}; refresh(); hideOut(); };
+    if (VOTE) { setupVote(); return; }
     document.body.classList.add('hasbar');
     $('pick').style.display = 'block';
     refresh();
@@ -117,5 +145,40 @@ body.hasbar{padding-bottom:150px}
       };
     };
   })();
+
+  /* ---- P29 投票模式：一人一票，产出回传码 ---- */
+  function setupVote() {
+    var chosen = null;
+    var box = $('vchips');
+    $('vote').style.display = 'block';
+    document.body.classList.add('hasbar');
+    if ($('pick')) $('pick').style.display = 'none';
+    CTX.list.forEach(function (s, i) {
+      var b = document.createElement('button');
+      b.className = 'chip';
+      b.dataset.name = s.name;
+      b.innerHTML = '<span class="n">' + (i + 1) + '</span>' + s.name;
+      b.onclick = function () {
+        chosen = s.name;
+        for (var k = 0; k < box.children.length; k++) box.children[k].className = 'chip' + (box.children[k].dataset.name === chosen ? ' on' : '');
+        var nick = ($('vn').value || '').trim() || '家人';
+        $('vcode').textContent = REPORT.voteCode(chosen, nick);
+        $('vout').style.display = 'block';
+      };
+      box.appendChild(b);
+    });
+    $('vn').oninput = function () {
+      if (!chosen) return;
+      $('vcode').textContent = REPORT.voteCode(chosen, ($('vn').value || '').trim() || '家人');
+    };
+    $('vout').addEventListener('click', function (e) {
+      if (e.target.id !== 'vcopy') return;
+      var t = $('vcode').textContent;
+      if (navigator.clipboard) navigator.clipboard.writeText(t);
+      else { var r = document.createRange(); r.selectNode($('vcode')); getSelection().removeAllRanges(); getSelection().addRange(r); document.execCommand('copy'); }
+      e.target.textContent = '已复制';
+      setTimeout(function () { e.target.textContent = '复制回传码'; }, 1600);
+    });
+  }
 })();
 </script></body></html>

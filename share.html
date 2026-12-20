@@ -1,0 +1,36 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>起名报告（只读）</title>
+<style>
+.bar{position:sticky;top:0;z-index:9;display:flex;align-items:center;gap:10px;padding:8px 14px;
+  background:#f6f8fc;border-bottom:1px solid #e3e8ef;font:12.5px -apple-system,"PingFang SC",sans-serif;color:#5b6675}
+.bar b{color:#133c9a;font-weight:600}
+.bar .sp{flex:1}
+.bar a,.bar button{font-size:12.5px;color:#133c9a;text-decoration:none;background:#fff;border:1px solid #c9d6ef;
+  border-radius:7px;padding:4px 10px;cursor:pointer}
+.empty{max-width:560px;margin:60px auto;padding:0 20px;font:14px/1.8 -apple-system,"PingFang SC",sans-serif;color:#5b6675}
+.empty h1{font-size:18px;color:#1b2433}
+@media print{.bar{display:none}}
+</style></head><body>
+<div class="bar"><b>只读报告</b><span>起名助手 · 精算版</span><span class="sp"></span>
+  <button onclick="window.print()">打印 / 存 PDF</button><a href="./">说明</a></div>
+<div id="out"></div>
+<script src="report.js"></script>
+<script>
+(async function () {
+  var out = document.getElementById('out');
+  try {
+    var ctx = await REPORT.decode(location.hash || location.search);
+    var st = document.createElement('style'); st.textContent = REPORT.CSS; document.head.appendChild(st);
+    window.APP = { MAP: ctx.MAP };
+    out.innerHTML = '<div class="wrap">' + REPORT.body(ctx) + '</div>';
+    document.title = '起名报告 · ' + ctx.surname + '姓';
+  } catch (e) {
+    out.innerHTML = '<div class="empty"><h1>这个链接没有报告数据</h1>'
+      + '<p>报告链接需要带上 <code>#r=…</code> 这一段，通常是从「起名助手 · 精算版」里点「复制分享链接」得到的完整地址。</p>'
+      + '<p>如果你是从别处手工拼的地址，请回去复制一次完整链接。</p>'
+      + '<p style="color:#98a2b3;font-size:12px">技术信息：' + (e && e.message ? e.message : '解析失败') + '</p>'
+      + '<p><a href="./">返回说明页</a></p></div>';
+  }
+})();
+</script></body></html>

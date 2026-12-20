@@ -1,0 +1,277 @@
+/* 起名报告：一页自包含 HTML（可打印成 PDF、可直接发给家人），以及「只读报告链接」所需的数据编解码。
+ * 不依赖任何外部资源，图片/字体都用系统字体，双击即可打开；手机窄屏也能读。
+ *
+ * 对外接口：
+ *   REPORT.CSS                 报告样式（字符串）
+ *   REPORT.body(ctx)           报告正文 HTML（不含 <html>，给在线只读页复用）
+ *   REPORT.build(ctx)          完整单文件 HTML（离线发家人）
+ *   REPORT.link(ctx)           生成只读报告页链接（数据压进 URL#，返回 Promise<string>）
+ *   REPORT.SHARE_BASE          只读页地址前缀
+ *   REPORT.unpack(hashstr)     只读页里用：把 #r=… 解回 ctx 需要的设备
+ */
+(function (global) {
+  const TASTE = ["", "弱", "偏冷", "稳妥", "雅", "极雅"];
+  const TIER = { S: "精挑", A: "可用", B: "慎用" };
+  const CONF = { A: "A 说文本义明确", B: "B 通行字书本义明确", C: "C 仅常用义可推", D: "D 弃权" };
+  const SHARE_BASE = "https://george351419-sys.github.io/naming-report/";
+
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  }
+  function bars(v, n) {
+    const k = Math.round(Math.max(0, Math.min(1, v)) * n);
+    return "●".repeat(k) + "○".repeat(n - k);
+  }
+
+  const CSS = `
+:root{--ink:#1b2433;--sub:#5b6675;--line:#e3e8ef;--brand:#133c9a;--bg:#fff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.7 -apple-system,"PingFang SC","Microsoft YaHei",serif}
+.wrap{max-width:860px;margin:0 auto;padding:32px 22px 60px}
+h1{font-size:24px;margin:0 0 4px}
+.lead{color:var(--sub);font-size:13px;margin-bottom:22px}
+h2{font-size:16px;margin:26px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+.card{border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px;page-break-inside:avoid;break-inside:avoid}
+.kv{display:flex;flex-wrap:wrap;gap:6px 20px;font-size:13px;color:var(--sub)}
+.kv b{color:var(--ink)}
+.pill{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;background:#eef2fb;color:var(--brand);margin-right:6px}
+.tw{overflow-x:auto;-webkit-overflow-scrolling:touch}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{color:var(--sub);font-weight:600;font-size:12px}
+.sc{font-variant-numeric:tabular-nums;color:var(--brand);font-weight:700}
+.mini{font-size:12px;color:var(--sub);line-height:1.65}
+.name{font-size:19px;font-weight:700;margin-bottom:8px}
+.name span{margin-left:10px}
+.why{margin-top:8px;font-size:13px}
+.why div{padding:3px 0}
+.tag{font-size:11px;padding:0 6px;border-radius:6px;background:#f1f4f9;color:var(--sub);margin-left:6px}
+.foot{margin-top:28px;padding-top:14px;border-top:1px solid var(--line);font-size:12px;color:var(--sub)}
+@media (max-width:640px){
+  .wrap{padding:18px 14px 44px}
+  h1{font-size:20px}
+  .lead{font-size:12px;line-height:1.6}
+  h2{font-size:15px;margin-top:20px}
+  .card{padding:12px;border-radius:10px}
+  .name{font-size:17px}
+  .kv{gap:4px 14px;font-size:12.5px}
+  .tw table{min-width:480px}
+  .cand{min-width:0!important}
+  .cand thead{display:none}
+  .cand tbody tr{display:flex;flex-wrap:wrap;align-items:baseline;padding:9px 0;border-bottom:1px solid var(--line)}
+  .cand td{border:0;padding:0}
+  .cand td:nth-child(1){width:22px;color:var(--sub);font-size:12px}
+  .cand td:nth-child(2){flex:1;font-size:15px;white-space:nowrap}
+  .cand td:nth-child(6){font-size:15px;margin-left:6px;white-space:nowrap}
+  .cand td:nth-child(3),.cand td:nth-child(4),.cand td:nth-child(5){order:3;font-size:11.5px;color:var(--sub);padding-right:10px;border-top:1px dashed #f0f3f8;padding-top:4px;margin-top:4px}
+  .cand tbody tr::after{content:"";order:2;flex-basis:100%;height:0}
+  .chr{min-width:0!important}
+  .chr thead{display:none}
+  .chr tbody tr{display:flex;flex-wrap:wrap;align-items:baseline;padding:9px 0;border-bottom:1px dashed var(--line)}
+  .chr thead{display:none}
+  .chr td{border:0;padding:0 8px 0 0;font-size:12px}
+  .chr td:nth-child(1){font-size:17px;font-weight:700;min-width:24px}
+  .chr td:nth-child(2){color:var(--sub);min-width:44px}
+  .chr td:nth-child(3){font-weight:600}
+  .chr td:nth-child(4),.chr td:nth-child(5),.chr td:nth-child(6),.chr td:nth-child(7){order:1;font-size:11px;color:var(--sub);padding-top:2px}
+  .chr td:nth-child(4)::before{content:"证据 "}
+  .chr td:nth-child(5)::before{content:"· "}
+  .chr td:nth-child(6)::before{content:"· "}
+  .chr td:nth-child(7)::before{content:"· "}
+  .chr td:nth-child(8){order:9;flex-basis:100%;font-size:11.5px;line-height:1.55;color:var(--sub);padding-top:3px}
+  .cand td:nth-child(3)::before{content:"五格 "}
+  .cand td:nth-child(4)::before{content:"· 三才 "}
+  .cand td:nth-child(5)::before{content:"· 调型 "}
+  .mini{font-size:11.5px}
+  .why{font-size:12.5px}
+}
+@media print{body{font-size:12.5px}.wrap{padding:0 0 20px}h2{margin-top:16px}.card{border-color:#ddd}}`;
+
+  function body(ctx) {
+    const { surname, prof, list, mode, tier, dialect, dual, birth, sex, top } = ctx;
+    const MAP = (global.APP && global.APP.MAP) || {};
+    const now = new Date();
+    const stamp = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")} ${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+    const rest = 1 - dialect;
+    const tierTxt = { s: "精挑 S", sa: "S＋A 可用", all: "全库 S/A/B" }[tier] || tier;
+    const modeTxt = mode === "kx" ? "康熙笔画" : "现代简体笔画";
+    const sexTxt = sex === "male" ? "男" : "女";
+
+    // 抬头
+    let h = `<h1>起名报告 · ${esc(surname)}姓</h1>
+<div class="lead">${esc(birth || "")}　${sexTxt}　${modeTxt}　字库：${tierTxt}　生成于 ${stamp}</div>`;
+
+    // 八字
+    h += `<h2>一、命盘与喜用</h2><div class="card">
+  <div style="font-size:17px;margin-bottom:6px"><b>${esc(prof.bazi)}</b>
+    <span class="pill">bazi_core 精算</span></div>
+  <div class="kv">
+    <span>日主 <b>${esc(prof.dayGan)}${esc(prof.dayWx)}</b></span>
+    <span>旺衰 <b>${esc(prof.tag)}</b></span>
+    <span>格局 <b>${esc(prof.geju)}</b></span>
+    <span>喜用 <b>${esc((prof.favored || []).join("、"))}</b></span>
+    <span>慎用 <b>${esc(((prof.caution || []).concat(prof.disliked || [])).join("、"))}</b></span>
+    <span>置信 <b>${(prof.confidence || 0).toFixed(2)}</b>（${esc(prof.status || "")}）</span>
+  </div>
+  ${(prof.tiaohou || []).length ? `<div class="mini">调候用神：${esc(prof.tiaohou.join("、"))}</div>` : ""}
+  <div class="mini">喜用权重：首用 1.0／次用 0.8／第三 0.7／中性 0.3／慎用 −0.4／忌神 −1.0。字义五行「无定向」按 0.15 计，不占喜用额度。</div>
+</div>`;
+
+    // 候选表
+    h += `<h2>二、候选（按综合分排序）</h2>
+<div class="mini" style="margin-bottom:6px">打分权重：五行 ${(0.42 * rest).toFixed(2)}／喜用覆盖 ${(0.15 * rest).toFixed(2)}／雅度 ${(0.13 * rest).toFixed(2)}／音韵 ${(0.12 * rest).toFixed(2)}／字质 ${(0.07 * rest).toFixed(2)}／字形 ${(0.07 * rest).toFixed(2)}／稀缺 ${(0.04 * rest).toFixed(2)}／粤语方言 ${dialect.toFixed(2)}${dual ? "　·　音韵路 V2.2 并表已开（旁证）" : "　·　音韵路并表已关"}</div>
+<div class="tw"><table class="cand"><thead><tr><th>#</th><th>姓名</th><th>五格（天/人/地/外/总）</th><th>三才</th><th>调型</th><th>分</th></tr></thead><tbody>`;
+    list.forEach((s, i) => {
+      const w = s.wuge;
+      h += `<tr><td>${i + 1}</td><td><b>${esc(s.name)}</b></td>
+<td class="mini">${w.天格}/${w.人格}/${w.地格}/${w.外格}/${w.总格}</td>
+<td>${esc(s.sancai)}</td><td class="mini">${s.tones.join("-")}</td><td class="sc">${s.total.toFixed(3)}</td></tr>`;
+    });
+    h += `</tbody></table></div>`;
+    if (list.blockedCount) {
+      h += `<div class="mini" style="margin-top:8px">已整名剔除 ${list.blockedCount} 个谐音踩雷组合（${(list.blockedSample || []).map(b => `${b.name}→${b.word}`).join("、")}…），剔除不降权。</div>`;
+    }
+
+    // 逐名详情
+    h += `<h2>三、逐个看</h2>`;
+    list.forEach((s, i) => {
+      const chars = [...s.given].map(c => MAP[c] || { c: c });
+      const p = s.parts || {};
+      h += `<div class="card">
+  <div class="name">${i + 1}. ${esc(s.name)}<span class="sc">${s.total.toFixed(3)}</span></div>
+  <div class="tw"><table class="chr"><thead><tr><th>字</th><th>拼音</th><th>字义五行</th><th>证据</th><th>库层</th><th>雅度</th><th>康/简</th><th>依据</th></tr></thead><tbody>
+  ${chars.map(c => `<tr><td><b>${esc(c.c)}</b></td><td>${esc(c.p)}</td><td>${esc(c.w)}</td><td>${esc(c.g)}</td>
+    <td class="mini">${esc(TIER[c.l] || c.l || "")}</td><td class="mini">${esc(TASTE[c.t] || "")}</td>
+    <td class="mini">${c.kx == null ? "—" : c.kx}/${c.cn == null ? "—" : c.cn}</td><td class="mini">${esc(c.b)}</td></tr>`).join("")}
+  </tbody></table></div>
+  <div class="why">
+    <div>分项：五行契合 <b>${p.element}</b>　喜用覆盖 <b>${p.coverage}</b>　音韵 <b>${p.phonetic}</b>　字质 <b>${p.quality}</b>　字形 <b>${p.shape}</b>　雅度 <b>${((p.taste || 0) * 4 + 1).toFixed(1)}/5</b>　稀缺舒适 <b>${p.rarity}</b>　粤语 <b>${p.dialect}</b></div>
+    <div>五格（${modeTxt}）：天 ${s.wuge.天格}／人 ${s.wuge.人格}／地 ${s.wuge.地格}／外 ${s.wuge.外格}／总 ${s.wuge.总格}　·　三才 ${esc(s.sancai)}　·　人格数理 ${esc(s.renWx || "")}</div>
+    <div>粤拼：${chars.map((c, k) => `${esc(c.c)} ${esc((s.cant || [])[k] || c.j || "—")}`).join("｜")}${(s.cantHit || []).length ? `　<span style="color:#a2540a">忌讳命中：${esc(s.cantHit.join("、"))}</span>` : "　连读无撞音"}</div>
+    <div>音韵路：${chars.map((c, k) => `${esc(c.c)} 字义${esc(c.w)}·音韵${esc(c.y || "—")}(${esc((s.dualHit || [])[k] || "—")})`).join("｜")}</div>
+  </div>
+</div>`;
+    });
+
+    // 口径说明
+    h += `<h2>四、这些分数怎么来的</h2><div class="card mini">
+  <div><b>1. 喜用不是估算。</b>四柱、旺衰、格局、调候、喜用由 <code>bazi_core</code> 在浏览器里原样计算（调候／格局／旺衰三派仲裁，含从格识别），与命令行同源同值。</div>
+  <div><b>2. 81 数理吉凶不做判定、不计分。</b>同一名字换一套笔画口径，五格数就变、吉凶结论跟着翻，说明它不是名字的属性；本工具只把它当书写习惯的副产品。</div>
+  <div><b>3. 粤语方言只扣分、不加分。</b>同音忌讳 −0.5、异调近音 −0.3、名内粤拼重复 −0.3，用来避险，不用来选优。权重由用户调（本次 ${dialect.toFixed(2)}）。</div>
+  <div><b>4. 音韵路只作旁证。</b>中古五音五行与字义五行同值才加 0.10×同值率；全库同值率仅 16.4%，所以绝不用它覆盖字义取值。</div>
+  <div><b>5. 证据档位。</b>A 说文本义明确／B 通行字书本义明确／C 仅常用义可推／D 弃权（无定向）。D 档不参与五行契合的分子，只按 0.15 的中性值存在。</div>
+</div>`;
+
+    h += `<div class="foot">由「起名助手 · 精算版」生成　·　${stamp}　·　字库 1,223 字（S/A/B 三层）　·　引擎 ${esc(prof.version || "")}　·　辩证参考，最终由家长决定</div>`;
+    return h;
+  }
+
+  function build(ctx) {
+    return `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>起名报告 · ${esc(ctx.surname)}姓</title>
+<style>${CSS}</style></head><body><div class="wrap">${body(ctx)}</div></body></html>`;
+  }
+
+  /* ---------- 只读页数据编解码 ---------- */
+  const r2 = v => Math.round(v * 100) / 100;
+
+  function pack(ctx) {
+    const chars = {};
+    const list = ctx.list.map(s => {
+      [...s.given].forEach(c => {
+        if (chars[c] || !(global.APP && global.APP.MAP)[c]) return;
+        const d = global.APP.MAP[c];
+        chars[c] = [d.c, d.p, d.w, d.g, d.l, d.t, d.kx, d.cn, d.b, d.y, d.j];
+      });
+      return {
+        n: s.name, g: s.given, t: Math.round(s.total * 1000) / 1000,
+        w: [s.wuge.天格, s.wuge.人格, s.wuge.地格, s.wuge.外格, s.wuge.总格],
+        c: s.sancai, o: s.tones, r: s.renWx,
+        p: { element: r2(s.parts.element), coverage: r2(s.parts.coverage), taste: s.parts.taste,
+             phonetic: r2(s.parts.phonetic), quality: r2(s.parts.quality), shape: r2(s.parts.shape),
+             rarity: r2(s.parts.rarity), dialect: r2(s.parts.dialect) },
+        k: s.cant, h: s.cantHit, d: s.dualHit
+      };
+    });
+    const pr = ctx.prof;
+    return {
+      v: 1, s: ctx.surname, b: ctx.birth, x: ctx.sex, m: ctx.mode, t: ctx.tier,
+      dl: ctx.dialect, du: ctx.dual ? 1 : 0,
+      pr: [pr.bazi, pr.version || "", pr.dayGan || "", pr.dayWx || "", pr.tag || "", pr.geju || "",
+        pr.favored || [], ((pr.caution || []).concat(pr.disliked || [])), pr.tiaohou || [],
+        pr.confidence || 0, pr.status || ""],
+      bl: [ctx.list.blockedCount || 0, (ctx.list.blockedSample || []).map(x => [x.name, x.word])],
+      ch: chars, l: list
+    };
+  }
+
+  function unpack(p) {
+    const pr = p.pr;
+    const prof = {
+      bazi: pr[0], version: pr[1], dayGan: pr[2], dayWx: pr[3], tag: pr[4], geju: pr[5],
+      favored: pr[6], caution: pr[7], disliked: [], tiaohou: pr[8], confidence: pr[9], status: pr[10]
+    };
+    const MAP = {};
+    Object.keys(p.ch).forEach(c => {
+      const a = p.ch[c];
+      MAP[c] = { c: a[0], p: a[1], w: a[2], g: a[3], l: a[4], t: a[5], kx: a[6], cn: a[7], b: a[8], y: a[9], j: a[10] };
+    });
+    const list = p.l.map(o => ({
+      name: o.n, given: o.g, total: o.t,
+      wuge: { 天格: o.w[0], 人格: o.w[1], 地格: o.w[2], 外格: o.w[3], 总格: o.w[4] },
+      sancai: o.c, tones: o.o, renWx: o.r, parts: o.p,
+      cant: o.k, cantHit: o.h, dualHit: o.d
+    }));
+    list.blockedCount = p.bl[0];
+    list.blockedSample = (p.bl[1] || []).map(a => ({ name: a[0], word: a[1] }));
+    return { surname: p.s, birth: p.b, sex: p.x, mode: p.m, tier: p.t, dialect: p.dl, dual: !!p.du, prof, list, MAP };
+  }
+
+  function b64url(u8) {
+    let s = "";
+    for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+    return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  }
+  function unb64url(str) {
+    const s = atob(str.replace(/-/g, "+").replace(/_/g, "/"));
+    const u8 = new Uint8Array(s.length);
+    for (let i = 0; i < s.length; i++) u8[i] = s.charCodeAt(i);
+    return u8;
+  }
+
+  async function deflate(u8) {
+    if (typeof CompressionStream === "undefined") return null;
+    try {
+      const cs = new CompressionStream("deflate-raw");
+      const w = cs.writable.getWriter(); w.write(u8); w.close();
+      const ab = await new Response(cs.readable).arrayBuffer();
+      return new Uint8Array(ab);
+    } catch (e) { return null; }
+  }
+  async function inflate(u8) {
+    if (typeof DecompressionStream === "undefined") throw new Error("浏览器不支持解压");
+    const ds = new DecompressionStream("deflate-raw");
+    const w = ds.writable.getWriter(); w.write(u8); w.close();
+    const ab = await new Response(ds.readable).arrayBuffer();
+    return new Uint8Array(ab);
+  }
+
+  async function link(ctx) {
+    const json = JSON.stringify(pack(ctx));
+    const raw = new TextEncoder().encode(json);
+    const z = await deflate(raw);
+    const body = z ? "z" + b64url(z) : "0" + b64url(raw);
+    return SHARE_BASE + "#r=" + body;
+  }
+
+  async function decode(hash) {
+    const m = /[#&]r=([^&]+)/.exec(hash || "");
+    if (!m) throw new Error("链接里没有报告数据");
+    const tag = m[1][0], payload = unb64url(m[1].slice(1));
+    const raw = tag === "z" ? await inflate(payload) : payload;
+    return unpack(JSON.parse(new TextDecoder().decode(raw)));
+  }
+
+  global.REPORT = { CSS, body, build, link, decode, pack, unpack, SHARE_BASE, esc };
+})(typeof window !== "undefined" ? window : globalThis);

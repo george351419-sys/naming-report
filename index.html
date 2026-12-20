@@ -1,0 +1,48 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>起名报告 · 只读页</title>
+<style>
+:root{--ink:#1b2433;--sub:#5b6675;--line:#e3e8ef;--brand:#133c9a}
+*{box-sizing:border-box}
+body{margin:0;background:#f6f8fc;color:var(--ink);font:15px/1.75 -apple-system,"PingFang SC","Microsoft YaHei",serif}
+.wrap{max-width:680px;margin:0 auto;padding:40px 20px 60px}
+h1{font-size:22px;margin:0 0 6px}
+.sub{color:var(--sub);font-size:13px;margin-bottom:24px}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:14px}
+h2{font-size:15px;margin:0 0 8px}
+p{margin:6px 0}
+.mini{font-size:12.5px;color:var(--sub)}
+a{color:var(--brand)}
+code{background:#f1f4f9;padding:1px 5px;border-radius:5px;font-size:12.5px}
+.btn{display:inline-block;margin-top:10px;padding:9px 16px;border-radius:9px;background:var(--brand);color:#fff;text-decoration:none;font-size:13.5px}
+</style></head><body><div class="wrap">
+<h1>起名报告 · 只读页</h1>
+<div class="sub">给家人的那一页：手机上点开就能看，不用装东西、不用登录。</div>
+
+<div class="card">
+  <h2>这是什么</h2>
+  <p>「起名助手 · 精算版」在本地算完八字和候选名字后，可以把这一次的结果压成一条链接。你把它发到微信，家人点开就是完整报告：命盘与喜用、候选排序、每个名字的逐字依据、分项拆解、以及为什么这么打分。</p>
+  <p class="mini">只读：这一页不能改、不能重新生成，也不会上传任何东西——报告数据全在链接本身里。</p>
+  <a class="btn" href="reports/demo_share.html">看示例报告（分享链接版）</a>
+  <a class="btn" href="reports/demo.html" style="background:#fff;color:#133c9a;border:1px solid #c9d6ef">看示例（离线单文件版）</a>
+</div>
+
+<div class="card">
+  <h2>怎么得到自己的链接</h2>
+  <p>1. 在电脑上打开「起名助手 · 精算版」（本地 <code>index.html</code>），填出生时间、姓、性别，点生成。</p>
+  <p>2. 结果上方点「复制分享链接（手机直接看）」，把生成的链接复制走。</p>
+  <p>3. 发微信 / 短信 / 备忘录，对方点开就是这页的报告。</p>
+  <p class="mini">链接一般 2—4 KB，主流程都在浏览器里跑；只在生成链接这一步用到本页的地址。</p>
+</div>
+
+<div class="card">
+  <h2>隐私</h2>
+  <p>报告内容（出生时间、姓、候选名、分数）全部编码在链接的 <code>#</code> 后面，浏览器不会把它发给服务器；本页也没有统计脚本、没有 Cookie。</p>
+  <p class="mini">但反过来说：<b>谁拿到链接，谁就能看到全部内容</b>。别发公开群、别贴到公开论坛。想彻底不给出去，就用「导出报告 HTML」把文件直接发人。</p>
+</div>
+
+<div class="card">
+  <h2>免责</h2>
+  <p class="mini">喜用由 <code>bazi_core</code> 按调候／格局／旺衰三派仲裁计算，属传统命理推算，不是科学预测；名字最终由家长决定。81 数理吉凶不参与打分（理由见报告第四节）。</p>
+</div>
+</div></body></html>

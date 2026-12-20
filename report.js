@@ -104,6 +104,20 @@
     return "老一代常用字（" + a.chars.map(function (c) { return c[0] + " 第" + c[1] + " 位"; }).join("、") + "），官方无该名人数；同龄口径会低估";
   }
 
+  /* P38 口径总表：与页面共用 DATA.caliber 这一份数据，不手写第二份 */
+  function calTable() {
+    const C = (typeof DATA !== "undefined" && DATA.caliber) || [];
+    if (!C.length) return "";
+    const rows = C.map(function (r) {
+      return "<tr><td><b>" + esc(r.name) + "</b></td><td>" + esc(r.unit) + "</td><td>" + esc(r.ruler) +
+        "</td><td>" + esc(r.lo) + "</td><td>" + esc(r.hi) + "</td><td>" + esc(r.use) + "</td></tr>";
+    }).join("");
+    return "<h2>口径总表（" + C.length + " 行）</h2><div class=\"card\"><div class=\"mini\" style=\"margin-bottom:6px\">" +
+      "每个数字属于哪把尺、上下界怎么来、用在哪。凡写「只说明／不进分」的行，权重恒为 0——它们存在是为了让人看懂，不是为了算分。这一张表是唯一事实源，页面与报告同源。</div>" +
+      "<div class=\"tw\"><table style=\"font-size:12px\"><thead><tr><th>数字</th><th>单位</th><th>属于哪把尺</th><th>下界怎么来</th><th>上界怎么来</th><th>用在哪</th></tr></thead><tbody>" +
+      rows + "</tbody></table></div></div>";
+  }
+
   function esc(s) {
     return String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   }
@@ -311,6 +325,9 @@ ${row("忌音", s => (s.cantHit || []).length ? `<span style="color:#a2540a">${e
   </div>
 </div>`;
     });
+
+    // P38 口径总表（独立一节，放在分数说明之前）
+    h += calTable();
 
     // 口径说明
     h += `<h2>${ctx.compare && list.length > 1 ? "五" : "四"}、这些分数怎么来的</h2><div class="card mini">

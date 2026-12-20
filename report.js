@@ -41,6 +41,43 @@
     return t + "——这些读音在上一代是超高频，真实同音名远多于上面的数（只提示，不并入估算）";
   }
 
+  /* P35 同名区间：两把尺各开各的区间（人/年 vs 人），永不相加、不拼成假区间 */
+  function fmtW(v) {
+    if (v == null) return "—";
+    if (v >= 10000) return (v / 10000).toFixed(1) + " 万";
+    return v < 0.1 ? "<0.1" : (v < 10 ? v.toFixed(1) : String(Math.round(v)));
+  }
+  function ivOf(s, sur) {
+    if (s && s.iv) return s.iv;
+    if (typeof APP !== "undefined" && APP.ivOf) {
+      const g = String((s && s.given) || "");
+      return APP.ivOf(sur || "", g[0], g[1] || "");
+    }
+    return null;
+  }
+  function ivYr(s, sur) {
+    const v = ivOf(s, sur);
+    if (!v) return "";
+    return fmtW(v.year[0]) + "—" + fmtW(v.year[1]) + " 人/年";
+  }
+  function fmtPair(a, b) {
+    if (a >= 10000 && b >= 10000) return (a / 10000).toFixed(1) + "—" + (b / 10000).toFixed(1) + " 万人";
+    return fmtW(a) + "—" + fmtW(b) + " 人";
+  }
+  function ivAll(s, sur) {
+    const v = ivOf(s, sur);
+    if (!v) return "缺数据";
+    if (v.all) return "全国同名 " + fmtPair(v.all[0], v.all[1]) + "（" + (v.all_basis || "") + "）";
+    if (v.kind === "aa_char") return "只知是老一代常用字、没有名字级人数 → 全龄尺不给上界";
+    return "全龄尺不适用（未进任何官方榜）";
+  }
+  function ivTxt(s, sur) {
+    const v = ivOf(s, sur);
+    if (!v) return "";
+    var t = "同名区间（P35）：同龄 " + ivYr(s, sur) + "（" + (v.year_basis || "") + "）；" + ivAll(s, sur);
+    return t + "。两把尺单位不同，不相加、不拼成一个区间。";
+  }
+
   function ancTxt(s, sur) {
     const a = residAnc(s, sur);
     if (!a) return "未进任何官方榜，只按新生儿模型估";
@@ -180,6 +217,7 @@ ${row("五格", s => `<span class="mini">${s.wuge.天格}/${s.wuge.人格}/${s.w
 ${row("三才", s => esc(s.sancai))}
 ${row("调型", s => `<span class="mini">${s.tones.join("-")}</span>`)}
 ${row("同名/年", s => `<span class="mini">${fmtDup(s.dupChar != null ? s.dupChar : s.dup)}</span>`)}
+${row("同名区间", function (s) { return '<span class="mini">' + ivYr(s, ctx.surname) + '</span>'; })}
 ${row("分年代口径", function (s) { return '<span class="mini">' + ancTxt(s, ctx.surname) + '</span>'; })}
 ${row("同音分年代", function (s) { const t = sageTxt(s); return '<span class="mini">' + (t || "无全龄同音字") + '</span>'; })}
 ${row("同音/年", s => `<span class="mini">${fmtDup(s.dupSound != null ? s.dupSound : s.dup)}</span>`)}
@@ -196,7 +234,7 @@ ${row("忌音", s => (s.cantHit || []).length ? `<span style="color:#a2540a">${e
     // 候选表
     h += `<h2>${ctx.compare && list.length > 1 ? "三" : "二"}、候选（按综合分排序）</h2>
 <div class="mini" style="margin-bottom:6px">打分权重：五行 ${(0.40 * rest).toFixed(2)}／喜用覆盖 ${(0.15 * rest).toFixed(2)}／雅度 ${(0.13 * rest).toFixed(2)}／顺口 ${(0.12 * rest).toFixed(2)}／字质 ${(0.07 * rest).toFixed(2)}／字形 ${(0.07 * rest).toFixed(2)}／稀缺 ${(0.04 * rest).toFixed(2)}／搭配 ${(0.05 * rest).toFixed(2)}／粤语方言 ${dialect.toFixed(2)}${dual ? "　·　音韵路 V2.2 并表已开（旁证）" : "　·　音韵路并表已关"}${(ctx.dupW || 0) ? `　·　爆款降权 −${ctx.dupW.toFixed(2)}（同名 5/年 起扣、200/年 扣满）` : "　·　爆款降权 关"}</div>
-<div class="tw"><table class="cand"><thead><tr><th>#</th><th>姓名</th><th>五格（天/人/地/外/总）</th><th>三才</th><th>调型</th><th>${ctx.dupMode === "sound" ? "同音/年" : "同名/年"}</th><th>分</th></tr></thead><tbody>`;
+<div class="tw"><table class="cand"><thead><tr><th>#</th><th>姓名</th><th>五格（天/人/地/外/总）</th><th>三才</th><th>调型</th><th>${ctx.dupMode === "sound" ? "同音/年" : "同名/年（区间）"}</th><th>分</th></tr></thead><tbody>`;
     list.forEach((s, i) => {
       const w = s.wuge;
       h += `<tr><td>${i + 1}</td><td><b>${esc(s.name)}</b></td>
@@ -217,7 +255,7 @@ ${row("忌音", s => (s.cantHit || []).length ? `<span style="color:#a2540a">${e
 <td class="mini">${s.wuge.人格}/${s.wuge.地格}/${s.wuge.总格}</td>
 <td>${esc(s.sancai)}</td><td class="mini">${(p.phonetic == null ? "—" : p.phonetic.toFixed(2))}</td>
 <td class="mini">${clTxt ? `<span style="color:#3145a5">${clTxt}</span>` : "—"}</td>
-<td class="mini">${fmtDup(s.dupChar != null ? s.dupChar : s.dup)}</td>
+<td class="mini">${ctx.dupMode === "sound" ? fmtDup(s.dupSound != null ? s.dupSound : s.dup) : (ivYr(s, ctx.surname) || fmtDup(s.dupChar != null ? s.dupChar : s.dup))}</td>
 <td class="mini">${weak ? '<span style="color:#a2540a">补位</span>' : ""}${isGen ? '<span style="color:#5b6b8c">·辈分</span>' : ""}${((residAnc(s, ctx.surname) || {}).kind || "").indexOf("aa") === 0 ? '<span style="color:#7a4ba8">·全龄</span>' : ""}</td></tr>`;
     };
     h += `<div class="xv-wrap">
@@ -246,6 +284,7 @@ ${row("忌音", s => (s.cantHit || []).length ? `<span style="color:#a2540a">${e
   <div class="why">
     <div>分项：五行契合 <b>${p.element}</b>　喜用覆盖 <b>${p.coverage}</b>　顺口 <b>${p.phonetic}</b>　字质 <b>${p.quality}</b>　字形 <b>${p.shape}</b>　雅度 <b>${((p.taste || 0) * 4 + 1).toFixed(1)}/5</b>　稀缺舒适 <b>${p.rarity}</b>　搭配 <b>${p.colloc == null ? 1 : p.colloc.toFixed(2)}</b>　粤语 <b>${p.dialect}</b>${(s.cl && s.cl.length) ? `　连读 <b>${s.cl.length > 1 ? "两处" : "提示"}</b>` : ""}　同名 <b>${fmtDup(s.dupChar != null ? s.dupChar : s.dup)}</b>·同音 <b>${fmtDup(s.dupSound != null ? s.dupSound : s.dup)}</b></div>
     ${s.euph ? `<div>顺口度 ${s.euph.pattern}：${esc(s.euph.notes.join("、")) || "无特别加减"}</div>` : ""}
+    <div>${ivTxt(s, ctx.surname)}</div>
     <div>分年代（P33）：${ancTxt(s, ctx.surname)}</div>
     ${sageTxt(s) ? `<div>${sageTxt(s)}</div>` : ""}
     <div>五格（${modeTxt}）：天 ${s.wuge.天格}／人 ${s.wuge.人格}／地 ${s.wuge.地格}／外 ${s.wuge.外格}／总 ${s.wuge.总格}　·　三才 ${esc(s.sancai)}　·　人格数理 ${esc(s.renWx || "")}</div>
@@ -262,7 +301,7 @@ ${row("忌音", s => (s.cantHit || []).length ? `<span style="color:#a2540a">${e
   <div><b>3. 粤语方言只扣分、不加分。</b>同音忌讳 −0.5、异调近音 −0.3、名内粤拼重复 −0.3，用来避险，不用来选优。权重由用户调（本次 ${dialect.toFixed(2)}）。</div>
   <div><b>4. 音韵路只作旁证。</b>中古五音五行与字义五行同值才加 0.10×同值率；全库同值率仅 16.4%，所以绝不用它覆盖字义取值。</div>
   <div><b>5. 顺口度是算出来的，不是感觉。</b>只吃声母／韵母／声调：三音节平仄全交替 +0.16、全同 −0.20；相邻同调 −0.07、上声连读 −0.06（要变调）；字间双声／叠韵各 −0.09、同音节 −0.25；去声收尾 +0.06、上声收尾 −0.05；末字韵母开口（含 a/o/e）+0.08、细音 −0.03；全名鼻音连缀 −0.05。基线 0.60，每条加减都在「逐个看」里列出来。</div>
-  <div><b>6. 同名人数只是量级。</b>「同名/年」＝同龄同名约几人（另有「同音族」＝听起来一样，子涵＝梓涵＝紫涵，按音节族求和、不分声调），用 2020 年公安部姓名报告的用字热度 + 百家姓人口占比估，误差约 ±2—3 倍；它只做提醒，不进总分。老名字（张伟、王芳这类）会被低估；「同音/年」按音节族求和，只算名池内的同音字，池外的同音字没算（偏低）。${prov ? `本次按 <b>${prov}</b> 省姓氏集中度调整过（省榜姓氏按省/国占比放大，榜外姓氏按剩余份额统一缩放），省级数据年份与口径见数据文件，量级参考。` : "默认全国口径。"}用字占比分三层：<b>官方字榜</b>（2020／2021 双年 50 字榜，2021 优先、只有 2020 上榜的名次 +10，共 54 字）→ <b>官方名字榜反推</b>（2020／2021 男女 top10 + 2020—2022 名字 top30，共 10 字，上界压在字榜榜尾以下）→ <b>其余按稀缺度估</b>并硬卡 0.08% 上界。全国公开的只有 top50 字榜与 top10／30 名字榜，没有 300+ 字榜，所以这里不铺假精度：查不到证据的字一律按「不会更热」处理。<br><b>分年代双口径（P33）：</b>新生儿榜只描述「这一代怎么起名」，管不到上一代，所以「张伟」「王芳」在旧模型里只有 0.1 人/年。现在把官方<b>全龄</b>数据并列成第二把尺：<b>表6／表8</b>（全国最多的 10 个单字名／双字名，附绝对人数：伟 323.6 万、秀英 216.9 万）直接给「全国同名总人数」；<b>表2</b>（全国姓名前 10）只有名次没有人数，只报「同档约 20—30 万人」；<b>表3</b>（全龄名字 50 字）只说明「整名都是老一代常用字、同龄口径会低估」。反过来，新生儿榜实测（2021 表2／表3：沐宸 22,958 人/年）直接替换模型值——<b>有实测就不用估</b>。两把尺单位不同（人/年 vs 人），本报告并列显示、各自标注口径，<b>不做加权合并</b>。<br><b>同音也分年代（P34）：</b>「同音/年」只在 1,223 字名池内求和，所以「秀英／秀兰」这种上一代的名字，同音会被算成很小；而这些字的读音（英 全龄第 1、秀 第 5、芳 第 20）恰恰是上一代超高频。本轮把全龄 50 字的同音节成员单独列出来，只做提示、<b>不乘系数</b>——两代人不共享同一张字表，硬凑一个中间口径只会两头都不真。</div>
+  <div><b>6. 同名人数只是量级。</b>「同名/年」＝同龄同名约几人（另有「同音族」＝听起来一样，子涵＝梓涵＝紫涵，按音节族求和、不分声调），用 2020 年公安部姓名报告的用字热度 + 百家姓人口占比估，误差约 ±2—3 倍；它只做提醒，不进总分。老名字（张伟、王芳这类）会被低估；「同音/年」按音节族求和，只算名池内的同音字，池外的同音字没算（偏低）。${prov ? `本次按 <b>${prov}</b> 省姓氏集中度调整过（省榜姓氏按省/国占比放大，榜外姓氏按剩余份额统一缩放），省级数据年份与口径见数据文件，量级参考。` : "默认全国口径。"}用字占比分三层：<b>官方字榜</b>（2020／2021 双年 50 字榜，2021 优先、只有 2020 上榜的名次 +10，共 54 字）→ <b>官方名字榜反推</b>（2020／2021 男女 top10 + 2020—2022 名字 top30，共 10 字，上界压在字榜榜尾以下）→ <b>其余按稀缺度估</b>并硬卡 0.08% 上界。全国公开的只有 top50 字榜与 top10／30 名字榜，没有 300+ 字榜，所以这里不铺假精度：查不到证据的字一律按「不会更热」处理。<br><b>分年代双口径（P33）：</b>新生儿榜只描述「这一代怎么起名」，管不到上一代，所以「张伟」「王芳」在旧模型里只有 0.1 人/年。现在把官方<b>全龄</b>数据并列成第二把尺：<b>表6／表8</b>（全国最多的 10 个单字名／双字名，附绝对人数：伟 323.6 万、秀英 216.9 万）直接给「全国同名总人数」；<b>表2</b>（全国姓名前 10）只有名次没有人数，只报「同档约 20—30 万人」；<b>表3</b>（全龄名字 50 字）只说明「整名都是老一代常用字、同龄口径会低估」。反过来，新生儿榜实测（2021 表2／表3：沐宸 22,958 人/年）直接替换模型值——<b>有实测就不用估</b>。两把尺单位不同（人/年 vs 人），本报告并列显示、各自标注口径，<b>不做加权合并</b>。<br><b>同音也分年代（P34）：</b>「同音/年」只在 1,223 字名池内求和，所以「秀英／秀兰」这种上一代的名字，同音会被算成很小；而这些字的读音（英 全龄第 1、秀 第 5、芳 第 20）恰恰是上一代超高频。本轮把全龄 50 字的同音节成员单独列出来，只做提示、<b>不乘系数</b>——两代人不共享同一张字表，硬凑一个中间口径只会两头都不真。<br><b>区间化（P35）：</b>把单点改成区间，但<b>两把尺各开各的、永不拼成一个数</b>。同龄尺（人/年）：走官方实测的（新生儿榜）误差只剩「姓与名独立」这一步，给 ×0.75—1.35；走模型的给 ×0.4—2.5（就是上面说的 ±2—3 倍）。全龄尺（人，不是每年）：官方人数本身是准的，偏低的是「按姓分摊」这一步，所以只向上开 ×1.0—1.35；只有名次没有人数时照抄官方档位 20—30 万人；只知是老一代常用字、没有名字级人数时<b>宁可不给上界</b>——缺数据不等于可以给个宽区间。所以你不会在这里看到「1.3 到 6 万」这种数：单位不同，加不起来。</div>
   <div><b>7. 证据档位。</b>A 说文本义明确／B 通行字书本义明确／C 仅常用义可推／D 弃权（无定向）。D 档不参与五行契合的分子，只按 0.15 的中性值存在。</div>
   <div><b>8. 姓名连读只提示、不进分。</b>姓与名首字同音节（陈辰 chén chén、李丽 lǐ lì）、同声母同调、或全名三字同调，只在候选表打「连读」标、在详情说一句。不给权重有三个理由：顺口度里本来就有「同音节 −0.25」；粤语 陈 can4／辰 san4 根本不同音；叠字小名本身合法。与谐音踩雷分开——踩雷整名剔除，连读照常排名。</div>
   <div><b>9. 常用度（稀缺舒适）主口径是《通用规范汉字表》。</b>一级（常用，3,500）／二级（次常用，3,000）／三级（姓氏地名科技，1,605）／表外，一级内部再用 Unihan <code>kFrequency</code> 细分。<b>为什么换</b>：旧口径只有语料字频一张表，1.8 万名之后被截断（字频记 0、稀缺度记 1.0），瑶／璐／璎／祎／芊／芮这些雅字全被当成「极生僻」，重名风险与舒适度两路同时偏；现在字频只留作报告里的辅助列，不参与打分。这一项只判「别人认不认得、打不打得出」，<b>不</b>对「太常见」扣分——满街感是第 6 条那一层的事，两处不重复罚同一件事。</div>

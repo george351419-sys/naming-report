@@ -384,6 +384,22 @@
     return BIRTHS * ss * p;
   }
 
+  /* ---- P35 同名区间：两把尺各开各的区间，永不跨尺拼接 ---- */
+  const IV_Y_LO = 0.4, IV_Y_HI = 2.5;        // 模型段 ±2—3 倍
+  const IV_NB = [0.75, 1.35];                // 实测段只剩「姓与名独立」这一处误差
+  const IV_AA = [1.0, 1.35];                 // 全龄实测只向上开：官方人数准，低的是按姓分摊
+  const IV_RANK = [200000, 300000];          // 全国姓名前 10 的官方档位
+  function ivOf(surname, g1, g2, prov) {
+    const anc = anchorOf(surname, g1, g2, prov);
+    const nb = anc && anc.kind === "nb";
+    const per = nb ? anc.perYear : dupRisk(surname, g1, g2, prov);
+    const band = nb ? IV_NB : [IV_Y_LO, IV_Y_HI];
+    let all = null, abasis = null;
+    if (anc && anc.kind === "aa" && anc.total) { all = [anc.total * IV_AA[0], anc.total * IV_AA[1]]; abasis = "实测×姓分摊"; }
+    else if (anc && anc.kind === "aa_rank") { all = [IV_RANK[0], IV_RANK[1]]; abasis = "官方档位"; }
+    return { kind: anc ? anc.kind : null, year: [per * band[0], per * band[1]], year_band: band, year_basis: nb ? "实测×姓分摊" : "模型带", all: all, all_basis: abasis, mixed: false };
+  }
+
   function provMult(surname, prov) {
     if (!prov || !PROV[prov]) return 1;
     const s = PROV[prov][surname];
@@ -561,6 +577,7 @@
         dupChar: dupChar,
         dupModel: dupModel,
         sage: soundAgeOf(a.c + b.c),
+        iv: ivOf(surname, a.c, b.c, opt.prov),
         anc: anc,
         dupSound: soundRisk(surname, a.c, b.c, opt.prov),
         dupMult: provMult(surname, opt.prov),
@@ -640,5 +657,5 @@
   }
 
   global.APP = { generate, wuge, sancai: sancaiOf, toneOf, shuli, normWeights, MAP, clash, colloc,
-    dupRisk, soundRisk, dupPen, dupLevel, fmtDup, provMult, famOf, euphN, anchorOf, soundAgeOf };
+    dupRisk, soundRisk, dupPen, dupLevel, fmtDup, provMult, famOf, euphN, anchorOf, soundAgeOf, ivOf };
 })(typeof window !== "undefined" ? window : globalThis);

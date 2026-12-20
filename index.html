@@ -1,61 +1,503 @@
-<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>起名报告 · 只读页</title>
+<title>起名助手 · 精算版</title>
 <style>
-:root{--ink:#1b2433;--sub:#5b6675;--line:#e3e8ef;--brand:#133c9a}
-*{box-sizing:border-box}
-body{margin:0;background:#f6f8fc;color:var(--ink);font:15px/1.75 -apple-system,"PingFang SC","Microsoft YaHei",serif}
-.wrap{max-width:680px;margin:0 auto;padding:40px 20px 60px}
-h1{font-size:22px;margin:0 0 6px}
-.sub{color:var(--sub);font-size:13px;margin-bottom:24px}
-.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:14px}
-h2{font-size:15px;margin:0 0 8px}
-p{margin:6px 0}
-.mini{font-size:12.5px;color:var(--sub)}
-a{color:var(--brand)}
-code{background:#f1f4f9;padding:1px 5px;border-radius:5px;font-size:12.5px}
-.btn{display:inline-block;margin-top:10px;padding:9px 16px;border-radius:9px;background:var(--brand);color:#fff;text-decoration:none;font-size:13.5px}
-</style></head><body><div class="wrap">
-<h1>起名报告 · 只读页</h1>
-<div class="sub">给家人的那一页：手机上点开就能看，不用装东西、不用登录。</div>
+  :root{--ink:#1b2433;--sub:#5b6675;--line:#e3e8ef;--brand:#133c9a;--bg:#f6f8fb}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.65 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+  .wrap{max-width:980px;margin:0 auto;padding:28px 18px 60px}
+  h1{font-size:22px;margin:0 0 6px}
+  .lead{color:var(--sub);font-size:13px;margin-bottom:18px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:16px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+  label{display:block;font-size:12px;color:var(--sub);margin-bottom:4px}
+  input,select{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:9px;font-size:14px;background:#fff;color:var(--ink)}
+  button{margin-top:14px;width:100%;padding:12px;border:0;border-radius:10px;background:var(--brand);color:#fff;font-size:15px;cursor:pointer}
+  button:disabled{opacity:.55;cursor:default}
+  .pill{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;background:#eef2fb;color:var(--brand);margin-right:6px}
+  .pill.ok{background:#e8f7ee;color:#17663a}
+  .warn{background:#fff7e6;border:1px solid #ffe0a3;color:#7a4b00;border-radius:10px;padding:10px 12px;font-size:13px;margin:12px 0}
+  .err{background:#fdecec;border:1px solid #f5c2c2;color:#8a1f1f}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left}
+  th{color:var(--sub);font-weight:600;font-size:12px}
+  tr.row{cursor:pointer}
+  tr.row:hover{background:#f8fafd}
+  .sc{font-variant-numeric:tabular-nums;color:var(--brand);font-weight:600}
+  .detail{margin-top:10px;padding:14px;border:1px dashed var(--line);border-radius:12px;background:#fbfcfe}
+  .kv{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:13px;color:var(--sub)}
+  .kv b{color:var(--ink);font-weight:600}
+  .mini{font-size:12px;color:var(--sub);margin-top:8px}
+  .foot{font-size:12px;color:var(--sub);line-height:1.7}
+  code{background:#eef1f6;padding:1px 5px;border-radius:5px;font-size:12px}
+  .rk{display:none}
+  .ctag{display:inline-block;margin-left:6px;padding:0 5px;border-radius:4px;font-size:11px;
+        background:#eef2ff;color:#3145a5;border:1px solid #b9c4f0;vertical-align:1px}
+  .wtag{display:inline-block;margin-left:6px;padding:0 5px;border-radius:4px;font-size:11px;
+        background:#fff3e0;color:#b26a00;border:1px solid #f0c48a;vertical-align:1px}
+  .dup{font-variant-numeric:tabular-nums}
+  .dup.lv0{color:#17663a}.dup.lv1{color:#2b6b3f}.dup.lv2{color:#5b6675}
+  .dup.lv3{color:#a2540a}.dup.lv4{color:#b4402a}.dup.lv5{color:#b3261e;font-weight:700}
+  .btnbar{display:flex;gap:10px;margin:0 0 12px}
+  .btnbar button{margin:0;width:auto;padding:9px 14px;font-size:13px;background:#fff;color:var(--brand);border:1px solid #c9d6ef}
+  .btnbar button:hover{background:#f3f7ff}
+  @media (max-width:640px){
+    .wrap{padding:18px 12px 48px}
+    h1{font-size:19px}
+    .grid{grid-template-columns:1fr 1fr;gap:10px}
+    .btnbar{flex-direction:column}
+    .btnbar button{width:100%}
+    table thead{display:none}
+    table tr{display:block;position:relative;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:10px;background:#fff}
+    td[data-l="#"]{display:none}
+    td[data-l="姓名"] .rk{display:inline-block;margin-right:8px;font-size:12px;color:var(--sub);font-weight:400}
+    table td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0;font-size:13px;text-align:right}
+    table td::before{content:attr(data-l);color:var(--sub);font-size:12px;text-align:left;flex:0 0 auto}
+    table td:empty{display:none}
+    .detail table tr{border:0;border-bottom:1px solid var(--line);border-radius:0;margin:0;padding:6px 0}
+    .kv{gap:4px 14px}
+    input,select{font-size:13px;padding:8px}
+    .lead .pill{font-size:11px;margin-bottom:4px}
+  }
+  @media print{
+    #boot,.btnbar,.foot,.card.form{display:none!important}
+    body{background:#fff}
+    .wrap{padding:0}
+    .card{border:0;padding:0;margin-bottom:10px}
+    tr{break-inside:avoid}
+  }
+  #boot{position:fixed;inset:0;background:rgba(246,248,251,.96);display:flex;align-items:center;justify-content:center;z-index:9}
+  #boot .box{background:#fff;border:1px solid var(--line);border-radius:14px;padding:22px 26px;max-width:420px;text-align:center}
+  .spin{width:22px;height:22px;border:3px solid #dfe6f3;border-top-color:var(--brand);border-radius:50%;margin:0 auto 12px;animation:sp .9s linear infinite}
+  @keyframes sp{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<div id="boot"><div class="box">
+  <div class="spin"></div>
+  <div id="bootmsg">正在准备计算内核…</div>
+  <div class="mini">首次约 2—4 秒；之后浏览器会缓存，再开近乎秒开</div>
+</div></div>
 
-<div class="card">
-  <h2>这是什么</h2>
-  <p>「起名助手 · 精算版」在本地算完八字和候选名字后，可以把这一次的结果压成一条链接。你把它发到微信，家人点开就是完整报告：命盘与喜用、候选排序、每个名字的逐字依据、分项拆解（含顺口度逐条加减）、以及为什么这么打分。候选表里有一列「同名/年」，估算这个名在全国同龄孩子里的重名量级（只作提醒）。报告里还能看到「同名/年」按所在省份调整后的口径，以及「同音/年」——听起来一样的名字有多少（子涵＝梓涵＝紫涵）。</p>
-  <p class="mini">只读：这一页不能改、不能重新生成，也不会上传任何东西——报告数据全在链接本身里。</p>
-  <a class="btn" href="reports/demo_share.html">看示例报告（分享链接版）</a>
-  <a class="btn" href="reports/demo.html" style="background:#fff;color:#133c9a;border:1px solid #c9d6ef">看示例（离线单文件版）</a>
-  <a class="btn" href="reports/card_s.html" style="background:#fff;color:#133c9a;border:1px solid #c9d6ef">看示例定稿卡（A4 一页）</a>
+<div class="wrap">
+  <h1>起名助手 · 精算版</h1>
+  <div class="lead">
+    <span class="pill ok">喜用＝bazi_core 三派仲裁</span>
+    <span class="pill">字库 1,223</span>
+    <span class="pill">浏览器本地计算</span>
+    <span class="pill">不上传出生信息</span>
+  </div>
+
+  <div class="card form">
+    <div class="grid">
+      <div><label>姓氏</label><input id="surname" value="李" maxlength="2"></div>
+      <div><label>出生日期</label><input id="date" type="date" value="2026-12-21"></div>
+      <div><label>出生时间</label><input id="time" type="time" value="10:00"></div>
+      <div><label>性别</label><select id="sex"><option value="female">女</option><option value="male">男</option></select></div>
+      <div><label>笔画口径</label><select id="mode"><option value="kx">康熙笔画</option><option value="cn">现代简体</option></select></div>
+      <div><label>字库范围</label><select id="tier">
+        <option value="s">精挑 S（推荐）</option>
+        <option value="sa">S＋A 可用</option>
+        <option value="all">全库 S/A/B</option>
+      </select></div>
+      <div><label>名额松紧</label><select id="quota">
+        <option value="std" selected>默认（义类 ≤3／部首 ≤4）</option>
+        <option value="strict">严格（义类 ≤2／部首 ≤3）</option>
+        <option value="loose">宽松（义类 ≤4／部首 ≤5）</option>
+        <option value="off">不限（只看单字 ≤2）</option>
+      </select></div>
+      <div><label>粤语方言权重 <b id="dwv">0.05</b></label>
+        <input id="dialect" type="range" min="0" max="20" step="1" value="5" style="padding:0;height:26px;width:100%">
+        <div class="mini">粤/港/澳 0.10—0.15，其他 0；只扣撞音</div></div>
+      <div><label>音韵路并表</label><select id="dual">
+        <option value="1">开（中古五音旁证）</option><option value="0">关</option></select></div>
+      <div><label>爆款降权 <b id="dpw">0.03</b></label>
+        <input id="dupw" type="range" min="0" max="8" step="1" value="3" style="padding:0;height:26px;width:100%">
+        <div class="mini">同名越多扣得越多（5/年 起扣、200/年 扣满），0＝关；只影响排序，不改名单</div></div>
+      <div><label>避讳字（可空）</label><input id="avoid" maxlength="6" placeholder="长辈名里的字"></div>
+      <div><label>家族辈分字（可空）</label><input id="gen" maxlength="1" placeholder="如 德 文 宗"></div>
+      <div><label>辈分字位置</label><select id="genpos">
+        <option value="0">不指定（前后皆可）</option>
+        <option value="1">第 1 字（辈分在前）</option>
+        <option value="2">第 2 字（辈分在后）</option>
+      </select>
+        <div class="mini">可选。辈分字只在指定位置出现，不参与常规轮换</div></div>
+      <div><label>候选数</label><input id="top" type="number" value="10" min="5" max="30"></div>
+      <div><label>同名口径（省份）</label><select id="prov">
+        <option value="">全国</option>
+        <option value="浙江">浙江</option>
+        <option value="福建">福建</option>
+        <option value="广东">广东</option>
+      </select>
+        <div class="mini">只影响改名估算；目前仅覆盖有省级姓氏统计的省</div></div>
+      <div><label>同名怎么算</label><select id="dupmode">
+        <option value="char">只算同字</option>
+        <option value="sound">同字＋同音（子涵=梓涵）</option>
+      </select>
+        <div class="mini">同音按音节族算，不含声调差别</div></div>
+    </div>
+    <button id="go" disabled>内核加载中…</button>
+  </div>
+
+  <div id="bazi" class="card" style="display:none"></div>
+  <div id="result" class="card" style="display:none"></div>
+
+  <div class="card foot">
+    <b>这一版和上一版的区别</b><br>
+    1. <b>排盘与喜用</b>：直接运行你仓库里的 <code>bazi_core</code>（10,634 行源码，原样塞进浏览器的 CPython/WASM 运行时），不做任何近似。从格、化气、格局、调候、三派仲裁全部沿用 Python 结果，与命令行<code>python -m naming.cli</code>同源同值。<br>
+    2. <b>候选生成</b>：五行/音韵/字形/雅度/稀缺打分与谐音拦截仍在浏览器 JS 里做，单次 100—300ms。<br>
+    3. <b>体积</b>：首次要加载约 13MB 的 WebAssembly 内核与 1MB 的 Python 源码；浏览器会缓存，二次打开约 1 秒。<br>
+    4. <b>必须用本地服务器打开</b>（<code>file://</code> 拿不到 wasm 与源码）：双击 <code>启动.command</code>（Mac）或 <code>启动.bat</code>（Windows）。<br>
+    5. <b>字库扩到 1,223 字</b>（P11）：S 精挑／A 可用／B 慎用三层可选，逐字标注雅度（1—5 级，100% 覆盖）；谐音词表 28 条；81 数理吉凶只作说明、不参与打分。P20 又对 S 层做了可用性复核，现为 374 字（见第 11 条）。
+    6. <b>粤语方言（P12）</b>：11 条粤语忌讳音节同音扣 0.5、近音扣 0.3、名内粤拼重复扣 0.3，只扣分不剔除；权重由滑杆调（默认 0.05，其他项按比例缩放）。
+    7. <b>音韵路 V2.2 并表（P12）</b>：中古五音五行与字义五行同值时 +0.10 旁证分；两字同五音堆叠时音韵 −0.05。两路同值仅 9.9%，故绝不用它覆盖字义取值。<br>
+    8. <b>顺口度（P18）</b>：原来的「调型 2-4」只做提示，现在升级成真正进总分的音韵项（权重仍 12%）。只吃声母/韵母/声调：三音节平仄全交替 +0.16、全同 −0.20；相邻同调 −0.07、上声连读 −0.06；字间双声/叠韵各 −0.09、同音节 −0.25；去声收尾 +0.06、上声收尾 −0.05；末字韵母开口（含 a/o/e）+0.08、细音 −0.03；全名鼻音连缀 −0.05。每条都能在详情里看到具体加减。<br>
+    9. <b>同音估算（P17）</b>：把「同名」扩到「听起来一样」——同音按音节族求和，子涵＝梓涵＝紫涵＝2,345 人/年（陈姓），只算同字时紫涵只有 6.5。族内另有爆款组合时会偏高（如 芮瑜 像 睿宇），所以界面把它标成提示、不进总分。<br>
+    10. <b>家族辈分字（P19）</b>：可选。填一个字（德、文、宗、才…），再选它在前还是在后，候选就只有含这个字的名字，且位置固定。辈分字从「名池 1,223 字 + 辈分备用表 23 字」里取，备用表只服务这一处、不进日常推荐（否则 文/民/超 这类字会污染普通排序）。辈分字若是慎用五行（如 宗属土），按你的指定保留，但整体五行契合会下降，界面会说清原因；辈分字为无定向时按 0.15 中性计。<br>
+    11. <b>S 层精挑复核（P20）</b>：把「雅度」和「能不能挂到孩子名下」分开——雅度测诗意，层v3 测可用性。降级 77 字（水部 21、雨部 3、玉部器物 14、女部古奥 8、生僻古奥 26、字感偏寒 4、指物生僻 1），升级 39 字（A 层里雅度 3 的常用正字，如 启、川、庭、时、知、真、宏、闻、礼、华、健、玄、镜、鼎）。S 层 412 → 374，A 430。此前「陈＋文」连着出 文黛／文澹／文浣，现在出 文菡／文蔚／文筱；霜／露／澹／浣 不再进精挑。降级不删字，选「S＋A」照样能用。<br>
+    12. <b>候选多样性 + 爆款降权（P21）</b>：同一个字在所有候选里最多出现 2 次（旧口径是首字/末字各 2 次，沐 能刷到 4 次）；同名人数 5/年 起扣、200/年 扣满，默认扣 0.03 分，滑杆 0—0.08 可调、0＝关。默认开启后陈沁泽 / 陈沁涵 / 陈沐清 / 陈沐霞 顶到前排，沐涵（131/年）、沐泽（199/年）这类爆款名被压下去；关掉即恢复纯排序。<br>
+    13. <b>重名风险自检（P15／P16）</b>：候选表多一列「同名/年」，按 2020 年报告用字热度 + 百家姓占比估同龄同名人数；可选<b>本省口径</b>（浙江、福建、广东——省榜姓氏按省/国占比放大，榜外姓氏按剩余份额统一缩），只作提醒、不进总分。老名字会低估，也不带跨省流动；「同音」那一档见上一条。
+    14. <b>部首／语义簇配额（P22）</b>：P21 之后前排仍被水部字占满（沁泽／沁涵／沐清／沐涵／溪湘），单字上限管不住「不同字、同一路」。本版给名池 1,223 字补了主部首（Unihan kRSUnicode，覆盖率 100%），候选里同一部首最多 3 个字，辈分字豁免。同一输入：原来 12 个候选有 7 个水部，现在是沁泽／沐霞／月霞／冰雪／月攸／宥冰／凌攸／宥川／云砚／墨川／云墨／宛航。配额取 3 不取 2——2 会把宥泽、瑞霞这类本身没问题的名字一起砍掉。部首按《说文》检字口径（水／雨／玉／糸／艹），不等于语义：涵与清同属水部但意思不同，配额对它们一视同仁，这是这一层故意保留的粗粒度。<br>
+    15. <b>义类配额（P23）</b>：部首只管偏旁，管不到「沁泽／沁涵」这种同部同义。本版从 Unihan 英文释义＋170 字人工点名派生「义类」，把水部拆成 滋润／清澄／洗涤／流泉／海天／江河专名／水边地景 等 11 类，全库 233 个义类；候选里同一义类最多 3 个字。默认下 沁涵 换成 沐清——滋润＋清澄两个不同的水；而 沁泽＋沐清 仍然可排。义类来自英文释义，颗粒度有限：777 字（64%）只能落进「部首·其它」兜底，等于退回部首口径；一字只取一条义类。约束再收紧到 2 并不会更好，只会把 宛霞／宥航 这类弱字顶上来，说明瓶颈在名池不在配额。<br>
+    16. <b>名额松紧＋补位标（P24）</b>：约束强度是主观的，交给家长调——严格（义类 ≤2／部首 ≤3）／默认（≤3／≤4）／宽松（≤4／≤5）／不限。严格档会把池子用空（本例只剩 10 个候选），宽松档水部会重新扎堆，两头的代价都摆在同一张表上。另外候选表给「含非精挑字（A/B 层）」的名字加橙色<b>补位</b>标：选「S＋A」时 露涵／露霜／黛涵／黛湄／冰澹 立刻被打标——那几个正是 P20 降级的字，降级只改层不改分数，一放开字库就顶上来，所以默认仍是「精挑 S」。本版没有扩池：池外 2,376 字里筛出的 850 个 A/B 字，字频前二十是 都／上／人／中／地／打／年，义类清楚的 148 个是 洗／菜／火／木／泡／炒／堆／棺／坟／灶——不是缺的好字，是本来就不该进名池的字。<br>
+    17. <b>搭配自然度（P25）</b>：此前只算单名分，没有一层判断「这两个字放一起像不像一个名字」。本版按义类关系补上：<b>两字同义类＝语义重复</b>（沁泽＝滋润＋滋润、湘洛＝江河＋江河），扣满；<b>同类堆叠</b>（双器物 墨砚、双动作、双地名、双德性 德信）扣 0.2—0.35；<b>意象＋德性／形貌</b>（芷涵、婉仪）加 0.15。权重 0.05，从五行里让出（0.42→0.40），所以名次会动、量级不变。实测：默认开启后 沁泽（0.938）掉出前十二，换成 溪沁（流泉＋滋润，0.930）。这一层只判「重复／堆叠」，不判好恶——云墨、墨川 这类偏文的组合不会被它扣分，那属于雅度口径的事。<br>
+    18. <b>姓名连读（P26）</b>：有些名字单看没问题，连上姓就黏住了——陈辰（chén chén）、李丽（lǐ lì）、周舟（zhōu zhōu）。本版只做<b>提示、不进分</b>：姓与名首字同音节（忽略声调）打「连读」标；姓与名首字同声母＋同调＋同韵头、或全名三字同调，只在详情里说一句。音量压到最低，是因为它属于「读起来顺不顺」的语感层，P18 顺口度已经管了大部分；且各地方言里这几组未必难读（粤语 陈辰 是 can4 san4，完全不同音），硬扣分会误伤。与此前的谐音踩雷分开：踩雷（吴德、史珍香）整名剔除，连读只提示。<br>
+    19. <b>候选横评（P27）</b>：报告里原来只有「候选表（名＋分）」和「逐个看（前几名详情）」，家人想比 12 个名字得来回翻。本版在候选表下面加一张<b>并排横评</b>：分／姓名／字义五行／五格（人·地·总）／三才／顺口／连读／同名量级／标记（补位·辈分），一屏看完、打印时单独一页。这一页只是把已有字段重排，<b>没有新增算法、不改变名次</b>；顺口那一列直接给 0—1 的分值，是为了让「0.77 和 0.62 差在哪」一眼可比——差值主要来自平仄交替与相邻同调。<br>
+    20. <b>定稿卡（P28）</b>：报告是「挑的过程」，但真拿给家人的是<b>一张定稿</b>。本版加「定稿卡（A4 一页，送家人）」按钮：大字姓名＋拼音、出生、四柱与喜用、逐字字义（附《说文》依据）、五格三才、调型／顺口／同名量级，末了一句<b>赠言</b>（按两字字义自动拼句，可自己改写）。严格 A4 竖版一页，<code>@page A4 margin 0</code>，页面自带「打印／存 PDF」按钮，打印时按钮自动隐藏。卡里不放分数排名与雷点提示——那是给家长看的判断依据，不该出现在送人的卡上。<br>
+    21. <b>家族投票（P29）</b>：定名字最后一关是「家里人都点头」。本版在结果页加「发投票链接（全家选一个）」：链接就是报告链接多一个 <code>&vt=1</code>，家人点开只看到一个投票条——<b>选一个名字、填个称呼</b>，页面回一行「回传码」（如 <code>NZ1.WyLpm…04</code>，43 字符，微信一句话就能发）。家长把收到的码粘进统计框，点「统计票数」出「票数×名字×投票人」表。全程<b>不用注册、不用服务器</b>：票在码里，码带两位校验位，乱码会单独列出来。投票页只显示名字和序号，不显示分数与雷点——不然「投票」就变成了「被引导」。<br>
+    22. <b>内测收口（P30）</b>：这一轮不加功能，只做验收——7 条主链路逐条跑通，28 项单测 + 19 项冒烟全过，顺手修掉手机端横评表被挤成横滑的问题（手机隐藏五格／三才／连读／标记四列，5 列一屏读完）。已知缺陷与刻意不做的项也一并写成清单（见 <code>work/p30_内测就绪检查.md</code>）。内测范围建议：家里自用 + 3—5 个朋友试用，暂不对公网开放。<br>
+    23. <b>常用度换口径（P31）</b>：这一轮把「稀缺舒适」从语料字频换成<b>《通用规范汉字表》三级分级</b>（一级 3,500／二级 3,000／三级 1,605／表外，一级内部再用 Unihan kFrequency 细分）。旧表在 1.8 万名后截断，瑶／璐／璎／祎／芊／芮这些雅字被记成「极生僻」，重名与舒适两路同时偏；现在语料字频只作报告里的辅助列，不参与打分。同时把 10 个悬案字号一次判完：<b>化学 4 字（砷 硼 溴 肽）与器用 5 字（舵 戟 灞 剪 杆）不入池</b>（《说文》未收字头，汉典逐字核对；砷有毒、余为兵器器用专名），<b>潮</b>保留（《康熙字典》引《说文》「水朝宗于海」）。分数因此有微调，头部候选顺序会小幅变化。<br>
+    24. <b>姓名热度分三层（P32）</b>：以前同名的「用字占比」只有 2020 年 50 个字榜是真数据，其余全靠稀缺度猜——玥／芮／汐／瑞 这类「文本冷、起名热」的字被严重低估（陈瑞霖旧模型 ≈1 人/年，实际是 2022 年多地榜首名）。本轮把官方数据全部收进来，并钉死方向：<b>官方字榜</b>（2021 主 + 2020 折 +10，共 54 字，U=0.02·名次<sup>−0.6</sup>）→ <b>官方名字榜反推</b>（男女 top10 + 三年 top30，共 10 字，U≤0.16%）→ <b>其余按稀缺度估且硬卡 0.08%</b>。三层之间是硬约束：没证据的字永远比榜上最后一名更冷。全国没有公开的 300+ 字榜，所以这一轮只做机制、不铺假精度。<br>
+    25. <b>分年代双口径（P33）</b>：同名一直有处硬伤——「张伟」「王芳」这类 1970—90 年代的名字，用<b>新生儿榜</b>去估只有 0.1 人/年，等于在骗人。根源不是算法，是<b>口径</b>：新生儿榜只描述「这一代人怎么起名」，管不到上一代。本轮把官方<b>全龄</b>数据单独成一套口径并列：<b>表6／表8</b>（全国使用最多的 10 个单字名、10 个双字名，附绝对人数：伟 323.6 万、秀英 216.9 万）→ 直接给「全国同名总人数」；<b>表2</b>（全国姓名前 10：张伟、王伟、李娜、王芳…）→ 官方没有逐名人数，只报「同档约 20—30 万人」；<b>表3</b>（全龄名字 50 字：英 华 文 玉 秀 明 丽 兰 红 金…辉）→ 只说明「整名都是老一代常用字、同龄口径会低估」。反方向也一样：新生儿榜实测（2021 表2／表3，沐宸 22,958 人/年）直接替换模型估值，<b>有实测就不用估</b>。两个数字单位不同（同龄同名「人/年」 vs 全国同名「人」），所以界面上并列显示、各自写明按哪一代人算，<b>不做加权合并</b>——合并出来会是个既不是同龄、也不是全龄的假数。<br>
+    26. <b>同音也分年代（P34）</b>：「同音/年」只在 1,223 字名池内求和，所以 秀英／秀兰 这类上一代的名字，同音会被算成个位数；而 英（全龄第 1）、秀（第 5）、兰（第 8）恰恰是上一代超高频读音。本轮把全龄 50 字的同音节成员单独成档：只列「哪个字是上一代的常用音」（如 秀 第 5、兰 第 8），并把已有的实测锚（伟 全国单字名 323.6 万）挂上去，<b>不并入「同音/年」、不乘任何系数</b>。理由和第 25 条一样：两代人不共享同一张字表，把全龄字塞进新生儿同音族再放大，得到的是一个既不属于同龄、也不属于全龄的中间数，比给个偏小的真值更糟。<br>
+    27. <b>同名改成区间（P35）</b>：单个数字看着利落，其实是假的精确。这一轮把「同名」从点值改成区间，但<b>两把尺各开各的，永不拼成一个数</b>。同龄尺（人/年）：走官方实测的（新生儿榜）误差只剩「姓与名独立」这一步 → ×0.75—1.35；走模型的仍按 ±2—3 倍 → ×0.4—2.5。全龄尺（人，不是每年）：官方人数本身准，偏低的是「按姓分摊」，所以只向上开 ×1.0—1.35；只有名次没人数时照抄官方档位 20—30 万人；只知是老一代常用字、没有名字级人数时<b>宁可不给上界</b>——缺数据不等于可以给个宽区间。所以界面上不会出现「1.3 到 6 万」这种数：单位不同，加不起来，拼出来只会比单点更误导。
+  </div>
 </div>
 
-<div class="card">
-  <h2>怎么得到自己的链接</h2>
-  <p>1. 在电脑上打开「起名助手 · 精算版」（本地 <code>index.html</code>），填出生时间、姓、性别，点生成。</p>
-  <p>2. 结果上方点「复制分享链接（手机直接看）」，把生成的链接复制走。</p>
-  <p>3. 发微信 / 短信 / 备忘录，对方点开就是这页的报告。</p>
-  <p class="mini">10 个候选的链接约 1.7 KB；生成、打分全在你自己电脑的浏览器里跑，这一页只负责把链接里的数据画出来。</p>
-</div>
-
-<div class="card">
-  <h2>让家人参与最后一步</h2>
-  <p>打开报告后，屏幕底部有一条「想留的名字」，点选你觉得好的名字（至少 2 个），再点「生成对比链接」，会得到一条新的链接。</p>
-  <p>把这条发回去，对方打开就是这几个名字的并排对比：分数、五格、三才、调型、五行契合、喜用覆盖、音韵、雅度、粤拼、忌音，一行一个指标，一眼看差异。</p>
-  <p class="mini">点选状态只存在你自己手机里（localStorage），不会上传；对比链接同样把数据放在 <code>#</code> 后面。</p>
-</div>
-
-<div class="card">
-  <h2>隐私</h2>
-  <p>报告内容（出生时间、姓、候选名、分数）全部编码在链接的 <code>#</code> 后面，浏览器不会把它发给服务器；本页也没有统计脚本、没有 Cookie。</p>
-  <p class="mini">但反过来说：<b>谁拿到链接，谁就能看到全部内容</b>。别发公开群、别贴到公开论坛。想彻底不给出去，就用「导出报告 HTML」把文件直接发人。</p>
-</div>
-
-<div class="card">
-  <h2>免责</h2>
-  <p class="mini">喜用由 <code>bazi_core</code> 按调候／格局／旺衰三派仲裁计算，属传统命理推算，不是科学预测；名字最终由家长决定。81 数理吉凶不参与打分（理由见报告第四节）。</p>
-</div>
-</div>
+<script src="lib/pyodide/pyodide.js"></script>
+<script src="data.js"></script>
+<script src="app.js"></script>
+<script src="report.js"></script>
+<script src="kernel.js"></script>
 <script>
-/* 生成的分享链接指向站点根（#r=...），这里转到真正的解码页，避免落到说明页看不到报告 */
-if (/[#&]r=/.test(location.hash)) location.replace("share.html" + location.hash);
+const D = window.DATA;
+{
+  const t = D.meta.tier || { S: 0, A: 0, B: 0 };
+  const o = document.getElementById("tier").options;
+  o[0].text = `精挑 ${t.S} 字`;
+  o[1].text = `S＋A ${t.S + t.A} 字`;
+  o[2].text = `全库 ${D.meta.pool.toLocaleString()} 字`;
+  document.querySelector(".foot b").insertAdjacentHTML("afterend",
+    `<div class="mini">字库：S 精挑 ${t.S}／A 可用 ${t.A}／B 慎用 ${t.B}，雅度 1—5 级全库覆盖。</div>`);
+}
+const $ = id => document.getElementById(id);
+let CURRENT = null;
+
+if (location.protocol === "file:") {
+  $("bootmsg").innerHTML = "请用 <b>启动.command</b> / <b>启动.bat</b> 打开本页<br>" +
+    "<span class='mini'>直接双击 index.html 时浏览器不允许读取 WebAssembly 与 Python 源码</span>";
+  document.querySelector(".spin").style.display = "none";
+} else {
+  KERNEL.boot(msg => { $("bootmsg").textContent = msg; })
+    .then(() => {
+      $("boot").style.display = "none";
+      $("go").disabled = false;
+      $("go").textContent = "生成候选";
+    })
+    .catch(e => {
+      $("boot").innerHTML = `<div class="box"><b>内核加载失败</b><div class="mini">${e.message}</div></div>`;
+    });
+}
+
+$("dialect").oninput = () => { $("dwv").textContent = (parseInt($("dialect").value, 10) / 100).toFixed(2); };
+$("dupw").oninput = () => { $("dpw").textContent = (parseInt($("dupw").value, 10) / 100).toFixed(2); };
+
+// P26：姓与名首字同音 → 连读黏连，打标（只提示，不进分）
+function _clip(s) {
+  if (!s.clash || s.clash.level !== "warn") return "";
+  const t = (s.clash.items.find(i => i.kind === "same_syllable") || {}).text || "";
+  return `<span class="ctag" title="${t}">连读</span>`;
+}
+
+// P24：候选里出现「非精挑层」的字时打标——说明这是配额/五行撞车后从 A/B 层补进来的
+function _weak(s) {
+  const M = APP.MAP || {};
+  const low = [...(s.given || "")].filter(ch => M[ch] && (M[ch].l || "") !== "S");
+  if (!low.length) return "";
+  return `<span class="wtag" title="含非精挑字（A/B 层补位）：${low.join("、")}">补位</span>`;
+}
+
+$("go").onclick = () => {
+  const surname = ($("surname").value || "").trim();
+  const [y, m, d] = $("date").value.split("-").map(Number);
+  const [hh, mm] = $("time").value.split(":").map(Number);
+  const sex = $("sex").value, mode = $("mode").value, tier = $("tier").value;
+  const dialect = parseInt($("dialect").value, 10) / 100, dual = $("dual").value === "1";
+  const avoid = $("avoid").value || "";
+  const top = parseInt($("top").value || "10", 10);
+  const prov = $("prov") ? $("prov").value : "";
+  const dupMode = $("dupmode") ? $("dupmode").value : "char";
+  const gen = ($("gen") && $("gen").value || "").trim();
+  const genPos = parseInt(($("genpos") && $("genpos").value) || "0", 10);
+  const dupW = parseInt(($("dupw") && $("dupw").value) || "0", 10) / 100;
+  if (!surname) { alert("请填姓氏"); return; }
+
+  const warn = [];
+  if (!D.surnames[surname]) warn.push(`姓氏「${surname}」不在内置笔画表里，五格会按 0 画算，请以五行与音韵结论为主。`);
+
+  let prof;
+  const t0 = performance.now();
+  try {
+    prof = KERNEL.analyze(y, m, d, hh, mm, sex);
+  } catch (e) {
+    $("bazi").style.display = "block";
+    $("bazi").innerHTML = `<div class="warn err">排盘失败：${e.message}</div>`;
+    return;
+  }
+  const tPy = Math.round(performance.now() - t0);
+  let list;
+  try {
+    // 调试用：?radq=0 可关掉部首配额做 A/B（家长侧无开关，默认 3）
+    const _qs = new URLSearchParams(location.search);
+    const _rq = _qs.get("radq"), _sq = _qs.get("semq"), _nt = _qs.get("nat");
+    const QM = { strict: [2, 3], std: [3, 4], loose: [4, 5], off: [0, 0] };
+    const _qv = QM[($("quota") || {}).value] || QM.std;
+    list = APP.generate(surname, prof, { mode, sex, avoid, top, tier, dialect, dual, prov, dupMode, gen, genPos, dupW,
+                                         radQ: _rq == null ? _qv[1] : Number(_rq),
+                                         semQ: _sq == null ? _qv[0] : Number(_sq),
+                                         nat: _nt == null ? 1 : Number(_nt) });
+  } catch (e) {
+    $("bazi").style.display = "block";
+    $("bazi").innerHTML = `<div class="warn err">${e.message}</div>`;
+    return;
+  }
+  const tAll = Math.round(performance.now() - t0);
+  CURRENT = {
+    prof, list, mode, surname, tier, top, dialect, dual, sex, prov, dupMode, gen, genPos, dupW,
+    quota: ($("quota") || {}).value || "std",
+    birth: `${y}年${m}月${d}日 ${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`,
+  };
+
+  $("bazi").style.display = "block";
+  $("bazi").innerHTML = `
+    <div><b>四柱</b>　${prof.bazi}　<span class="pill ok">精算</span>
+      <span class="pill">${prof.version}</span></div>
+    <div class="kv" style="margin-top:8px">
+      <span>日主 <b>${prof.dayGan}${prof.dayWx}</b></span>
+      <span>旺衰 <b>${prof.tag || "—"}</b></span>
+      <span>格局 <b>${prof.geju || "—"}</b></span>
+      <span>喜用 <b>${prof.favored.join("、") || "—"}</b></span>
+      <span>慎用 <b>${(prof.caution.concat(prof.disliked)).join("、") || "—"}</b></span>
+      <span>置信 <b>${prof.confidence.toFixed(2)}</b>·${prof.status}</span>
+      <span>排盘 <b>${tPy} ms</b>／合计 <b>${tAll} ms</b></span>
+    </div>
+    ${prof.tiaohou.length ? `<div class="mini">调候用神：${prof.tiaohou.join("、")}</div>` : ""}
+    ${warn.map(w => `<div class="warn">${w}</div>`).join("")}
+    ${(prof.warnings || []).length ? `<div class="mini">${prof.warnings.join("；")}</div>` : ""}`;
+
+  $("result").style.display = "block";
+  if (!list.length) {
+    $("result").innerHTML = "<b>没有合规候选</b>：放宽避讳字，或换一个出生时间。";
+    return;
+  }
+  const blk = list.blockedCount || 0;
+  const blkTip = blk ? `<div class="warn">已拦下 <b>${blk}</b> 个谐音踩雷组合（整名剔除、不降权）：${
+    (list.blockedSample || []).map(b => `${b.name}→「${b.word}」`).join("、")}…</div>` : "";
+  $("result").innerHTML = `
+    <div class="btnbar">
+      <button id="expHtml">导出报告（HTML，可发家人）</button>
+      <button id="expShare">复制分享链接（手机直接看）</button>
+      <button id="expCard">定稿卡（A4 一页，送家人）</button>
+      <button id="expVote">发投票链接（全家选一个）</button>
+      <button id="expPdf">打印 / 存为 PDF</button>
+    </div>
+    <div id="shareOut" style="display:none;margin:0 0 12px"></div>
+    <div id="voteOut" style="display:none;margin:0 0 12px"></div>
+    <div style="margin-bottom:8px"><b>候选 ${list.length} 个</b>
+      <span class="mini">从 ${list.poolSize} 个可用字里枚举 ${(list.scanned / 1000).toFixed(0)}k 组、按综合分排序，点一行看分项</span></div>
+    ${list.genChar ? `<div class="mini" style="margin-bottom:6px">已启用辈分字「<b>${list.genChar.ch}</b>」${list.genChar.pos === 1 ? "（第 1 字）" : list.genChar.pos === 2 ? "（第 2 字）" : "（不指定位置）"}${list.genChar.wx === "无定向" ? "，该字为无定向，按中性 0.15 计" : `，该字属${list.genChar.wx}`}${list.genChar.extra ? "；来自辈分备用表（名池外 23 字）" : ""}</div>` : ""}
+    <div class="mini" style="margin-bottom:8px">权重：五行 ${(0.40 * (1 - CURRENT.dialect)).toFixed(2)}／覆盖 ${(0.15 * (1 - CURRENT.dialect)).toFixed(2)}／雅度 ${(0.13 * (1 - CURRENT.dialect)).toFixed(2)}／顺口 ${(0.12 * (1 - CURRENT.dialect)).toFixed(2)}／字质·字形 ${(0.07 * (1 - CURRENT.dialect)).toFixed(2)}／稀缺 ${(0.04 * (1 - CURRENT.dialect)).toFixed(2)}／搭配 0.05／<b>方言 ${CURRENT.dialect.toFixed(2)}</b>${CURRENT.dupW ? `／爆款降权 <b>−${CURRENT.dupW.toFixed(2)}</b>` : "／爆款降权 关"}</div>
+    <div class="mini" style="margin-bottom:8px">字库：${{s:"精挑 S",sa:"S＋A",all:"全库 S/A/B"}[CURRENT.tier]}｜无定向字按中性 ${0.15} 计，不占喜用额度</div>
+    ${blkTip}
+    <div class="mini" style="margin-bottom:8px">「${dupMode === "sound" ? "同音/年" : "同名/年"}」＝按 2020 年公安部姓名报告用字热度估算的<b>同龄${dupMode === "sound" ? "同音（同音节、不分声调）" : "同名"}人数</b>（量级，约 ±2—3 倍），只作提醒、不参与打分${prov ? `；当前按 <b>${prov}</b> 省姓氏集中度调整` : ""}：<span class="dup lv0">极少</span> &lt;0.5　<span class="dup lv2">正常</span> 3—15　<span class="dup lv4">多</span> 50—200　<span class="dup lv5">爆款</span> ≥200。本版按<b>区间</b>显示（下界—上界，P35）：模型段按 ±2—3 倍开，官方实测段只剩「姓与名独立」这一处误差，全龄段另有一把尺、单位是「人」不是「人/年」——两把尺不相加，见页脚第 27 条。</div>
+    <table>
+      <thead><tr><th>#</th><th>姓名</th><th>五格</th><th>三才</th><th>调型</th><th>${dupMode === "sound" ? "同音/年" : "同名/年（区间）"}</th><th>分</th></tr></thead>
+      <tbody>${list.map((s, i) => `
+        <tr class="row" data-i="${i}">
+          <td data-l="#">${i + 1}</td><td data-l="姓名"><span><span class="rk">${i + 1}.</span><b>${s.name}</b></span>${_clip(s)}${_weak(s)}</td>
+          <td class="mini" data-l="五格">${s.wuge.天格}/${s.wuge.人格}/${s.wuge.地格}/${s.wuge.外格}/${s.wuge.总格}</td>
+          <td data-l="三才">${s.sancai}</td><td class="mini" data-l="调型">${s.tones.join("-")}</td>
+          <td class="mini dup lv${{"极少":0,"少见":1,"正常":2,"偏多":3,"多":4,"爆款":5}[APP.dupLevel(s.dup)]}" data-l="${dupMode === "sound" ? "同音/年" : "同名/年（区间）"}">${dupMode === "sound" ? APP.fmtDup(s.dup) : (s.iv ? APP.fmtDup(s.iv.year[0]) + "—" + APP.fmtDup(s.iv.year[1]) : APP.fmtDup(s.dup))}</td>
+          <td class="sc" data-l="分">${s.total.toFixed(3)}</td>
+        </tr>`).join("")}
+      </tbody>
+    </table>
+    <div id="detail"></div>`;
+  document.querySelectorAll("tr.row").forEach(tr => { tr.onclick = () => showDetail(parseInt(tr.dataset.i, 10)); });
+  $("expHtml").onclick = () => {
+    const html = REPORT.build(CURRENT);
+    const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `起名报告_${CURRENT.surname}姓_${CURRENT.list[0].given}.html`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  };
+  $("expShare").onclick = async () => {
+    const box = $("shareOut");
+    box.style.display = "block";
+    box.innerHTML = '<div class="mini">正在生成链接…</div>';
+    let url;
+    try { url = await REPORT.link(CURRENT); }
+    catch (e) { box.innerHTML = `<div class="warn err">生成失败：${e.message}</div>`; return; }
+    box.innerHTML = `<div class="mini" style="margin-bottom:6px">只读报告链接（长度 ${(url.length / 1024).toFixed(1)} KB）：
+      在手机浏览器里打开即可看，不用装东西。链接里带着出生时间和名字，谁拿到都能看，别发公开群。</div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <input id="shareUrl" readonly value="${url}" style="flex:1;min-width:0;font-size:12px;padding:8px 10px;border:1px solid #c9d6ef;border-radius:8px;color:#1b2433;background:#fff">
+        <button id="shareCopy" style="width:auto;margin:0;padding:8px 14px;font-size:13px">复制</button>
+      </div>
+      <div class="mini" style="margin-top:6px"><a href="${url}" target="_blank" rel="noopener">先在这里预览 ↗</a></div>`;
+    $("shareCopy").onclick = async () => {
+      const inp = $("shareUrl");
+      inp.select();
+      try { await navigator.clipboard.writeText(url); $("shareCopy").textContent = "已复制"; }
+      catch (e) { document.execCommand("copy"); $("shareCopy").textContent = "已复制"; }
+      setTimeout(() => { $("shareCopy").textContent = "复制"; }, 1800);
+    };
+  };
+  $("expCard").onclick = () => {
+    const i = (typeof CUR_I === "number" && CUR_I >= 0 && CUR_I < CURRENT.list.length) ? CUR_I : 0;
+    const html = REPORT.card(CURRENT, i);
+    const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const win = window.open(url, "_blank");
+    if (!win) {
+      const a = document.createElement("a");
+      a.href = url; a.download = `定稿卡_${CURRENT.surname}姓_${CURRENT.list[i].given}.html`;
+      document.body.appendChild(a); a.click(); a.remove();
+    }
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  };
+  $("expVote").onclick = async () => {
+    const box = $("voteOut");
+    box.style.display = "block";
+    box.innerHTML = '<div class="mini">正在生成投票链接…</div>';
+    let url;
+    try { url = (await REPORT.link(CURRENT)) + "&vt=1"; }
+    catch (e) { box.innerHTML = `<div class="warn err">生成失败：${e.message}</div>`; return; }
+    box.innerHTML = `
+      <div class="mini" style="margin-bottom:6px">把这条链接发到家族群：家人点开只需<b>选一个名字</b>，会把一行「回传码」发回来。你把他们发回的码粘到下面，点统计出票数。不用注册、不用服务器，票全在链接和码里。</div>
+      <div style="display:flex;gap:8px;align-items:center;margin-bottom:10px">
+        <input id="voteUrl" readonly value="${url}" style="flex:1 1 auto;height:34px;min-width:0;font-size:12px;padding:8px 10px;border:1px solid #c9d6ef;border-radius:8px;color:#1b2433;background:#fff">
+        <button id="voteCopy" style="flex:0 0 auto;white-space:nowrap;width:auto;margin:0;padding:8px 16px;font-size:13px;background:#fff;color:#133c9a;border:1px solid #c9d6ef;border-radius:8px">复制</button>
+      </div>
+      <div class="mini" style="margin-bottom:4px">粘贴回传码（一行一个，可多行）：</div>
+      <textarea id="voteIn" rows="3" placeholder="NZ1.…" style="width:100%;font:12px/1.6 ui-monospace,Menlo,monospace;padding:8px 10px;border:1px solid #c9d6ef;border-radius:8px;resize:vertical"></textarea>
+      <div style="margin-top:8px;display:flex;gap:8px;align-items:center">
+        <button id="voteTally" style="width:auto;margin:0;padding:8px 14px;font-size:13px;background:#fff;color:#133c9a;border:1px solid #c9d6ef;border-radius:8px">统计票数</button>
+        <span class="mini" id="voteHint"></span>
+      </div>
+      <div id="voteTable" style="margin-top:10px"></div>`;
+    $("voteCopy").onclick = async () => {
+      const inp = $("voteUrl");
+      inp.select();
+      try { await navigator.clipboard.writeText(url); $("voteCopy").textContent = "已复制"; }
+      catch (e) { document.execCommand("copy"); $("voteCopy").textContent = "已复制"; }
+      setTimeout(() => { $("voteCopy").textContent = "复制"; }, 1600);
+    };
+    $("voteTally").onclick = () => {
+      const codes = ($("voteIn").value || "").split(/\s+/).filter(Boolean);
+      const r = REPORT.voteTally(codes, CURRENT.list);
+      $("voteHint").textContent = `收到 ${codes.length - r.bad.length} 张有效票${r.bad.length ? `，${r.bad.length} 条无法识别` : ""}`;
+      if (!r.rows.length) { $("voteTable").innerHTML = '<div class="mini">还没有有效回传码。</div>'; return; }
+      $("voteTable").innerHTML = `<table style="width:100%;border-collapse:collapse;font-size:13px">
+        <thead><tr><th style="text-align:left;padding:6px 8px;border-bottom:1px solid #e3e8ef">票数</th>
+        <th style="text-align:left;padding:6px 8px;border-bottom:1px solid #e3e8ef">名字</th>
+        <th style="text-align:left;padding:6px 8px;border-bottom:1px solid #e3e8ef">投票人</th>
+        <th style="text-align:left;padding:6px 8px;border-bottom:1px solid #e3e8ef">该名情况</th>
+        <th style="text-align:right;padding:6px 8px;border-bottom:1px solid #e3e8ef">分</th></tr></thead><tbody>
+        ${r.rows.map(x => {
+          const s2 = x.item;
+          const tag = !s2 ? '<span style="color:#a2540a">不在本次候选</span>'
+            : [ (s2.clash && s2.clash.items.length) ? "连读提示" : "", (s2.parts && s2.parts.colloc != null && s2.parts.colloc < 0.8) ? "搭配偏弱" : "" ].filter(Boolean).join("／") || "—";
+          return `<tr><td style="padding:6px 8px;border-bottom:1px solid #f0f3f8"><b>${x.votes}</b></td>
+          <td style="padding:6px 8px;border-bottom:1px solid #f0f3f8"><b>${x.name}</b></td>
+          <td style="padding:6px 8px;border-bottom:1px solid #f0f3f8" class="mini">${x.nicks.join("、")}</td>
+          <td style="padding:6px 8px;border-bottom:1px solid #f0f3f8" class="mini">${tag}</td>
+          <td style="padding:6px 8px;border-bottom:1px solid #f0f3f8;text-align:right">${s2 ? s2.total.toFixed(3) : "—"}</td></tr>`;
+        }).join("")}</tbody></table>
+        ${r.bad.length ? `<div class="mini" style="margin-top:6px">无法识别：${r.bad.slice(0,5).map(x => x.slice(0,18) + "…").join("、")}</div>` : ""}`;
+    };
+  };
+  $("expPdf").onclick = () => window.print();
+  showDetail(0);
+};
+
+let CUR_I = 0;
+function showDetail(i) {
+  CUR_I = i;
+  const s = CURRENT.list[i];
+  const chars = [...s.given].map(c => APP.MAP[c]);
+  const prof = CURRENT.prof;
+  const iv = s.iv || (APP.ivOf ? APP.ivOf(CURRENT.surname, s.given[0], s.given[1] || "", CURRENT.prov) : null);
+  $("detail").innerHTML = `
+    <div class="detail">
+      <div style="font-size:16px;margin-bottom:6px"><b>${s.name}</b> <span class="sc">${s.total.toFixed(3)}</span></div>
+      <table>
+        <thead><tr><th>字</th><th>拼音</th><th>五行</th><th>证据</th><th>库层</th><th>部首</th><th>义类</th><th>雅度</th><th>康熙/简体</th><th>字频</th><th>依据</th></tr></thead>
+        <tbody>${chars.map(c => `
+          <tr><td data-l="字"><b>${c.c}</b></td><td data-l="拼音">${c.p}</td><td data-l="五行">${c.w}</td>
+            <td data-l="证据">${c.g}</td>
+            <td class="mini" data-l="库层">${{S:"S 精挑",A:"A 可用",B:"B 慎用",G:"辈分字"}[c.l] || c.l}</td>
+            <td class="mini" data-l="部首">${c.r ? c.r + "部" : "—"}</td>
+            <td class="mini" data-l="义类">${c.y || "—"}</td>
+            <td class="mini" data-l="雅度">${"●".repeat(c.t || 3)}${"○".repeat(5 - (c.t || 3))}</td>
+            <td class="mini" data-l="康/简">${c.kx} / ${c.cn}</td><td class="mini" data-l="字频">${c.f || "—"}</td>
+            <td class="mini" data-l="依据">${c.b}</td></tr>`).join("")}
+        </tbody>
+      </table>
+      <div class="kv" style="margin-top:10px">
+        <span>五行契合 <b>${s.parts.element}</b></span>
+        <span>喜用覆盖 <b>${s.parts.coverage}</b></span>
+        <span>顺口 <b>${s.parts.phonetic}</b>（${s.euph ? s.euph.pattern : ""}）</span>
+        <span>字质 <b>${s.parts.quality}</b></span>
+        <span>字形 <b>${s.parts.shape}</b></span>
+        <span>雅度 <b>${(s.parts.taste * 4 + 1).toFixed(1)}/5</b></span>
+        <span>稀缺舒适 <b>${s.parts.rarity}</b></span>
+        ${(s.clash && s.clash.items.length) ? `<span>连读 <b>${s.clash.level === "warn" ? "黏连" : "略像"}</b>（${s.clash.items.map(i => i.text).join("；")}）</span>` : ""}
+        <span>搭配 <b>${s.parts.colloc == null ? "1.00" : s.parts.colloc.toFixed(2)}</b>${(s.parts.collocHits || []).length ? `（${s.parts.collocHits.join("；")}）` : ""}</span>
+        ${s.parts.dupPen ? `<span>爆款降权 <b>−${s.parts.dupPen.toFixed(3)}</b>（同名 ≈${Math.round(s.dup)}/年）</span>` : ""}
+        <span>粤语方言 <b>${s.parts.dialect}</b></span>
+        <span>音韵同值率 <b>${s.parts.dual}</b></span>
+      </div>
+      ${s.euph ? `<div class="mini">顺口度：${s.euph.notes.join("、") || "无特别加减"}　<span class="mini">（平仄全交替 +0.16／全同 −0.20；相邻同调 −0.07；上声连读 −0.06；双声叠韵 −0.09；同音节 −0.25；去声收尾 +0.06；开口收尾 +0.08；全鼻音 −0.05）</span></div>` : ""}
+      <div class="mini">粤拼：${chars.map((c, k) => `${c.c} ${s.cant[k] || c.j || "—"}`).join("｜")}${
+        s.cantHit.length ? `　<b style="color:#a2540a">忌讳命中：${s.cantHit.join("、")}</b>` : "　连读无撞音"}</div>
+      <div class="mini">音韵路：${chars.map((c, k) => `${c.c} 字义${c.w}·音韵${c.y || "—"}(${s.dualHit[k]})`).join("｜")}　<span class="mini">两路同值仅占全表 9.9%，故只作旁证加分，不覆盖字义取值</span></div>
+      <div class="mini">喜用来自 bazi_core：${prof.favored.join("、")}（首用权重 1.0／次用 0.8／第三 0.7／中性 0.3／慎用 −0.4）</div>
+      <div class="mini">五格（${CURRENT.mode === "kx" ? "康熙" : "简体"}）：天 ${s.wuge.天格}／人 ${s.wuge.人格}／地 ${s.wuge.地格}／外 ${s.wuge.外格}／总 ${s.wuge.总格}｜三才 ${s.sancai}｜人格数理 ${s.renWx}</div>
+      ${chars.some(c => (D.poly || []).includes(c.c))
+        ? `<div class="mini">多音字提示：${chars.filter(c => (D.poly || []).includes(c.c)).map(c => c.c).join("、")} 本表取 ${chars.filter(c => (D.poly || []).includes(c.c)).map(c => c.p).join("、")}，请家长确认读音。</div>` : ""}
+      <div class="mini">同名估算（${CURRENT.prov || "全国"}）：只算同字 <b>${APP.fmtDup(s.dupChar)}</b> 人/年，同音族 <b>${APP.fmtDup(s.dupSound)}</b> 人/年（×${(s.dupSound / Math.max(s.dupChar, 1e-6)).toFixed(1)}，如 子涵＝梓涵）；本表按「${CURRENT.dupMode === "sound" ? "同字＋同音" : "只算同字"}」取 <b>${APP.fmtDup(s.dup)}</b>，档位「${APP.dupLevel(s.dup)}」${CURRENT.prov && s.dupMult && Math.abs(s.dupMult - 1) > 0.02 ? `；已按${CURRENT.prov}姓氏集中度「${CURRENT.surname}」×${s.dupMult.toFixed(2)}` : ""}；同音按音节族算、不分声调。</div>
+      ${iv ? `<div class="mini">同名区间（P35）：同龄 <b>${APP.fmtDup(iv.year[0])}—${APP.fmtDup(iv.year[1])} 人/年</b>（${iv.year_basis}）；${
+        iv.all
+          ? `全国同名 <b>${iv.all[0] >= 10000 ? (iv.all[0] / 10000).toFixed(1) + "—" + (iv.all[1] / 10000).toFixed(1) + " 万人" : Math.round(iv.all[0]) + "—" + Math.round(iv.all[1]) + " 人"}</b>（${iv.all_basis}）`
+          : iv.kind === "aa_char" ? "只知是老一代常用字、没有名字级人数，<b>全龄尺不给上界</b>" : "全龄尺不适用（未进任何官方榜）"
+      }。两把尺单位不同，<b>不相加、不拼成一个区间</b>。</div>` : ""}
+      ${s.anc ? `<div class="mini">分年代（P33）：${
+        s.anc.kind === "nb" ? `这个名 2021 年是全国新生儿第 1 档热门，同龄同名直接取<b>官方实测 ${APP.fmtDup(s.anc.perYear)} 人/年</b>（不再靠模型估）`
+        : s.anc.kind === "aa" ? `这是<b>老名字</b>：同龄口径（按现在的起名热度）只有 ${APP.fmtDup(Math.round(s.dupModel || 0))} 人/年，明显偏低；官方全龄榜实测<b>全国同名约 ${(s.anc.total / 10000).toFixed(1)} 万人</b>（各年龄段合计）`
+        : s.anc.kind === "aa_rank" ? `这是<b>老名字</b>：${s.anc.note}（第 ${s.anc.rank} 位），官方未公布逐名人数，同档量级约 20—30 万人；按现在的起名热度算同龄同名只有 ${APP.fmtDup(Math.round(s.dupModel || 0))} 人/年，别拿这个数当真`
+        : `这是<b>老一代常用字</b>（${s.anc.chars.map(c => c[0] + " 第" + c[1] + "位").join("、")}），官方没有该名的人数；同龄口径会低估`}</div>` : ""}
+      ${(s.sage && s.sage.hit) ? `<div class="mini">同音分年代（P34）：${
+        s.sage.per.filter(p => p.rank).map(p => `${p.ch} 全龄第 ${p.rank} 常用字`).join("、")
+      }${s.sage.floor ? `；同族「伟」全国单字名就有 ${(s.sage.floor / 10000).toFixed(1)} 万人` : ""}——这些读音在上一代是超高频，真实同音名远多于上面的「同音/年」。这一档只作提示，<b>不并入数值</b>：两代人不共享同一张字表，乘个系数凑出来的数既不是同龄也不是全龄。</div>` : ""}
+      <div class="mini">81 数理吉凶不做判定、不计分：同一名字换一套笔画口径，五格数就变，吉凶结论跟着翻，说明它不是名字的属性。</div>
+    </div>`;
+}
 </script>
-</body></html>
+</body>
+</html>

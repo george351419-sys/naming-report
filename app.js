@@ -358,11 +358,22 @@
     return { per: per, floor: floor, hit: hit };
   }
 
+  /* P37：池外字的用字占比，前后端必须同一套——池内取 MAP.sh，池外先查官方字榜，再退「无证据字上界」。
+     旧版池外一律 0.0003，而 Python 侧「一」是 0.0068（官方字榜第 6 位），同音/年两边差 20 倍以上。 */
+  const HOTR = (typeof DATA !== "undefined" && DATA.hotRank) || {};
+  function uOf(ch) {
+    if (MAP[ch] && MAP[ch].sh != null) return MAP[ch].sh;
+    if (HOTR[ch]) return 0.02 * Math.pow(HOTR[ch], -0.6);
+    return T3_CAP;
+  }
   function famOf(ch) {
     const syl = SYL[ch];
-    if (syl && HOMO[syl]) return HOMO[syl];
-    const u = (MAP[ch] && MAP[ch].sh) || 0.0003;
-    return [[ch, u]];
+    if (syl && HOMO[syl]) {
+      const fam = HOMO[syl].slice();
+      if (!fam.some(x => x[0] === ch)) fam.unshift([ch, uOf(ch)]);   // 池外常用字（如「一」）也要算它自己
+      return fam;
+    }
+    return [[ch, uOf(ch)]];
   }
   const HOT_MIN = 0.02 * Math.pow(50, -0.6);   // 榜单第 50 名的用字占比 ≈0.0019
   function pairBoost(u1, u2) {
@@ -400,6 +411,32 @@
     return { kind: anc ? anc.kind : null, year: [per * band[0], per * band[1]], year_band: band, year_basis: nb ? "实测×姓分摊" : "模型带", all: all, all_basis: abasis, mixed: false };
   }
 
+  /* ---- P37 同音也开区间：上界＝池外同音字全按「无证据字上界 0.08%」补入 ---- */
+  const SYL_ALL = (typeof DATA !== "undefined" && DATA.sylAll) || {};
+  const T3_CAP = (typeof DATA !== "undefined" && DATA.t3cap) || 0.0008;
+  function missMass(syl) {
+    if (!syl) return 0;
+    const pool = (HOMO[syl] || []).length;
+    const all = SYL_ALL[syl] || pool;
+    return Math.max(0, all - pool) * T3_CAP;
+  }
+  function soundRiskIv(surname, g1, g2, prov) {
+    const ss = (SUR_SHARE[surname] != null ? SUR_SHARE[surname] : 0.0003) * provMult(surname, prov);
+    const f1 = famOf(g1), f2 = g2 ? famOf(g2) : famOf(g1);
+    const lo = soundRisk(surname, g1, g2, prov);
+    const S1 = f1.reduce((a, x) => a + x[1], 0);
+    const S2 = f2.reduce((a, x) => a + x[1], 0);
+    const M1 = missMass(SYL[g1]), M2 = g2 ? missMass(SYL[g2]) : M1;
+    let pHi;
+    if (!g2) pHi = (lo / (BIRTHS * ss || 1)) + 0.5 * (2 * S1 * M1 + M1 * M1);
+    else pHi = (lo / (BIRTHS * ss || 1)) + S1 * M2 + S2 * M1 + M1 * M2;
+    const hi = BIRTHS * ss * pHi;
+    return { lo: lo, hi: hi, ratio: lo > 0 ? hi / lo : 1,
+             per: [g1, g2].filter(Boolean).map(c => ({ ch: c, syl: SYL[c] || "",
+               pool: (HOMO[SYL[c]] || [1]).length, all: SYL_ALL[SYL[c]] || (HOMO[SYL[c]] || [1]).length,
+               miss: missMass(SYL[c]) })) };
+  }
+
   function provMult(surname, prov) {
     if (!prov || !PROV[prov]) return 1;
     const s = PROV[prov][surname];
@@ -409,8 +446,8 @@
 
   function dupRisk(surname, g1, g2, prov) {
     const ss = (SUR_SHARE[surname] != null ? SUR_SHARE[surname] : 0.0003) * provMult(surname, prov);
-    const u1 = (MAP[g1] && MAP[g1].sh) || 0.0003;
-    const u2 = (MAP[g2] && MAP[g2].sh) || 0.0003;
+    const u1 = uOf(g1);
+    const u2 = uOf(g2);
     const b = Math.min(1 + DUP_BOOST_K * Math.min(u1, u2), DUP_BOOST_CAP);
     const p = g2 ? u1 * u2 * b : 0.5 * u1 * u1 * b;
     return BIRTHS * ss * p;
@@ -578,7 +615,9 @@
       const dupE = dupMode === "sound" ? soundRisk(surname, a.c, b.c, opt.prov) : dupChar;
       // P36：char 口径按区间平均扣（同音族的误差结构不同，仍按点值，不硬套）
       const ivNow = ivOf(surname, a.c, b.c, opt.prov);
-      const dPen = dupMode === "sound" ? dupPen(dupE, opt.dupW || 0) : dupPenIv(ivNow.year[0], ivNow.year[1], opt.dupW || 0);
+      const sivNow = soundRiskIv(surname, a.c, b.c, opt.prov);          // P37
+      const dPen = dupMode === "sound" ? dupPenIv(sivNow.lo, sivNow.hi, opt.dupW || 0)
+                                       : dupPenIv(ivNow.year[0], ivNow.year[1], opt.dupW || 0);
       const col = (opt.nat === 0) ? { score: 1, hits: [] } : colloc(a, b);
       let total = Wt.element * element + Wt.coverage * coverage + Wt.phonetic * ph +
         Wt.quality * quality + Wt.shape * shapeFin + Wt.rarity * comfort + Wt.taste * taste +
@@ -599,6 +638,7 @@
         iv: ivNow,
         anc: anc,
         dupSound: soundRisk(surname, a.c, b.c, opt.prov),
+        sIv: sivNow,
         dupMult: provMult(surname, opt.prov),
         euph: { score: r2(ph), pattern: eu.pattern, notes: eu.items.map(
           ([t, d]) => `${d > 0 ? "+" : ""}${d.toFixed(2)} ${t}`) },
@@ -676,5 +716,5 @@
   }
 
   global.APP = { generate, wuge, sancai: sancaiOf, toneOf, shuli, normWeights, MAP, clash, colloc,
-    dupRisk, soundRisk, dupPen, dupLevel, fmtDup, provMult, famOf, euphN, anchorOf, soundAgeOf, ivOf, dupPenIv };
+    dupRisk, soundRisk, dupPen, dupLevel, fmtDup, provMult, famOf, euphN, anchorOf, soundAgeOf, ivOf, dupPenIv, soundRiskIv };
 })(typeof window !== "undefined" ? window : globalThis);

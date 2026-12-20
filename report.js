@@ -142,7 +142,7 @@ ${row("同名/年", s => `<span class="mini">${fmtDup(s.dupChar != null ? s.dupC
 ${row("同音/年", s => `<span class="mini">${fmtDup(s.dupSound != null ? s.dupSound : s.dup)}</span>`)}
 ${row("五行契合", s => (s.parts.element || 0).toFixed(2))}
 ${row("喜用覆盖", s => (s.parts.coverage || 0).toFixed(2))}
-${row("音韵", s => (s.parts.phonetic || 0).toFixed(2))}
+${row("顺口", s => (s.parts.phonetic || 0).toFixed(2))}
 ${row("雅度", s => `${((s.parts.taste || 0) * 4 + 1).toFixed(1)}/5`)}
 ${row("字质·字形", s => `${(s.parts.quality || 0).toFixed(2)}·${(s.parts.shape || 0).toFixed(2)}`)}
 ${row("粤拼", s => `<span class="mini">${[...s.given].map((c, k) => esc((s.cant || [])[k] || "—")).join(" ")}</span>`)}
@@ -152,7 +152,7 @@ ${row("忌音", s => (s.cantHit || []).length ? `<span style="color:#a2540a">${e
 
     // 候选表
     h += `<h2>${ctx.compare && list.length > 1 ? "三" : "二"}、候选（按综合分排序）</h2>
-<div class="mini" style="margin-bottom:6px">打分权重：五行 ${(0.42 * rest).toFixed(2)}／喜用覆盖 ${(0.15 * rest).toFixed(2)}／雅度 ${(0.13 * rest).toFixed(2)}／音韵 ${(0.12 * rest).toFixed(2)}／字质 ${(0.07 * rest).toFixed(2)}／字形 ${(0.07 * rest).toFixed(2)}／稀缺 ${(0.04 * rest).toFixed(2)}／粤语方言 ${dialect.toFixed(2)}${dual ? "　·　音韵路 V2.2 并表已开（旁证）" : "　·　音韵路并表已关"}</div>
+<div class="mini" style="margin-bottom:6px">打分权重：五行 ${(0.42 * rest).toFixed(2)}／喜用覆盖 ${(0.15 * rest).toFixed(2)}／雅度 ${(0.13 * rest).toFixed(2)}／顺口 ${(0.12 * rest).toFixed(2)}／字质 ${(0.07 * rest).toFixed(2)}／字形 ${(0.07 * rest).toFixed(2)}／稀缺 ${(0.04 * rest).toFixed(2)}／粤语方言 ${dialect.toFixed(2)}${dual ? "　·　音韵路 V2.2 并表已开（旁证）" : "　·　音韵路并表已关"}</div>
 <div class="tw"><table class="cand"><thead><tr><th>#</th><th>姓名</th><th>五格（天/人/地/外/总）</th><th>三才</th><th>调型</th><th>${ctx.dupMode === "sound" ? "同音/年" : "同名/年"}</th><th>分</th></tr></thead><tbody>`;
     list.forEach((s, i) => {
       const w = s.wuge;
@@ -179,7 +179,8 @@ ${row("忌音", s => (s.cantHit || []).length ? `<span style="color:#a2540a">${e
     <td class="mini">${c.kx == null ? "—" : c.kx}/${c.cn == null ? "—" : c.cn}</td><td class="mini">${esc(c.b)}</td></tr>`).join("")}
   </tbody></table></div>
   <div class="why">
-    <div>分项：五行契合 <b>${p.element}</b>　喜用覆盖 <b>${p.coverage}</b>　音韵 <b>${p.phonetic}</b>　字质 <b>${p.quality}</b>　字形 <b>${p.shape}</b>　雅度 <b>${((p.taste || 0) * 4 + 1).toFixed(1)}/5</b>　稀缺舒适 <b>${p.rarity}</b>　粤语 <b>${p.dialect}</b>　同名 <b>${fmtDup(s.dupChar != null ? s.dupChar : s.dup)}</b>·同音 <b>${fmtDup(s.dupSound != null ? s.dupSound : s.dup)}</b></div>
+    <div>分项：五行契合 <b>${p.element}</b>　喜用覆盖 <b>${p.coverage}</b>　顺口 <b>${p.phonetic}</b>　字质 <b>${p.quality}</b>　字形 <b>${p.shape}</b>　雅度 <b>${((p.taste || 0) * 4 + 1).toFixed(1)}/5</b>　稀缺舒适 <b>${p.rarity}</b>　粤语 <b>${p.dialect}</b>　同名 <b>${fmtDup(s.dupChar != null ? s.dupChar : s.dup)}</b>·同音 <b>${fmtDup(s.dupSound != null ? s.dupSound : s.dup)}</b></div>
+    ${s.euph ? `<div>顺口度 ${s.euph.pattern}：${esc(s.euph.notes.join("、")) || "无特别加减"}</div>` : ""}
     <div>五格（${modeTxt}）：天 ${s.wuge.天格}／人 ${s.wuge.人格}／地 ${s.wuge.地格}／外 ${s.wuge.外格}／总 ${s.wuge.总格}　·　三才 ${esc(s.sancai)}　·　人格数理 ${esc(s.renWx || "")}</div>
     <div>粤拼：${chars.map((c, k) => `${esc(c.c)} ${esc((s.cant || [])[k] || c.j || "—")}`).join("｜")}${(s.cantHit || []).length ? `　<span style="color:#a2540a">忌讳命中：${esc(s.cantHit.join("、"))}</span>` : "　连读无撞音"}</div>
     <div>音韵路：${chars.map((c, k) => `${esc(c.c)} 字义${esc(c.w)}·音韵${esc(c.y || "—")}(${esc((s.dualHit || [])[k] || "—")})`).join("｜")}</div>
@@ -193,8 +194,9 @@ ${row("忌音", s => (s.cantHit || []).length ? `<span style="color:#a2540a">${e
   <div><b>2. 81 数理吉凶不做判定、不计分。</b>同一名字换一套笔画口径，五格数就变、吉凶结论跟着翻，说明它不是名字的属性；本工具只把它当书写习惯的副产品。</div>
   <div><b>3. 粤语方言只扣分、不加分。</b>同音忌讳 −0.5、异调近音 −0.3、名内粤拼重复 −0.3，用来避险，不用来选优。权重由用户调（本次 ${dialect.toFixed(2)}）。</div>
   <div><b>4. 音韵路只作旁证。</b>中古五音五行与字义五行同值才加 0.10×同值率；全库同值率仅 16.4%，所以绝不用它覆盖字义取值。</div>
-  <div><b>5. 同名人数只是量级。</b>「同名/年」＝同龄同名约几人（另有「同音族」＝听起来一样，子涵＝梓涵＝紫涵，按音节族求和、不分声调），用 2020 年公安部姓名报告的用字热度 + 百家姓人口占比估，误差约 ±2—3 倍；它只做提醒，不进总分。老名字（张伟、王芳这类）会被低估；「同音/年」按音节族求和，只算名池内的同音字，池外的同音字没算（偏低）。${prov ? `本次按 <b>${prov}</b> 省姓氏集中度调整过（省榜姓氏按省/国占比放大，榜外姓氏按剩余份额统一缩放），省级数据年份与口径见数据文件，量级参考。` : "默认全国口径。"}</div>
-  <div><b>6. 证据档位。</b>A 说文本义明确／B 通行字书本义明确／C 仅常用义可推／D 弃权（无定向）。D 档不参与五行契合的分子，只按 0.15 的中性值存在。</div>
+  <div><b>5. 顺口度是算出来的，不是感觉。</b>只吃声母／韵母／声调：三音节平仄全交替 +0.16、全同 −0.20；相邻同调 −0.07、上声连读 −0.06（要变调）；字间双声／叠韵各 −0.09、同音节 −0.25；去声收尾 +0.06、上声收尾 −0.05；末字韵母开口（含 a/o/e）+0.08、细音 −0.03；全名鼻音连缀 −0.05。基线 0.60，每条加减都在「逐个看」里列出来。</div>
+  <div><b>6. 同名人数只是量级。</b>「同名/年」＝同龄同名约几人（另有「同音族」＝听起来一样，子涵＝梓涵＝紫涵，按音节族求和、不分声调），用 2020 年公安部姓名报告的用字热度 + 百家姓人口占比估，误差约 ±2—3 倍；它只做提醒，不进总分。老名字（张伟、王芳这类）会被低估；「同音/年」按音节族求和，只算名池内的同音字，池外的同音字没算（偏低）。${prov ? `本次按 <b>${prov}</b> 省姓氏集中度调整过（省榜姓氏按省/国占比放大，榜外姓氏按剩余份额统一缩放），省级数据年份与口径见数据文件，量级参考。` : "默认全国口径。"}</div>
+  <div><b>7. 证据档位。</b>A 说文本义明确／B 通行字书本义明确／C 仅常用义可推／D 弃权（无定向）。D 档不参与五行契合的分子，只按 0.15 的中性值存在。</div>
 </div>`;
 
     h += `<div class="foot">由「起名助手 · 精算版」生成　·　${stamp}　·　字库 1,223 字（S/A/B 三层）　·　引擎 ${esc(prof.version || "")}　·　辩证参考，最终由家长决定</div>`;
@@ -229,7 +231,8 @@ ${row("忌音", s => (s.cantHit || []).length ? `<span style="color:#a2540a">${e
         k: s.cant, h: s.cantHit, d: s.dualHit,
         dp: s.dup == null ? null : Math.round(s.dup * 100) / 100,
         dc: s.dupChar == null ? null : Math.round(s.dupChar * 100) / 100,
-        ds: s.dupSound == null ? null : Math.round(s.dupSound * 100) / 100
+        ds: s.dupSound == null ? null : Math.round(s.dupSound * 100) / 100,
+        eu: s.euph ? [s.euph.score, s.euph.pattern, s.euph.notes] : null
       };
     });
     const pr = ctx.prof;
@@ -259,7 +262,8 @@ ${row("忌音", s => (s.cantHit || []).length ? `<span style="color:#a2540a">${e
       name: o.n, given: o.g, total: o.t,
       wuge: { 天格: o.w[0], 人格: o.w[1], 地格: o.w[2], 外格: o.w[3], 总格: o.w[4] },
       sancai: o.c, tones: o.o, renWx: o.r, parts: o.p,
-      cant: o.k, cantHit: o.h, dualHit: o.d, dup: o.dp, dupChar: o.dc, dupSound: o.ds
+      cant: o.k, cantHit: o.h, dualHit: o.d, dup: o.dp, dupChar: o.dc, dupSound: o.ds,
+      euph: o.eu ? { score: o.eu[0], pattern: o.eu[1], notes: o.eu[2] || [] } : null
     }));
     list.blockedCount = p.bl[0];
     list.blockedSample = (p.bl[1] || []).map(a => ({ name: a[0], word: a[1] }));

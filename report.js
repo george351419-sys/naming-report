@@ -65,6 +65,11 @@ th{color:var(--sub);font-weight:600;font-size:12px}
   .cand td:nth-child(6){font-size:15px;margin-left:6px;white-space:nowrap}
   .cand td:nth-child(3),.cand td:nth-child(4),.cand td:nth-child(5){order:3;font-size:11.5px;color:var(--sub);padding-right:10px;border-top:1px dashed #f0f3f8;padding-top:4px;margin-top:4px}
   .cand tbody tr::after{content:"";order:2;flex-basis:100%;height:0}
+  .cmp{min-width:0!important;table-layout:fixed}
+  .cmp th{font-weight:600}
+  .cmp thead th{text-align:left}
+  .cmp tbody th{color:var(--sub);font-weight:500;font-size:12px}
+  .cmp td,.cmp th{word-break:break-all}
   .chr{min-width:0!important}
   .chr thead{display:none}
   .chr tbody tr{display:flex;flex-wrap:wrap;align-items:baseline;padding:9px 0;border-bottom:1px dashed var(--line)}
@@ -117,8 +122,27 @@ th{color:var(--sub);font-weight:600;font-size:12px}
   <div class="mini">喜用权重：首用 1.0／次用 0.8／第三 0.7／中性 0.3／慎用 −0.4／忌神 −1.0。字义五行「无定向」按 0.15 计，不占喜用额度。</div>
 </div>`;
 
+    // 对比表（家人挑选后生成的对比链接才有）
+    if (ctx.compare && list.length > 1) {
+      const nm = list.map(s => `<th>${esc(s.name)}<br><span class="sc">${s.total.toFixed(3)}</span></th>`).join("");
+      const row = (label, fn) => `<tr><th style="width:76px">${label}</th>${list.map(s => `<td>${fn(s)}</td>`).join("")}</tr>`;
+      h += `<h2>二、对比（家人留下的 ${list.length} 个名字）</h2>
+<div class="tw"><table class="cmp"><thead><tr><th style="width:76px">名字</th>${nm}</tr></thead><tbody>
+${row("五格", s => `<span class="mini">${s.wuge.天格}/${s.wuge.人格}/${s.wuge.地格}/${s.wuge.外格}/${s.wuge.总格}</span>`)}
+${row("三才", s => esc(s.sancai))}
+${row("调型", s => `<span class="mini">${s.tones.join("-")}</span>`)}
+${row("五行契合", s => (s.parts.element || 0).toFixed(2))}
+${row("喜用覆盖", s => (s.parts.coverage || 0).toFixed(2))}
+${row("音韵", s => (s.parts.phonetic || 0).toFixed(2))}
+${row("雅度", s => `${((s.parts.taste || 0) * 4 + 1).toFixed(1)}/5`)}
+${row("字质·字形", s => `${(s.parts.quality || 0).toFixed(2)}·${(s.parts.shape || 0).toFixed(2)}`)}
+${row("粤拼", s => `<span class="mini">${[...s.given].map((c, k) => esc((s.cant || [])[k] || "—")).join(" ")}</span>`)}
+${row("忌音", s => (s.cantHit || []).length ? `<span style="color:#a2540a">${esc(s.cantHit.join("、"))}</span>` : '<span class="mini">无</span>')}
+</tbody></table></div>`;
+    }
+
     // 候选表
-    h += `<h2>二、候选（按综合分排序）</h2>
+    h += `<h2>${ctx.compare && list.length > 1 ? "三" : "二"}、候选（按综合分排序）</h2>
 <div class="mini" style="margin-bottom:6px">打分权重：五行 ${(0.42 * rest).toFixed(2)}／喜用覆盖 ${(0.15 * rest).toFixed(2)}／雅度 ${(0.13 * rest).toFixed(2)}／音韵 ${(0.12 * rest).toFixed(2)}／字质 ${(0.07 * rest).toFixed(2)}／字形 ${(0.07 * rest).toFixed(2)}／稀缺 ${(0.04 * rest).toFixed(2)}／粤语方言 ${dialect.toFixed(2)}${dual ? "　·　音韵路 V2.2 并表已开（旁证）" : "　·　音韵路并表已关"}</div>
 <div class="tw"><table class="cand"><thead><tr><th>#</th><th>姓名</th><th>五格（天/人/地/外/总）</th><th>三才</th><th>调型</th><th>分</th></tr></thead><tbody>`;
     list.forEach((s, i) => {
@@ -133,7 +157,7 @@ th{color:var(--sub);font-weight:600;font-size:12px}
     }
 
     // 逐名详情
-    h += `<h2>三、逐个看</h2>`;
+    h += `<h2>${ctx.compare && list.length > 1 ? "四" : "三"}、逐个看</h2>`;
     list.forEach((s, i) => {
       const chars = [...s.given].map(c => MAP[c] || { c: c });
       const p = s.parts || {};
@@ -154,7 +178,7 @@ th{color:var(--sub);font-weight:600;font-size:12px}
     });
 
     // 口径说明
-    h += `<h2>四、这些分数怎么来的</h2><div class="card mini">
+    h += `<h2>${ctx.compare && list.length > 1 ? "五" : "四"}、这些分数怎么来的</h2><div class="card mini">
   <div><b>1. 喜用不是估算。</b>四柱、旺衰、格局、调候、喜用由 <code>bazi_core</code> 在浏览器里原样计算（调候／格局／旺衰三派仲裁，含从格识别），与命令行同源同值。</div>
   <div><b>2. 81 数理吉凶不做判定、不计分。</b>同一名字换一套笔画口径，五格数就变、吉凶结论跟着翻，说明它不是名字的属性；本工具只把它当书写习惯的副产品。</div>
   <div><b>3. 粤语方言只扣分、不加分。</b>同音忌讳 −0.5、异调近音 −0.3、名内粤拼重复 −0.3，用来避险，不用来选优。权重由用户调（本次 ${dialect.toFixed(2)}）。</div>
@@ -197,7 +221,7 @@ th{color:var(--sub);font-weight:600;font-size:12px}
     const pr = ctx.prof;
     return {
       v: 1, s: ctx.surname, b: ctx.birth, x: ctx.sex, m: ctx.mode, t: ctx.tier,
-      dl: ctx.dialect, du: ctx.dual ? 1 : 0,
+      dl: ctx.dialect, du: ctx.dual ? 1 : 0, cp: ctx.compare ? 1 : 0,
       pr: [pr.bazi, pr.version || "", pr.dayGan || "", pr.dayWx || "", pr.tag || "", pr.geju || "",
         pr.favored || [], ((pr.caution || []).concat(pr.disliked || [])), pr.tiaohou || [],
         pr.confidence || 0, pr.status || ""],
@@ -225,7 +249,8 @@ th{color:var(--sub);font-weight:600;font-size:12px}
     }));
     list.blockedCount = p.bl[0];
     list.blockedSample = (p.bl[1] || []).map(a => ({ name: a[0], word: a[1] }));
-    return { surname: p.s, birth: p.b, sex: p.x, mode: p.m, tier: p.t, dialect: p.dl, dual: !!p.du, prof, list, MAP };
+    return { surname: p.s, birth: p.b, sex: p.x, mode: p.m, tier: p.t, dialect: p.dl, dual: !!p.du,
+             compare: !!p.cp, prof, list, MAP };
   }
 
   function b64url(u8) {

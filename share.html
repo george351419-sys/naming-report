@@ -10,27 +10,112 @@
   border-radius:7px;padding:4px 10px;cursor:pointer}
 .empty{max-width:560px;margin:60px auto;padding:0 20px;font:14px/1.8 -apple-system,"PingFang SC",sans-serif;color:#5b6675}
 .empty h1{font-size:18px;color:#1b2433}
-@media print{.bar{display:none}}
+
+/* 底部「想留的名字」条 */
+#pick{position:fixed;left:0;right:0;bottom:0;z-index:20;background:rgba(255,255,255,.97);
+  border-top:1px solid #e3e8ef;box-shadow:0 -6px 18px rgba(20,30,60,.07);
+  padding:10px 14px 12px;font:13px -apple-system,"PingFang SC",sans-serif;display:none}
+#pick .hd{display:flex;align-items:center;gap:6px;color:#5b6675;font-size:12.5px;margin-bottom:8px}
+#pick .hd b{color:#1b2433}
+#pick .hd .sp{flex:1}
+#pick .link{color:#133c9a;cursor:pointer;font-size:12px}
+#chips{display:flex;flex-wrap:wrap;gap:8px;max-height:96px;overflow:auto}
+.chip{border:1px solid #c9d6ef;background:#fff;color:#1b2433;border-radius:999px;padding:6px 12px;font-size:13px;cursor:pointer}
+.chip .n{color:#5b6675;font-size:11.5px;margin-right:5px}
+.chip.on{background:#133c9a;border-color:#133c9a;color:#fff}
+.chip.on .n{color:#c8d6f5}
+#mk{margin-top:10px;width:100%;padding:11px;border:0;border-radius:10px;background:#133c9a;color:#fff;font-size:14px;cursor:pointer}
+#mk[disabled]{background:#c8d2e4;cursor:not-allowed}
+#cmpOut{display:none;margin-top:10px;background:#f6f8fc;border:1px solid #e3e8ef;border-radius:10px;padding:10px}
+#cmpOut .hint{color:#5b6675;font-size:12px;margin-bottom:6px;line-height:1.6}
+#cmpOut .row{display:flex;gap:8px}
+#cmpOut input{flex:1;min-width:0;font-size:12px;padding:8px 10px;border:1px solid #c9d6ef;border-radius:8px;color:#1b2433}
+#cmpOut button{width:auto;margin:0;padding:8px 14px;font-size:13px;border:1px solid #c9d6ef;background:#fff;color:#133c9a;border-radius:8px;cursor:pointer}
+body.hasbar{padding-bottom:150px}
+@media print{#pick,.bar{display:none}body.hasbar{padding-bottom:0}}
 </style></head><body>
 <div class="bar"><b>只读报告</b><span>起名助手 · 精算版</span><span class="sp"></span>
   <button onclick="window.print()">打印 / 存 PDF</button><a href="./">说明</a></div>
 <div id="out"></div>
+<div id="pick">
+  <div class="hd"><span>想留的名字：点一下选中</span><b id="cnt">0</b><span>个</span>
+    <span class="sp"></span>
+    <span class="link" id="clr">清空</span></div>
+  <div id="chips"></div>
+  <button id="mk" disabled>再选 2 个，就能生成对比链接</button>
+  <div id="cmpOut">
+    <div class="hint">把这条链接发回去，对方打开就是这几个名字的并排对比。</div>
+    <div class="row"><input id="cmpUrl" readonly><button id="cmpCopy">复制</button></div>
+  </div>
+</div>
 <script src="report.js"></script>
 <script>
-(async function () {
+(function () {
   var out = document.getElementById('out');
-  try {
-    var ctx = await REPORT.decode(location.hash || location.search);
-    var st = document.createElement('style'); st.textContent = REPORT.CSS; document.head.appendChild(st);
-    window.APP = { MAP: ctx.MAP };
-    out.innerHTML = '<div class="wrap">' + REPORT.body(ctx) + '</div>';
-    document.title = '起名报告 · ' + ctx.surname + '姓';
-  } catch (e) {
-    out.innerHTML = '<div class="empty"><h1>这个链接没有报告数据</h1>'
-      + '<p>报告链接需要带上 <code>#r=…</code> 这一段，通常是从「起名助手 · 精算版」里点「复制分享链接」得到的完整地址。</p>'
-      + '<p>如果你是从别处手工拼的地址，请回去复制一次完整链接。</p>'
-      + '<p style="color:#98a2b3;font-size:12px">技术信息：' + (e && e.message ? e.message : '解析失败') + '</p>'
-      + '<p><a href="./">返回说明页</a></p></div>';
+  var CTX = null, picks = {};
+  var HKEY = 'nr_pick_' + (location.hash || '').slice(0, 28);
+  function $(id) { return document.getElementById(id); }
+
+  function refresh() {
+    var n = Object.keys(picks).filter(function (k) { return picks[k]; }).length;
+    $('cnt').textContent = n;
+    $('mk').disabled = n < 2;
+    $('mk').textContent = n < 2 ? '再选 ' + (2 - n) + ' 个，就能生成对比链接' : '生成对比链接（' + n + ' 个名字）';
+    var chips = $('chips').children;
+    for (var i = 0; i < chips.length; i++) chips[i].className = 'chip' + (picks[chips[i].dataset.name] ? ' on' : '');
+    try { localStorage.setItem(HKEY, JSON.stringify(picks)); } catch (e) {}
   }
+  function hideOut() { $('cmpOut').style.display = 'none'; }
+
+  (async function () {
+    try {
+      CTX = await REPORT.decode(location.hash || location.search);
+    } catch (e) {
+      out.innerHTML = '<div class="empty"><h1>这个链接没有报告数据</h1>'
+        + '<p>报告链接需要带上 <code>#r=…</code> 这一段，通常是从「起名助手 · 精算版」里点「复制分享链接」得到的完整地址。</p>'
+        + '<p>如果你是从别处手工拼的地址，请回去复制一次完整链接。</p>'
+        + '<p style="color:#98a2b3;font-size:12px">技术信息：' + (e && e.message ? e.message : '解析失败') + '</p>'
+        + '<p><a href="./">返回说明页</a></p></div>';
+      return;
+    }
+    var st = document.createElement('style'); st.textContent = REPORT.CSS; document.head.appendChild(st);
+    window.APP = { MAP: CTX.MAP };
+    out.innerHTML = '<div class="wrap">' + REPORT.body(CTX) + '</div>';
+    document.title = '起名报告 · ' + CTX.surname + '姓';
+    if (!CTX.list || CTX.list.length < 2) return;
+
+    try { picks = JSON.parse(localStorage.getItem(HKEY) || '{}') || {}; } catch (e) { picks = {}; }
+    if (CTX.compare) { picks = {}; CTX.list.forEach(function (s) { picks[s.name] = true; }); }
+    var box = $('chips');
+    CTX.list.forEach(function (s, i) {
+      var b = document.createElement('button');
+      b.className = 'chip';
+      b.dataset.name = s.name;
+      b.innerHTML = '<span class="n">' + (i + 1) + '</span>' + s.name;
+      b.onclick = function () { picks[s.name] = !picks[s.name]; refresh(); hideOut(); };
+      box.appendChild(b);
+    });
+    $('clr').onclick = function () { picks = {}; refresh(); hideOut(); };
+    document.body.classList.add('hasbar');
+    $('pick').style.display = 'block';
+    refresh();
+
+    $('mk').onclick = async function () {
+      var sel = CTX.list.filter(function (s) { return picks[s.name]; });
+      if (sel.length < 2) return;
+      var ctx2 = Object.assign({}, CTX, { compare: true, list: sel });
+      var url;
+      try { url = await REPORT.link(ctx2); }
+      catch (e) { alert('生成失败：' + e.message); return; }
+      $('cmpUrl').value = url;
+      $('cmpOut').style.display = 'block';
+      $('cmpCopy').onclick = async function () {
+        $('cmpUrl').select();
+        try { await navigator.clipboard.writeText(url); } catch (e) { document.execCommand('copy'); }
+        $('cmpCopy').textContent = '已复制';
+        setTimeout(function () { $('cmpCopy').textContent = '复制'; }, 1600);
+      };
+    };
+  })();
 })();
 </script></body></html>

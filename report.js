@@ -126,6 +126,7 @@ th{color:var(--sub);font-weight:600;font-size:12px}
     <span>置信 <b>${(prof.confidence || 0).toFixed(2)}</b>（${esc(prof.status || "")}）</span>
   </div>
   ${(prof.tiaohou || []).length ? `<div class="mini">调候用神：${esc(prof.tiaohou.join("、"))}</div>` : ""}
+  ${ctx.gen ? `<div class="mini">家族辈分字：<b>${esc(ctx.gen)}</b>（${ctx.genPos === 1 ? "第 1 字" : ctx.genPos === 2 ? "第 2 字" : "不指定位置"}）——按家长指定固定，其余字照常按喜用与顺口度排序。</div>` : ""}
   <div class="mini">喜用权重：首用 1.0／次用 0.8／第三 0.7／中性 0.3／慎用 −0.4／忌神 −1.0。字义五行「无定向」按 0.15 计，不占喜用额度。</div>
 </div>`;
 
@@ -239,6 +240,7 @@ ${row("忌音", s => (s.cantHit || []).length ? `<span style="color:#a2540a">${e
     return {
       v: 1, s: ctx.surname, b: ctx.birth, x: ctx.sex, m: ctx.mode, t: ctx.tier,
       dl: ctx.dialect, du: ctx.dual ? 1 : 0, cp: ctx.compare ? 1 : 0, pv: ctx.prov || "", dm: ctx.dupMode || "char",
+      gx: ctx.gen ? [ctx.gen, ctx.genPos || 0] : null,
       pr: [pr.bazi, pr.version || "", pr.dayGan || "", pr.dayWx || "", pr.tag || "", pr.geju || "",
         pr.favored || [], ((pr.caution || []).concat(pr.disliked || [])), pr.tiaohou || [],
         pr.confidence || 0, pr.status || ""],
@@ -268,6 +270,7 @@ ${row("忌音", s => (s.cantHit || []).length ? `<span style="color:#a2540a">${e
     list.blockedCount = p.bl[0];
     list.blockedSample = (p.bl[1] || []).map(a => ({ name: a[0], word: a[1] }));
     return { surname: p.s, birth: p.b, sex: p.x, mode: p.m, tier: p.t, dialect: p.dl, dual: !!p.du, prov: p.pv || "", dupMode: p.dm || "char",
+             gen: p.gx ? p.gx[0] : "", genPos: p.gx ? p.gx[1] : 0,
              compare: !!p.cp, prof, list, MAP };
   }
 

@@ -251,6 +251,75 @@ th{color:var(--sub);font-weight:600;font-size:12px}
       '连区间上界都没到 5 人/年的起扣线，不扣。</div>';
   }
 
+  /* ---------- P61 差一条：第 1 名凭什么排第 1（逐项加权差，能原样加回总分差） ---------- */
+  var PART_LB = {
+    element: "五行契合", coverage: "喜用覆盖", phonetic: "顺口", quality: "字质", shape: "字形",
+    taste: "雅度", rarity: "稀缺舒适", colloc: "搭配", dialect: "粤语不撞",
+    neutral: "无定向字（罚）", dupPen: "爆款降权（罚）"
+  };
+  // 每一项在总分里的「实际得分额」＝权重×得分项。加起来必须等于总分，否则说明有一项没被拆开。
+  function contribs(s, wd) {
+    var p = (s && s.parts) || {}, out = [];
+    var w = Math.max(0, Math.min(0.2, wd == null ? 0.05 : wd));
+    ["element", "coverage", "phonetic", "quality", "shape", "taste", "rarity", "colloc"].forEach(function (k) {
+      var t = (k === "colloc") ? (p.colloc == null ? 1 : p.colloc) : p[k];
+      if (t == null) return;
+      out.push({ k: k, c: wEff(k, w) * t });
+    });
+    if (p.dialect != null) out.push({ k: "dialect", c: w * p.dialect });
+    if (p.neutral != null) out.push({ k: "neutral", c: -0.10 * p.neutral });   // 引擎的中立惩罚，不进权重预算
+    out.push({ k: "dupPen", c: -(p.dupPen || 0) });
+    return out;
+  }
+  function _sg(v) {   // 带符号、三位小数；不到半个千分位就写 &lt;0.001，不假装有精度
+    var a = Math.abs(v);
+    if (a < 0.0005) return "0.000";
+    return (v > 0 ? "+" : "−") + a.toFixed(3);
+  }
+  function diffLine(list, ctx) {
+    if (!list || list.length < 2) return "";
+    var a = list[0], b = list[1];
+    var wd = (ctx && ctx.dialect != null) ? ctx.dialect : 0.05;
+    var ca = contribs(a, wd), cb = contribs(b, wd), mb = {};
+    cb.forEach(function (x) { mb[x.k] = x.c; });
+    var ds = ca.map(function (x) { return { k: x.k, d: x.c - (mb[x.k] == null ? x.c : mb[x.k]) }; })
+      .filter(function (x) { return Math.abs(x.d) >= 0.0005; });
+    var dt = a.total - b.total;
+    var nameA = a.name || "", nameB = b.name || "";
+    // 同分：名次只是枚举先后，不构成优劣——这一句必须说出来
+    if (Math.abs(dt) < 0.0005) {
+      return '<div class="mini" style="margin:0 0 8px;color:#555">' + esc(nameA) + ' 与 ' + esc(nameB)
+        + ' <b>同分</b>（' + a.total.toFixed(3) + '）：名次只是枚举先后，不构成优劣，别把这个顺序当结论。</div>';
+    }
+    var win = ds.filter(function (x) { return x.d > 0; }).sort(function (x, y) { return y.d - x.d; });
+    var los = ds.filter(function (x) { return x.d < 0; }).sort(function (x, y) { return x.d - y.d; });
+    var topW = win.slice(0, 2), topL = los.slice(0, 1);
+    var used = 0; topW.concat(topL).forEach(function (x) { used += x.d; });
+    var rest = dt - used;
+    var restN = ds.length - topW.length - topL.length;
+    function txt(x) { return '<b>' + (PART_LB[x.k] || x.k) + '</b> ' + _sg(x.d); }
+    var seg = [];
+    if (topW.length) seg.push("赢在 " + topW.map(txt).join("、"));
+    if (topL.length) seg.push("输在 " + topL.map(txt).join("、"));
+    if (restN > 0 && Math.abs(rest) >= 0.0005) seg.push("其余 " + restN + " 项净 " + _sg(rest));
+    // 赢在「降权」= 对手那名字更爆款，这不是「我们的名字更好」，得单独点一句
+    var note = [];
+    if (win.concat(los).some(function (x) { return x.k === "dupPen"; })) {
+      note.push('「爆款降权」这一项是扣「太常见」，它变了说明两个名字的重名量级不同，不代表哪个名字更好。');
+    }
+    if (win.some(function (x) { return x.k === "element"; })) {
+      note.push('「五行契合」＝（喜用原始权重 + 1）／2，喜用 1.0 记 1.00、忌神 −1.0 记 0.00。');
+    }
+    return '<div class="mini" style="margin:0 0 8px;line-height:1.7;color:#33405a">'
+      + '<b>第 1 vs 第 2</b>：' + esc(nameA) + ' 领先 ' + esc(nameB) + ' <b>' + dt.toFixed(3) + '</b> 分。'
+      + (Math.abs(dt) < 0.003 ? '<b>这个差距比同名区间的误差还小，实际等于并列</b>——名次只是枚举先后。' : "")
+      + (seg.length ? seg.join("；") + "。" : "两项差别都不到千分之一。")
+      + '<details style="margin-top:4px"><summary style="cursor:pointer;font-size:11.5px;color:#133c9a">这些差是怎么加起来的（不是新算法）</summary>'
+      + '<div style="margin-top:4px">每一项的实际得分额＝权重×得分项；两名的每一项相减，加起来就是 <b>' + dt.toFixed(3)
+      + '</b>（分项只留两位小数，末位可能差 0.001—0.002）——所以这只是在<b>拆同一个总分</b>给你看，没有引入任何新规则。'
+      + (note.length ? note.join("") : "")
+      + '差别在 0.003 这个量级时，本身就在同名区间（±2—3 倍）与降权口径的误差里：<b>名次只在同一版口径内成立</b>，别把它当精确排序。</div></details></div>';
+  }
   // P48：把「为什么只凑出这么几个」「为什么放宽了」写成可折叠的一段，数字全部来自 generate 的 stat
   function fmtK(n) { return (n || 0).toLocaleString("en-US"); }
   function whyBlock(st, strict, futile) {
@@ -524,6 +593,7 @@ ${row("忌音", s => (s.cantHit || []).length ? `<span style="color:#a2540a">${e
     // 候选表
     h += `<h2>${ctx.compare && list.length > 1 ? "三" : "二"}、候选（按综合分排序）</h2>
 ${prevLine(ctx, list)}
+${diffLine(list, { dialect: dialect })}
 <div class="mini" style="margin-bottom:6px">${wLine(dialect, ctx.dupW, dual, ctx.quota ? Object.assign({}, ctx.quota, { want: list.topAsked || list.length, got: list.length }) : null)}</div>
 <div class="tw"><table class="cand"><thead><tr><th>#</th><th>姓名</th><th>五格（天/人/地/外/总）</th><th>三才</th><th>调型</th><th>${ctx.dupMode === "sound" ? "同音/年" : "同名/年（区间）"}</th><th>分</th></tr></thead><tbody>`;
     list.forEach((s, i) => {
@@ -899,5 +969,5 @@ ${prevLine(ctx, list)}
     return { rows: rows, bad: bad };
   }
 
-  global.REPORT = { CSS, body, build, card, praiseFor, link, decode, pack, unpack, voteCode, voteParse, voteTally, SHARE_BASE, esc, whyBlock, probeTable, prevLine, histTable, whyShort, histGroups, fpKey, fpTxt, fpShort };
+  global.REPORT = { CSS, body, build, card, praiseFor, link, decode, pack, unpack, voteCode, voteParse, voteTally, SHARE_BASE, esc, whyBlock, probeTable, prevLine, histTable, whyShort, histGroups, fpKey, fpTxt, fpShort, diffLine, contribs, PART_LB };
 })(typeof window !== "undefined" ? window : globalThis);

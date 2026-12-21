@@ -88,6 +88,7 @@
     const rest = 1 - wd, out = {};
     for (const k in PROP) out[k] = PROP[k] / PROP_SUM * rest;
     out.dialect = wd;
+    out.neutral = -0.10;      // P45：引擎的「中立惩罚」——无定向字占比每 10% 扣 0.01，不占权重预算
     return out;
   }
   // 粤语忌讳音节（有限表，与 Python naming/dialect.py 同源；只提示＋扣分，不整名剔除）
@@ -518,12 +519,19 @@
     }
     return ctx;
   }
-  function scoreOne(surname, a, b, ctx) {
-    const vOf = c => (c.w === "无定向" ? UNDIRECT : (ctx.wmap[c.w] || 0));
+  // P45：五行权重统一到引擎那把尺（喜用 1.0/0.8/0.7、中立 0.30、慎用 −0.4、无定向 0），
+  // 不再用「(权重−0.3)/0.7」居中版——居中版没有负数，走忌的字永远扣不到分。
+  const UNDIRECT_W = 0.15;       // 引擎 _char_weight：无定向字给 0.15（不是 0，也不是喜用）
+  const rawWOf = (c, wmap) => (c.w === "无定向" ? UNDIRECT_W
+    : Math.max(-0.4, Math.min(1, 0.3 + 0.7 * (wmap[c.w] || 0))));
+  const ELEMENT_GATE = 0.5;      // 引擎硬门槛：整名平均权重 < 0.5（大致「两字都得是喜用」）不推荐
+  let GATE = ELEMENT_GATE;       // P45：可临时放宽（池子凑不够时），放宽后每个候选都带 relaxed 标记
 
-    const va = vOf(a), vb = vOf(b);
-    let element = (va + vb) / 2;
-    if (a.w === b.w && a.w !== "无定向") element *= 0.95;
+  function scoreOne(surname, a, b, ctx) {
+    const rawA = rawWOf(a, ctx.wmap), rawB = rawWOf(b, ctx.wmap);
+    const elementRaw = (rawA + rawB) / 2;                 // −1…1
+    const element = Math.max(0, Math.min(1, (elementRaw + 1) / 2));
+    const gated = elementRaw < GATE;
     const sh = shapeOf(surname, a, b, ctx.mode, ctx.favored);
     const o2 = ctx.nSyl - 2;
     ctx.ET[o2] = a._tone; ctx.EI[o2] = a._ini; ctx.EF[o2] = a._fin;
@@ -533,12 +541,17 @@
     const wa2 = (a.v || "").split("·")[0], wb2 = (b.v || "").split("·")[0];
     if (wa2 && wa2 === wb2) ph -= 0.05;
     ph = Math.max(0, Math.min(1, ph));
-    const got = Math.max(0, ctx.wmap[a.w] || 0) + Math.max(0, ctx.wmap[b.w] || 0);
-    let distinct = 0;
-    if ((ctx.wmap[a.w] || 0) > 0) distinct++;
-    if ((ctx.wmap[b.w] || 0) > 0 && a.w !== b.w) distinct++;
-    const coverage = Math.min(1, got / ctx.need) * (distinct >= 2 ? 1 : 0.92);
-    const quality = (a._q + b._q) / 2, taste = (a._tn + b._tn) / 2, comfort = (a._con + b._con) / 2;
+    // 喜用覆盖：P45 起与引擎同一套离散认定（主喜用命中 0.6，其余喜用再命中 0.4）
+    const isFav = w => w && w !== "无定向" && (ctx.wmap[w] || 0) > 0;
+    const prim = ctx.favored && ctx.favored[0];
+    let coverage = 0;
+    if (prim && (a.w === prim || b.w === prim)) coverage += 0.6;
+    if ((ctx.favored || []).some(w => w !== prim && isFav(w) && (a.w === w || b.w === w))) coverage += 0.4;
+    coverage = Math.min(1, coverage);
+    // 字质：0.6×证据置信档 + 名感分层（T1 .40／T2 .20／其它 .05），与引擎同式
+    const quality = ((0.6 * a._q + (a.tf || 0.05)) + (0.6 * b._q + (b.tf || 0.05))) / 2;
+    const neutralShare = ((a.w === "无定向" ? 1 : 0) + (b.w === "无定向" ? 1 : 0)) / 2;
+    const taste = (a._tn + b._tn) / 2, comfort = (a._con + b._con) / 2;
     const dualR2 = ctx.useDual && a._dual >= 0 && b._dual >= 0
       ? Math.round((a._dual + b._dual) / 2 * 100) / 100 : 0;   // 与引擎同一步四舍五入
     const shapeFin = Math.min(1, sh.score + 0.10 * dualR2);
@@ -557,12 +570,17 @@
     let total = ctx.Wt.element * element + ctx.Wt.coverage * coverage + ctx.Wt.phonetic * ph +
       ctx.Wt.quality * quality + ctx.Wt.shape * shapeFin + ctx.Wt.rarity * comfort + ctx.Wt.taste * taste +
       ctx.Wt.dialect * dial2 + (ctx.Wt.colloc || 0) * col.score;
-    total -= dPen;
+    total += ctx.Wt.neutral * neutralShare;      // 引擎的「中立惩罚」−0.10×无定向占比，网页此前漏了
+    total -= dPen;                              // 爆款降权只在前端（引擎在生成侧做），对账时要加回来
     return {
       name: surname + a.c + b.c, given: a.c + b.c,
       total: Math.round(total * 1000) / 1000,
+      totalCore: Math.round((total + dPen) * 1000) / 1000,   // 不含爆款降权的「口径分」，用于与引擎对账
+      gated: gated,
+      elementRaw: r2(elementRaw),
+      mismatch: gated ? "整名走忌（平均权重 " + r2(elementRaw) + " < " + ELEMENT_GATE + "），不推荐" : "",
       clash: (ctx.opt.zuo === 0 ? { level: "", items: [] } : clash(surname, a, b)),
-      parts: { element: r2(element), coverage: r2(coverage), phonetic: r2(ph), quality: r2(quality), shape: r2(shapeFin), taste: r2(taste), rarity: r2(comfort), dialect: r2(dial2), dual: r2(dualR2), dupPen: dPen, colloc: r2(col.score), collocHits: col.hits },
+      parts: { element: r2(element), elementRaw: r2(elementRaw), coverage: r2(coverage), phonetic: r2(ph), quality: r2(quality), shape: r2(shapeFin), taste: r2(taste), rarity: r2(comfort), dialect: r2(dial2), dual: r2(dualR2), dupPen: dPen, neutral: r2(neutralShare), colloc: r2(col.score), collocHits: col.hits },
       wuge: sh.w, sancai: sh.sancai, renWx: sh.renWx, tones: [a._tone, b._tone], tiers: a.l + b.l,
       cant: [a._cs, b._cs], cantHit: [a._dhit, b._dhit].filter(Boolean).map(h => h.kind + h.word),
       dualHit: [a, b].map(c => c._dual === 1 ? "同" : (c._dual === 0 ? "异" : "—")),
@@ -644,9 +662,11 @@
           continue;
         }
         const vb = vOf(b);
-        let element = (va + vb) / 2;
-        if (a.w === b.w && a.w !== "无定向") element *= 0.95;
-        if (element < 0.15) continue;
+        const rawA = a.w === "无定向" ? UNDIRECT_W : Math.max(-0.4, Math.min(1, 0.3 + 0.7 * va));
+        const rawB = b.w === "无定向" ? UNDIRECT_W : Math.max(-0.4, Math.min(1, 0.3 + 0.7 * vb));
+        const elementRaw = (rawA + rawB) / 2;
+        if (elementRaw < GATE) continue;                  // P45：与引擎同一道硬门槛
+        const element = Math.max(0, Math.min(1, (elementRaw + 1) / 2));
 
         // 顺口度（P18）
         const o = nSyl - 2;
@@ -657,13 +677,15 @@
         if (wa && wa === wb) ph -= 0.05;                 // 同五音堆叠（如两字全唇音）轻微扣分
         ph = Math.max(0, Math.min(1, ph));
 
-        const got = Math.max(0, wmap[a.w] || 0) + Math.max(0, wmap[b.w] || 0);
-        let distinct = 0;
-        if ((wmap[a.w] || 0) > 0) distinct++;
-        if ((wmap[b.w] || 0) > 0 && a.w !== b.w) distinct++;
-        const coverage = Math.min(1, got / need) * (distinct >= 2 ? 1 : 0.92);
+        const isFav = w => w && w !== "无定向" && (wmap[w] || 0) > 0;
+        const prim = favored[0];
+        let coverage = 0;
+        if (prim && (a.w === prim || b.w === prim)) coverage += 0.6;
+        if (favored.some(w => w !== prim && isFav(w) && (a.w === w || b.w === w))) coverage += 0.4;
+        coverage = Math.min(1, coverage);
 
-        const quality = (a._q + b._q) / 2;
+        const quality = ((0.6 * a._q + (a.tf || 0.05)) + (0.6 * b._q + (b.tf || 0.05))) / 2;
+        const neutralShare = ((a.w === "无定向" ? 1 : 0) + (b.w === "无定向" ? 1 : 0)) / 2;
         const taste = (a._tn + b._tn) / 2;
         const comfort = (a._con + b._con) / 2;
 
@@ -677,7 +699,7 @@
 
         const total = Wt.element * element + Wt.coverage * coverage + Wt.phonetic * ph +
           Wt.quality * quality + Wt.shape * shapeApprox + Wt.rarity * comfort + Wt.taste * taste +
-          Wt.dialect * dial;
+          Wt.dialect * dial + Wt.neutral * neutralShare;
         const bkt = Math.min(1000, Math.max(0, Math.round(total * 1000)));
         (buckets[bkt] || (buckets[bkt] = [])).push(i * N + j);
       }
@@ -689,6 +711,18 @@
       const arr = buckets[bkt];
       if (!arr) continue;
       for (let k = 0; k < arr.length && cands.length < CAP; k++) cands.push(arr[k]);
+    }
+
+    // P45：硬门槛是引擎口径，但「精挑 S＋某盘」经常凑不满（引擎自己也只出得到 48 名）。
+    // 所以不够就放宽到 0（不再筛），并把这一批全部标 relaxed，界面上照实说。
+    const wantTop = Math.max(1, (opt.top || 12) * 2);
+    if (GATE > 0 && cands.length < wantTop && !opt.__relaxed) {
+      const keep = GATE; GATE = -1;
+      try {
+        const alt = generate(surname, prof, Object.assign({}, opt, { __relaxed: true }));
+        alt.relaxedGate = keep;
+        return alt;
+      } finally { GATE = keep; }
     }
 
     const out = [];
@@ -763,6 +797,8 @@
     picked.topAsked = opt.top || 10;                 // P42：要了几个
     picked.capped = picked.length < picked.topAsked; // P42：被池子/配额截断（不是出错）
     picked.blockedSample = blockedSample;
+    picked.gateRelaxed = (GATE < ELEMENT_GATE);        // P45：本次是否放宽了「整名走忌」的门槛
+    picked.gate = GATE;
     picked.poolSize = P.length;
     picked.scanned = N * (N - 1);
     return picked;

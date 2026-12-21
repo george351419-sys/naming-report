@@ -285,14 +285,17 @@ th{color:var(--sub);font-weight:600;font-size:12px}
   }
 
   // P50：配额试算表——「配额放到多少能出几个」的实测结果（只在用户点过按钮后才有）
-  function probeTable(pr) {
+  function probeTable(pr, withBtn) {
     if (!pr || !pr.rows) return "";
     var cur = pr.current || {};
     var trs = pr.rows.map(function (r) {
       var mark = r.isCur ? ' style="background:#eef4ff;font-weight:600"' : "";
       var note = r.got >= pr.want ? "够名额"
         : (r.radMax >= 8 ? "同部首堆到 " + r.radMax + " 个，名字开始同质化" : "还差 " + (pr.want - r.got) + " 个");
-      return "<tr" + mark + "><td>" + esc(r.lb) + "（义类 ≤" + (r.semQ || "不限") + "／部首 ≤" + (r.radQ || "不限") + "）</td>"
+      var act = withBtn && !r.isCur
+        ? " <button class='probeUse' data-rq='" + r.radQ + "' data-sq='" + r.semQ + "' style='font-size:12px;padding:1px 6px;width:auto;min-width:0'>用这一档重排</button>"
+        : "";
+      return "<tr" + mark + "><td>" + esc(r.lb) + "（义类 ≤" + (r.semQ || "不限") + "／部首 ≤" + (r.radQ || "不限") + "）" + act + "</td>"
         + "<td class='sc'>" + r.got + "</td><td>" + (r.got >= pr.want ? "够" : "差 " + (pr.want - r.got)) + "</td>"
         + "<td>" + (r.isCur ? "当前这一版" : r.overlap + " 名") + "</td>"
         + "<td>" + r.radMax + "</td><td class='mini'>" + note + "</td></tr>";
@@ -305,6 +308,19 @@ th{color:var(--sub);font-weight:600;font-size:12px}
       + trs + "</tbody></table>"
       + "<div class='mini' style='margin-top:6px;color:#666'>「不限」那行数字最漂亮，也是唯一要小心的：同部首重复到两位数，名字会看着像一串亲戚。谱系感是审美问题，不是算错——但界面上得让你先看见这个代价，再自己决定。</div>"
       + "<div class='mini' style='color:#666'>这组数字是当场跑出来的（每档重新枚举一遍），只描述本次命盘＋字库＋要几个；换盘就不同。</div></details>";
+  }
+
+  // P52：上一版对照（报告里是静态文字，不比页面上的按钮）
+  function prevLine(ctx, list) {
+    var pv = ctx && ctx.prev;
+    if (!pv || !pv.given) return "";
+    var qa = pv.quota || {}, qb = ctx.quota || {};
+    var setB = {}; (list || []).forEach(function (x) { setB[x.given] = 1; });
+    var keep = pv.given.filter(function (g) { return setB[g]; }).length;
+    var qtxt = function (q) { return "义类 ≤" + (q.semQ || "不限") + "／部首 ≤" + (q.radQ || "不限"); };
+    return '<div class="mini" style="margin-bottom:6px;color:#133c9a">对照上一版：配额 ' + qtxt(qa) + " 出 <b>" + pv.count
+      + "</b> 名 → 这一版 " + qtxt(qb) + " 出 <b>" + (list || []).length + "</b> 名；两版重合 <b>" + keep
+      + "</b> 名，旧版有 <b>" + (pv.count - keep) + "</b> 名掉出、新版多 <b>" + ((list || []).length - keep) + "</b> 名。</div>";
   }
 
   function body(ctx) {
@@ -366,6 +382,7 @@ ${row("忌音", s => (s.cantHit || []).length ? `<span style="color:#a2540a">${e
 
     // 候选表
     h += `<h2>${ctx.compare && list.length > 1 ? "三" : "二"}、候选（按综合分排序）</h2>
+${prevLine(ctx, list)}
 <div class="mini" style="margin-bottom:6px">${wLine(dialect, ctx.dupW, dual, ctx.quota ? Object.assign({}, ctx.quota, { want: list.topAsked || list.length, got: list.length }) : null)}</div>
 <div class="tw"><table class="cand"><thead><tr><th>#</th><th>姓名</th><th>五格（天/人/地/外/总）</th><th>三才</th><th>调型</th><th>${ctx.dupMode === "sound" ? "同音/年" : "同名/年（区间）"}</th><th>分</th></tr></thead><tbody>`;
     list.forEach((s, i) => {
@@ -738,5 +755,5 @@ ${row("忌音", s => (s.cantHit || []).length ? `<span style="color:#a2540a">${e
     return { rows: rows, bad: bad };
   }
 
-  global.REPORT = { CSS, body, build, card, praiseFor, link, decode, pack, unpack, voteCode, voteParse, voteTally, SHARE_BASE, esc, whyBlock, probeTable };
+  global.REPORT = { CSS, body, build, card, praiseFor, link, decode, pack, unpack, voteCode, voteParse, voteTally, SHARE_BASE, esc, whyBlock, probeTable, prevLine };
 })(typeof window !== "undefined" ? window : globalThis);

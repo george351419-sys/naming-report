@@ -208,6 +208,8 @@
     <span class="mini">为什么做成按钮而不是自动跑：6 档每档都要重新枚举一遍（本例 28.6 万组），一次约 4 秒；自动跑会把你每次生成都拖慢 4 秒，只为回答一个你未必问的问题。代价栏的判词是写死的规则（够名额／还差 N 个／同部首堆到 ≥8 视为开始同质化），不是模型感觉。</span><br>
     43. <b>每份报告自带「出生条件」（P51）</b>：权重行末尾补一句<b>「名额约束 同义类 ≤3／同部首 ≤4（要 48 个，实出 22 个）」</b>，并随分享码一起走（新增 <code>rq</code>/<code>sq</code> 两个字段）。理由是：同样 10 个名字，在「严格」和「不限」两档配额下产生的名单气质完全不同——「不限」那档同部首能堆到 29 个，看着像一串亲戚；读者只看到名字，看不出它是在什么约束下挑出来的。旧版分享码里没有这两个字段（那时还没存），解码后会老老实实写<b>「未记录（旧版分享码，生成时用的约束没带过来）」</b>，而不是猜一个 4／3 填上去。
     <span class="mini">这轮又躲开一次上轮的坑：<code>pack()</code> 里字段名先查重再落笔（<code>rq</code>/<code>sq</code> 与已有 <code>cp</code>/<code>cq</code>/<code>gt</code> 无冲突），冒烟加了四条往返断言——带码往返、解码还原、权重行显示、旧码显示「未记录」。名字撞车那类 bug 不会再靠肉眼。</span><br>
+    44. <b>「用这一档重排」：让两档配额的差别直接看得见（P52）</b>：上一轮那张试算表能告诉你「放到 ≤6 出 26 名」，但你还得自己回去改下拉框、重生成、再用眼睛比对两屏名单。现在每一行后面多一个按钮，点了就用那一档重排，并在候选表上方留一行对照：<b>「配额 义类 ≤3／部首 ≤4 出 22 名 → 这一版 义类 ≤3／部首 ≤6 出 26 名；两版重合 20 名，旧版有 2 名掉出、新版多 6 名」</b>，旁边一个「回到上一版」可以退回去。数字自洽（重合＋掉出＝旧版总数，重合＋新增＝新版总数），冒烟按这个恒等式钉住。
+    <span class="mini">实现上刻意没去动 <code>CURRENT</code> 的历史：重排时把旧 <code>CURRENT</code> 整个存进 <code>PREV_L</code>，新一次生成照旧覆盖 <code>CURRENT</code>；配额用「一次性覆盖变量」传进去，进 <code>onclick</code> 第一件事就清空，所以手点「生成候选」不会莫名其妙还带着上一档的配额。导出的 HTML 报告里只保留静态文字对照、<b>不带按钮</b>——报告是快照，点了不该动。</span><br>
   </div>
 </div>
 
@@ -272,7 +274,30 @@ function _weak(s) {
   return `<span class="wtag" title="含非精挑字（A/B 层补位）：${low.join("、")}">补位</span>`;
 }
 
+// P52：「用这一档重排」——一次性配额覆盖 + 上一版留档（不改 CURRENT 的历史，只换新对象）
+let RADQ_OV = null, SEMQ_OV = null, PREV_L = null;
+function rerunWithQuota(rq, sq) {
+  if (!CURRENT) { alert("先点一次「生成候选」"); return; }
+  PREV_L = CURRENT; RADQ_OV = rq; SEMQ_OV = sq;
+  $("go").click();
+}
+function backPrev() {
+  const p = PREV_L; if (!p || !p.quota) return;
+  PREV_L = null; RADQ_OV = p.quota.radQ; SEMQ_OV = p.quota.semQ;
+  $("go").click();
+}
+function cmpPrevLine() {
+  if (!PREV_L || !PREV_L.list || !CURRENT || !CURRENT.list) return "";
+  const a = PREV_L.list.map(x => x.given), b = CURRENT.list.map(x => x.given);
+  const sb = new Set(b), sa = new Set(a);
+  const keep = a.filter(x => sb.has(x)).length;
+  const qa = PREV_L.quota || {}, qb = CURRENT.quota || {};
+  const qtxt = q => "义类 ≤" + (q.semQ || "不限") + "／部首 ≤" + (q.radQ || "不限");
+  return `<div class="warn" style="margin-bottom:6px;background:#eef4ff;border-color:#b9cdf5;color:#123">对照上一版：配额 ${qtxt(qa)} 出 <b>${a.length}</b> 名 → 这一版 ${qtxt(qb)} 出 <b>${b.length}</b> 名；两版重合 <b>${keep}</b> 名，旧版有 <b>${a.length - keep}</b> 名掉出、新版多 <b>${b.length - keep}</b> 名。<button id="backPrev" style="margin-left:8px;font-size:12px;padding:1px 8px;width:auto;min-width:0">回到上一版</button></div>`;
+}
+
 $("go").onclick = () => {
+  const _rqO = RADQ_OV, _sqO = SEMQ_OV; RADQ_OV = null; SEMQ_OV = null;   // 覆盖只生效一次
   const surname = ($("surname").value || "").trim();
   const [y, m, d] = $("date").value.split("-").map(Number);
   const [hh, mm] = $("time").value.split(":").map(Number);
@@ -309,8 +334,8 @@ $("go").onclick = () => {
     const _qv = QM[($("quota") || {}).value] || QM.std;
     const gateMode = ($("gate") || {}).value || "auto";
     list = APP.generate(surname, prof, { mode, sex, avoid, top, tier, dialect, dual, prov, dupMode, gen, genPos, dupW, gate: gateMode,
-                                         radQ: _rq == null ? _qv[1] : Number(_rq),
-                                         semQ: _sq == null ? _qv[0] : Number(_sq),
+                                         radQ: _rq == null ? (_rqO == null ? _qv[1] : _rqO) : Number(_rq),
+                                         semQ: _sq == null ? (_sqO == null ? _qv[0] : _sqO) : Number(_sq),
                                          nat: _nt == null ? 1 : Number(_nt) });
   } catch (e) {
     $("bazi").style.display = "block";
@@ -326,6 +351,7 @@ $("go").onclick = () => {
     stat: list.stat || null, strictStat: list.strictStat || null,   // P48：为什么只凑出这么几个
     relaxFutile: list.relaxFutile || null,                          // P49：门槛放宽了也没用（真闸是配额）
     quota: list.quota || null,                                      // P51：这次实际用的名额约束
+    prev: (PREV_L && PREV_L.quota) ? { quota: PREV_L.quota, count: PREV_L.list.length, given: PREV_L.list.map(x => x.given) } : null,   // P52：上一版对照
   };
 
   $("bazi").style.display = "block";
@@ -363,6 +389,7 @@ $("go").onclick = () => {
     </div>
     <div id="shareOut" style="display:none;margin:0 0 12px"></div>
     <div id="voteOut" style="display:none;margin:0 0 12px"></div>
+    ${cmpPrevLine()}
     <div style="margin-bottom:8px"><b>候选 ${list.length} 个</b>
       <span class="mini">从 ${list.poolSize} 个可用字里枚举 ${(list.scanned / 1000).toFixed(0)}k 组、按综合分排序，点一行看分项</span></div>
     ${list.capped ? `<div class="warn" style="margin-bottom:6px">要了 <b>${list.topAsked}</b> 个，这一档只凑出 <b>${list.length}</b> 个：不是出错，是池子到边界了——受「同字不超过 2 次」＋部首/义类配额＋五行门槛限制，当前字库范围最多就这么点。想更多：把「字库范围」放宽，或把配额调松。</div>` : ""}
@@ -399,6 +426,7 @@ $("go").onclick = () => {
     </table>
     <div id="detail"></div>`;
   document.querySelectorAll("tr.row").forEach(tr => { tr.onclick = () => showDetail(parseInt(tr.dataset.i, 10)); });
+  if ($("backPrev")) $("backPrev").onclick = backPrev;
   // P50：配额试算按钮（点了才跑，跑完把结果存进 CURRENT，导出的报告里也会带上）
   if ($("btnProbe")) $("btnProbe").onclick = () => {
     const box = $("probeOut");
@@ -412,7 +440,10 @@ $("go").onclick = () => {
           dupW: CURRENT.dupW, nat: 1, prov: CURRENT.prov, dual: CURRENT.dual, gate: CURRENT.gate
         });
         CURRENT.probe = pr;
-        box.innerHTML = REPORT.probeTable(pr);
+        box.innerHTML = REPORT.probeTable(pr, true);
+        box.querySelectorAll("button.probeUse").forEach(b => {
+          b.onclick = () => rerunWithQuota(Number(b.dataset.rq), Number(b.dataset.sq));
+        });
       } catch (e) {
         box.innerHTML = '<div class="warn err">试算失败：' + e.message + '</div>';
       }

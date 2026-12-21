@@ -136,7 +136,12 @@
 
   /* ---------- 预计算（1,223 字，一次） ---------- */
   const MAP = {};
-  Object.keys(DATA.surnameChar || {}).forEach(ch => { const [kx, cn] = DATA.surnameChar[ch]; MAP[ch] = { kx, cn }; });
+  // P42：姓氏笔画要连 _kx/_cn 一起给——wuge() 取的是 _kx/_cn，此前只给了 kx/cn，
+  // 取不到就落到 `|| 10` 兜底，于是「所有姓氏一律按 10 画算」，天/人/总格与三才全错。
+  Object.keys(DATA.surnameChar || {}).forEach(ch => {
+    const [kx, cn] = DATA.surnameChar[ch];
+    MAP[ch] = { kx, cn, _kx: kx || 10, _cn: cn || 10 };
+  });
   DATA.chars.forEach(c => { MAP[c.c] = Object.assign({}, MAP[c.c] || {}, c); });
 
 
@@ -711,6 +716,8 @@
     }
     if (out.genChar) picked.genChar = out.genChar;
     picked.blockedCount = blockedCount;
+    picked.topAsked = opt.top || 10;                 // P42：要了几个
+    picked.capped = picked.length < picked.topAsked; // P42：被池子/配额截断（不是出错）
     picked.blockedSample = blockedSample;
     picked.poolSize = P.length;
     picked.scanned = N * (N - 1);

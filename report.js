@@ -309,6 +309,9 @@ ${row("忌音", s => (s.cantHit || []).length ? `<span style="color:#a2540a">${e
 <tbody>${list.map(xvRow).join("")}</tbody></table></div>
 <div class="mini">标记列：「补位」＝名字里有 S 层之外的字（A/B 层，能看但不算精挑）；「辈分」＝含家长指定的辈分字。连读只提示、不进分（见「这些分数怎么来的」第 8 条）。<span class="mini">手机上为免挤压，五格／三才／连读／标记四列隐藏，逐名详情里仍有。</span></div>
 </div>`;
+    if (list.capped) {
+      h += `<div class="mini" style="margin-top:8px">本次要了 ${list.topAsked} 个候选，这一档只凑出 ${list.length} 个——受「同字不超过 2 次」＋部首／义类配额＋五行门槛限制，当前字库范围最多就这么点，不是程序出错。</div>`;
+    }
     if (list.blockedCount) {
       h += `<div class="mini" style="margin-top:8px">已整名剔除 ${list.blockedCount} 个谐音踩雷组合（${(list.blockedSample || []).map(b => `${b.name}→${b.word}`).join("、")}…），剔除不降权。</div>`;
     }
@@ -402,6 +405,7 @@ ${row("忌音", s => (s.cantHit || []).length ? `<span style="color:#a2540a">${e
         pr.favored || [], ((pr.caution || []).concat(pr.disliked || [])), pr.tiaohou || [],
         pr.confidence || 0, pr.status || ""],
       bl: [ctx.list.blockedCount || 0, (ctx.list.blockedSample || []).map(x => [x.name, x.word])],
+      cp: [ctx.list.capped ? 1 : 0, ctx.list.topAsked || 0],
       ch: chars, l: list
     };
   }
@@ -426,6 +430,7 @@ ${row("忌音", s => (s.cantHit || []).length ? `<span style="color:#a2540a">${e
       euph: o.eu ? { score: o.eu[0], pattern: o.eu[1], notes: o.eu[2] || [] } : null
     }));
     list.blockedCount = p.bl[0];
+    if (p.cp) { list.capped = !!p.cp[0]; list.topAsked = p.cp[1]; }
     list.blockedSample = (p.bl[1] || []).map(a => ({ name: a[0], word: a[1] }));
     return { surname: p.s, birth: p.b, sex: p.x, mode: p.m, tier: p.t, dialect: p.dl, dual: !!p.du, prov: p.pv || "", dupMode: p.dm || "char", dupW: p.dw || 0,
              gen: p.gx ? p.gx[0] : "", genPos: p.gx ? p.gx[1] : 0,

@@ -409,6 +409,9 @@ th{color:var(--sub);font-weight:600;font-size:12px}
       : (cur.quota ? (cur.quota.radQ + "/" + cur.quota.semQ) : null)) : null;
     var multi = all.length > 1;
     var hasBase = h.some(function (r) { return r.base; });   // 旧版清单没有 base 标记：第一条当基线
+    // P58：命盘指纹——姓氏／四柱／字库／省份变了就不该横比，报告侧也要挡（页面侧会直接作废清单）
+    var curCx = cur && cur.cx ? cur.cx : null;
+    var crossN = 0;
     var head = "<thead><tr><th></th><th>配额</th><th>出几名</th><th>前 5 名</th><th>与基线重合</th><th>为什么是这么多</th>" + (opt.btn ? "<th></th>" : "") + "</tr></thead>";
     function groupHtml(g, gi, withSummary) {
       var isCurG = ckFp === g.key;
@@ -417,13 +420,15 @@ th{color:var(--sub);font-weight:600;font-size:12px}
       var rows = g.rows.map(function (r) {
         var isCur = isCurG && cq === (r.radQ + "/" + r.semQ);
         var isB = r.base || (!hasBase && h.indexOf(r) === 0);
-        var label = isB ? "基线" : (r.k != null ? "档 " + r.k : "第 " + (h.indexOf(r) + 1) + " 条");
+        var cross = !!(curCx && r.cx && r.cx !== curCx);
+        if (cross) crossN++;
+        var label = (cross ? "⚠ " : "") + (isB ? "基线" : (r.k != null ? "档 " + r.k : "第 " + (h.indexOf(r) + 1) + " 条"));
         var btn = "";
         if (opt.btn) {
           btn = isCur ? "<td>—</td>"
             : "<td><button class='histGo' data-rq='" + r.radQ + "' data-sq='" + r.semQ + "' data-dl='" + (r.dl != null ? r.dl : "") + "' data-dw='" + (r.dw != null ? r.dw : "") + "' data-gt='" + (r.gt || "") + "' data-du='" + (r.du != null ? r.du : "") + "' data-dm='" + (r.dm || "") + "' style='font-size:12px;padding:1px 6px;width:auto;min-width:0'>回到这一档</button></td>";
         }
-        return "<tr" + (isCur ? " style='background:#eef4ff;font-weight:600'" : (isB ? " style='background:#f7f9ff'" : "")) + "><td>"
+        return "<tr" + (isCur ? " style='background:#eef4ff;font-weight:600'" : (isB ? " style='background:#f7f9ff'" : (cross ? " style='background:#fff7f7'" : ""))) + "><td title='" + esc(cross ? ("来自：" + (r.cxTxt || r.cx)) : "") + "'>"
           + label + (isCur ? "　← 当前" : "") + "</td>"
           + "<td>义类 ≤" + (r.semQ || "不限") + "／部首 ≤" + (r.radQ || "不限") + "</td>"
           + "<td class='sc'>" + r.count + "</td><td class='mini'>" + esc((r.top5 || []).join("、") || "—") + "</td>"
@@ -450,6 +455,7 @@ th{color:var(--sub);font-weight:600;font-size:12px}
       : "「基线」是这次会话第一次生成用的那一档；报告是当时的快照，不带按钮。";
     return "<details class='cal' style='margin:10px 0'" + (opt.page ? " open" : "") + "><summary>这次比过的几档（" + h.length + " 条"
       + (all.length > 1 ? "，分 " + all.length + " 组参数" : "") + "，活跃最多 5 组）</summary>"
+      + (crossN ? "<div class='mini' style='color:#a33;margin:6px 0'>⚠ 跨命盘对照：下面有 <b>" + crossN + "</b> 档来自别的姓氏／命盘／字库／省份（悬停行首可看来源），分数不能横比——只能看各自「为什么是这么多」。</div>" : "")
       + body + "<div class='mini' style='margin-top:6px'>" + foot
       + (opt.clear ? " <button id='histClear' style='margin-left:8px;font-size:12px;padding:1px 8px;width:auto;min-width:0'>清空清单</button>" : "")
       + "</div></details>";

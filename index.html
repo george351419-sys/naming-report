@@ -211,7 +211,7 @@
     44. <b>「用这一档重排」：让两档配额的差别直接看得见（P52）</b>：上一轮那张试算表能告诉你「放到 ≤6 出 26 名」，但你还得自己回去改下拉框、重生成、再用眼睛比对两屏名单。现在每一行后面多一个按钮，点了就用那一档重排，并在候选表上方留一行对照：<b>「配额 义类 ≤3／部首 ≤4 出 22 名 → 这一版 义类 ≤3／部首 ≤6 出 26 名；两版重合 20 名，旧版有 2 名掉出、新版多 6 名」</b>，旁边一个「回到上一版」可以退回去。数字自洽（重合＋掉出＝旧版总数，重合＋新增＝新版总数），冒烟按这个恒等式钉住。
     <span class="mini">实现上刻意没去动 <code>CURRENT</code> 的历史：重排时把旧 <code>CURRENT</code> 整个存进 <code>PREV_L</code>，新一次生成照旧覆盖 <code>CURRENT</code>；配额用「一次性覆盖变量」传进去，进 <code>onclick</code> 第一件事就清空，所以手点「生成候选」不会莫名其妙还带着上一档的配额。导出的 HTML 报告里只保留静态文字对照、<b>不带按钮</b>——报告是快照，点了不该动。</span><br>
     45. <b>一次会话比过的几档，记在一张清单里（P53）</b>：P52 的对照只能比「上一版」，连点两次就只剩最近两条，更早的看不见。现在候选表上方多一张「这次会话比过的几档（最多留 5 条）」，每次生成或重排都压一条：配额、出几名、前 5 名、与基线重合几名。实测点一轮「≤3／≤4 → ≤3／≤6 → ≤3／≤8」：基线 22 名 → 26 名（与基线重合 20）→ 28 名（重合 16），一屏看完，不用来回点。
-    <span class="mini">几条约束写死在实现里：<b>同一档配额只覆盖不重复堆</b>（不然点两次同一个按钮就多两条一样的）；<b>永远保住第一条基线</b>，超过 5 条时删的是中间那几条；<b>换姓名、换命盘、换字库都作废旧对照</b>，刷新页面也清空——清单只在一次会话里有意义，跨会话比就是比两件不同的事。报告里同样带这张表（≥2 条才出现），但<b>不带「清空清单」按钮</b>。</span><br>
+    <span class="mini">几条约束写死在实现里：<b>同一档配额只覆盖不重复堆</b>（不然点两次同一个按钮就多两条一样的）；<b>永远保住第一条基线</b>，超过 5 条时删的是中间那几条；<b>换姓名、换命盘、换字库、换省份都作废旧对照</b>（P58 起真的作了，并把「旧条件 → 新条件」写在提示里；此前只是页面上的承诺、代码里没实现），刷新页面也清空——清单只在一次会话里有意义，跨会话比就是比两件不同的事。报告里同样带这张表（≥2 条才出现），但<b>不带「清空清单」按钮</b>。</span><br>
     46. <b>清单每行补一句「为什么是这么多」（P54）</b>：以前清单只有数字，「22 名」后面没有原因，读者得自己往下翻 P48 的漏斗。现在多一列：<b>「卡在配额；放宽无收益：配额 1,178／谐音 146／门槛 84,985」</b>。判词规则写死：<b>配额拦掉的组数 ≥ 谐音拦掉的组数 → 判「卡在配额」</b>，否则按谐音、再按门槛；够名额就只写「够名额」，不编理由；放宽过就补「（放宽补 N 名）」；P49 那种「放宽也买不到名字」标「放宽无收益」。
     <span class="mini">这一列故意把「门槛拦 84,985 组」也列出来——数字最大的一项恰恰是最没用的那一项（P49 实测：门槛拦掉的全是本来就排不进配额的低分对）。所以「卡在配额」和「门槛 84,985」必须并排出现，否则读者只会盯着最大的那个数去找错原因。</span><br>
     47. <b>清单不再只读：点哪一行就回到哪一档（P55）</b>：以前只能「回到上一版」，想回到再前面那档得自己改下拉框。现在清单每行末尾一个「回到这一档」按钮，当前那一行标「<b>← 当前</b>」。上面这张截图就是实测：从 ≤3／≤6 点回基线 ≤3／≤4，候选变回 22 名，对照行跟着写「26 名 → 22 名；重合 20 名，旧版有 6 名掉出、新版多 2 名」——<b>6+20=26、2+20=22</b>，恒等式没破。
@@ -220,6 +220,8 @@
     <span class="mini">两句真话。一，<b>这次名数没变（10→10）</b>：方言在 0.05—0.15 之间主要改的是排序权重，而这批名字本身不撞粤音，扣分项没被触发——所以「同名」不等于「没起作用」，看权重行和分项才看得出。二，<b>跳档现在会连带还原参数</b>（P55 时只还原配额），但要复现「当时那一份名次」，命盘／字库／避讳都得一样；跨会话清单照样清空，且旧版分享码里的清单没有参数，会显示「参数未记录（旧版清单）」，不猜成默认值。</span><br>
     49. <b>指纹补齐五项，超出的组改「折叠」而不是删除（P57）</b>：P56 的指纹只记了方言／降权／门槛，可<b>并表开关</b>和<b>同名口径（只算同字／含同音）</b>同样会改分、同样会静默覆盖同一行——现在都进指纹，组标题直接写全「方言 10%／降权 −0.03／门槛 自动放宽／并表 开／同名 只算同字」。截图是实测：连跑 6 组，活跃区只留 5 组，最早那组进「更早（已折叠 1 组、1 档）」；点开它、点「回到这一档」，那一组立刻<b>被提回活跃区</b>（因为它刚被用过），同时把更早的那组挤进折叠区——活跃区永远是你最近摸过的 5 组。
     <span class="mini">真话三条。一，<b>并表与同名口径极少改名单</b>：并表只在中古五音与字义五行同值时加 0.10 旁证、两词叠音时扣 0.05，主口径仍是字义；同名口径只影响「同名/年」那一列的显示与降权取值，不动五行。它们进指纹是为了「改过就要能对照」，不是为了说它们重要。二，<b>折叠区的每组仍占内存</b>（带前 5 名与计数），所以更早区自己只留 5 组，再早的会被真的删掉——这一步没有提示，别指望它是账本。三，<b>组序号会变</b>：跳回旧组后它会带着新序号出现在活跃区，编号不代表时间顺序，只代表「当前这张表里的第几组」。</span><br>
+    50. <b>跨命盘不再偷偷混着比（P58）</b>：清单上的「换姓名／换命盘／换字库就作废旧对照」原来是<b>只写在页面上的承诺，代码里根本没实现</b>——改完姓氏再生成，旧对照会安安静静留在表里，和新命盘的名次并排，看着像同一件事的两次结果。现在每一档都记命盘指纹（姓氏＋四柱＋字库＋省份），一变就整体作废，并在候选表顶部写清「⚠ 命盘／姓氏／字库／省份变了：上面对照里的 <b>N</b> 条已作废。作废时的条件变化：<b>旧：李姓 · 丙午 庚子 己巳 己巳 · 精挑 S · 全国 → 现：陈姓 · …</b>」。截图就是换姓后的样子：提示红底、下面清单重新从「基线 1 条」开始。
+    <span class="mini">顺手补了一个从 P52 起就存在的旧账：<code>CURRENT</code> 是在记录这一档<b>之前</b>拍的，所以导出的 HTML 报告里永远比页面少最新一行。现在改成「先记清单、再拍 CURRENT」，并加了静态守护（冒烟会检查这两句的先后顺序）。剩下的真话：命盘指纹只认四柱字符串，同一时辰排出来的盘永远相同——但<b>换了分钟却没换柱</b>（例如 10:00 与 10:30 同柱）时指纹不变，旧对照会保留，这是刻意的：柱没变，喜用就没变，横比是成立的。</span><br>
   </div>
 </div>
 
@@ -316,12 +318,33 @@ function backPrev() {
 }
 // P53：会话内对照清单；P56：键＝配额＋参数指纹，清单从「配额的清单」变「配置的清单」
 let HIST = [], HIST_SEQ = 0;
+// P58：命盘指纹——姓氏／四柱／字库／省份任一变了，旧对照就不能横比
+let HIST_VOID = null;   // { n, why }：上一次生成时作废了多少条、为什么
+const TIER_TXT = { s: "精挑 S", sa: "S＋A", all: "全库" };
+function cxOf(surname, prof, tier, prov) {
+  const tierTxt = TIER_TXT[tier] || tier;
+  return {
+    key: `${surname}|${prof.bazi}|${tier}|${prov || "-"}`,
+    txt: `${surname}姓 · ${prof.bazi} · ${tierTxt} · ${prov || "全国"}`
+  };
+}
 function histKey(q, fp) { return fp + "@" + (q.radQ != null ? q.radQ : "-") + "/" + (q.semQ != null ? q.semQ : "-"); }
 function recordHist(list, p) {
   if (!list || !list.quota) return;
+  HIST_VOID = null;
   const dl = Math.round(((p && p.dialect) || 0) * 100), dw = Math.round(((p && p.dupW) || 0) * 100), gt = (p && p.gate) || "auto";
   const du = (p && p.dual) ? 1 : 0, dm = (p && p.dupMode) || "char";
   const fp = REPORT.fpKey({ dl, dw, gt, du, dm });
+  // P58：先查命盘指纹——不一样就把旧清单整体作废（并记住作废了几条、为什么），不混着比
+  const cx = (p && p.cx) || null, cxTxt = (p && p.cxTxt) || "";
+  if (cx && HIST.some(x => x.cx && x.cx !== cx)) {
+    const oldTxt = (HIST.find(x => x.cx && x.cx !== cx) || {}).cxTxt || "（未知）";
+    HIST_VOID = { n: HIST.length, why: `旧：${oldTxt} → 现：${cxTxt}` };
+    HIST = [];
+  } else if (cx && HIST.some(x => !x.cx)) {
+    HIST_VOID = { n: HIST.length, why: "旧版清单没有命盘指纹" };
+    HIST = [];
+  }
   const k = histKey(list.quota, fp);
   const all = list.map(x => x.given);
   const idxOld = HIST.findIndex(x => x.key === k);
@@ -331,7 +354,7 @@ function recordHist(list, p) {
   const st = list.stat || {};
   const sameG = HIST.filter(x => x.fp === fp && x.key !== k);
   const isBase = idxOld >= 0 ? !!HIST[idxOld].base : (!baseRow);
-  const row = { key: k, fp, dl, dw, gt, du, dm, arch: idxOld >= 0 ? !!HIST[idxOld].arch : false, radQ: list.quota.radQ, semQ: list.quota.semQ, count: list.length,
+  const row = { key: k, fp, dl, dw, gt, du, dm, cx: cx, cxTxt: cxTxt, arch: idxOld >= 0 ? !!HIST[idxOld].arch : false, radQ: list.quota.radQ, semQ: list.quota.semQ, count: list.length,
     want: list.topAsked || list.length, top5: all.slice(0, 5), all: isBase ? all : null, overlap: overlap,
     base: isBase, k: isBase ? 0 : sameG.length + (baseRow ? 1 : 0), seq: ++HIST_SEQ,
     // P54：这一档为什么只有这么多——把当场数出来的几道闸一起记下（不猜）
@@ -364,6 +387,10 @@ function recordHist(list, p) {
     const dead = archFps.shift();
     for (let i = HIST.length - 1; i >= 0; i--) if (HIST[i].fp === dead) HIST.splice(i, 1);
   }
+}
+function histVoidHtml() {
+  if (!HIST_VOID) return "";
+  return `<div class="warn" style="margin-bottom:6px;background:#fff7f7;border-color:#f0c2c2;color:#7a2020">⚠ <b>命盘／姓氏／字库／省份变了</b>：上面对照里的 <b>${HIST_VOID.n}</b> 条<b>已作废</b>，不参与本次比较。作废时的条件变化：${HIST_VOID.why}。跨盘比分数没有意义——喜用、字库都换了，只能各自看「为什么是这么多」。</div>`;
 }
 function histTableHtml() {
   return REPORT.histTable(HIST, CURRENT, { btn: true, clear: true, page: true });
@@ -429,6 +456,10 @@ $("go").onclick = () => {
     return;
   }
   const tAll = Math.round(performance.now() - t0);
+  const _cx = cxOf(surname, prof, tier, prov);
+  window.__CX = _cx.key; window.__CXTXT = _cx.txt;
+  // P58：先记这一档，再拍 CURRENT——否则导出的报告里永远缺最新一行（P52 起的旧账）
+  recordHist(list, { dialect, dupW, gate: ($("gate") || {}).value || "auto", dual, dupMode, cx: _cx.key, cxTxt: _cx.txt });
   CURRENT = {
     prof, list, mode, surname, tier, top, dialect, dual, sex, prov, dupMode, gen, genPos, dupW,
     quota: ($("quota") || {}).value || "std",
@@ -438,13 +469,14 @@ $("go").onclick = () => {
     relaxFutile: list.relaxFutile || null,                          // P49：门槛放宽了也没用（真闸是配额）
     quota: list.quota || null,                                      // P51：这次实际用的名额约束
     prev: (PREV_L && PREV_L.quota) ? { quota: PREV_L.quota, count: PREV_L.list.length, given: PREV_L.list.map(x => x.given) } : null,   // P52：上一版对照
+    cx: (window.__CX || null), cxTxt: (window.__CXTXT || ""), voidInfo: HIST_VOID,
     hist: HIST.map(x => ({ semQ: x.semQ, radQ: x.radQ, count: x.count, top5: x.top5, overlap: x.overlap,
+      cx: x.cx, cxTxt: x.cxTxt,
       want: x.want, quotaBlocked: x.quotaBlocked, homoBlocked: x.homoBlocked, gateBlocked: x.gateBlocked,
       relaxed: x.relaxed, relaxedIn: x.relaxedIn, futile: x.futile,
       dl: x.dl, dw: x.dw, gt: x.gt, du: x.du, dm: x.dm, arch: x.arch, base: x.base, k: x.k })),   // P53/P54 清单+归因；P56/P57 参数指纹
   };
 
-  recordHist(list, { dialect, dupW, gate: ($("gate") || {}).value || "auto", dual, dupMode });   // P53/P56：同参数同配额才覆盖，换参数另起一组
 
   $("bazi").style.display = "block";
   $("bazi").innerHTML = `
@@ -481,6 +513,7 @@ $("go").onclick = () => {
     </div>
     <div id="shareOut" style="display:none;margin:0 0 12px"></div>
     <div id="voteOut" style="display:none;margin:0 0 12px"></div>
+    ${histVoidHtml()}
     ${cmpPrevLine()}
     ${histTableHtml()}
     <div style="margin-bottom:8px"><b>候选 ${list.length} 个</b>

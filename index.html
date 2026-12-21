@@ -216,6 +216,8 @@
     <span class="mini">这一列故意把「门槛拦 84,985 组」也列出来——数字最大的一项恰恰是最没用的那一项（P49 实测：门槛拦掉的全是本来就排不进配额的低分对）。所以「卡在配额」和「门槛 84,985」必须并排出现，否则读者只会盯着最大的那个数去找错原因。</span><br>
     47. <b>清单不再只读：点哪一行就回到哪一档（P55）</b>：以前只能「回到上一版」，想回到再前面那档得自己改下拉框。现在清单每行末尾一个「回到这一档」按钮，当前那一行标「<b>← 当前</b>」。上面这张截图就是实测：从 ≤3／≤6 点回基线 ≤3／≤4，候选变回 22 名，对照行跟着写「26 名 → 22 名；重合 20 名，旧版有 6 名掉出、新版多 2 名」——<b>6+20=26、2+20=22</b>，恒等式没破。
     <span class="mini">实现上没存名单快照：清单只记配额，跳回去是按那份配额<b>重算</b>一遍（约 0.4—0.9 秒）。好处是记忆不膨胀、不会出现「快照与算法不一致」的鬼故事；坏处是如果以后改了打分逻辑，旧对照里的名数可能对不上（那时清单已经跨会话失效，影响有限）。报告里这一列只标「← 当前」，<b>不给按钮</b>——快照点了不该动。</span><br>
+    48. <b>清单从「配额的清单」变成「配置的清单」（P56）</b>：以前清单按配额记，改方言／降权／门槛只会<b>覆盖同一行</b>，于是「同配额、只差方言权重」这两版永远比不了——而这恰好是本系统最需要对照的一类改动。现在键变成「配额＋参数指纹（方言／降权／门槛）」，清单自动按参数分组，每组可折叠，最多留 5 组、每组 5 档。上面截图就是实测：默认参数 10 名 → 方言拖到 0.15 再生成 → 出现「参数组 2　方言 15%…（当前参数）」；点组 1 的「回到这一档」，滑块跟着从 0.15 退回 0.05，权重行也从「方言 0.15」变回「0.05」，对照行直接写「<b>参数也变了</b>：方言 15% → 方言 5%」。
+    <span class="mini">两句真话。一，<b>这次名数没变（10→10）</b>：方言在 0.05—0.15 之间主要改的是排序权重，而这批名字本身不撞粤音，扣分项没被触发——所以「同名」不等于「没起作用」，看权重行和分项才看得出。二，<b>跳档现在会连带还原参数</b>（P55 时只还原配额），但要复现「当时那一份名次」，命盘／字库／避讳都得一样；跨会话清单照样清空，且旧版分享码里的清单没有参数，会显示「参数未记录（旧版清单）」，不猜成默认值。</span><br>
   </div>
 </div>
 
@@ -281,56 +283,74 @@ function _weak(s) {
 }
 
 // P52：「用这一档重排」——一次性配额覆盖 + 上一版留档（不改 CURRENT 的历史，只换新对象）
+// P56：跳回一档时连参数一起还原（方言／降权／门槛），否则「同配额不同参数」跳回去会串味
 let RADQ_OV = null, SEMQ_OV = null, PREV_L = null;
-function rerunWithQuota(rq, sq) {
+function setParams(dl, dw, gt) {
+  if (dl != null && !isNaN(dl) && $("dialect")) { $("dialect").value = String(dl); $("dialect").dispatchEvent(new Event("input")); }
+  if (dw != null && !isNaN(dw) && $("dupw")) { $("dupw").value = String(dw); $("dupw").dispatchEvent(new Event("input")); }
+  if (gt && $("gate")) { $("gate").value = gt; }
+}
+function jumpFrom(b) {
+  const num = v => (v == null || v === "" ? null : Number(v));
+  rerunWithQuota(num(b.dataset.rq), num(b.dataset.sq), num(b.dataset.dl), num(b.dataset.dw), b.dataset.gt || null);
+}
+function rerunWithQuota(rq, sq, dl, dw, gt) {
   if (!CURRENT) { alert("先点一次「生成候选」"); return; }
   PREV_L = CURRENT; RADQ_OV = rq; SEMQ_OV = sq;
+  setParams(dl, dw, gt);
   $("go").click();
 }
 function backPrev() {
   const p = PREV_L; if (!p || !p.quota) return;
   PREV_L = null; RADQ_OV = p.quota.radQ; SEMQ_OV = p.quota.semQ;
+  setParams(Math.round((p.dialect || 0) * 100), Math.round((p.dupW || 0) * 100), p.gate);
   $("go").click();
 }
-// P53：会话内对照清单——每次重排压一条，最多 5 条，一键可清
-let HIST = [];
-function histKey(q) { return (q && q.radQ != null ? q.radQ : "-") + "/" + (q && q.semQ != null ? q.semQ : "-"); }
-function recordHist(list) {
+// P53：会话内对照清单；P56：键＝配额＋参数指纹，清单从「配额的清单」变「配置的清单」
+let HIST = [], HIST_SEQ = 0;
+function histKey(q, fp) { return fp + "@" + (q.radQ != null ? q.radQ : "-") + "/" + (q.semQ != null ? q.semQ : "-"); }
+function recordHist(list, p) {
   if (!list || !list.quota) return;
-  const k = histKey(list.quota);
-  const first = HIST[0];
-  const firstSet = first ? new Set(first.top5.concat(first.all || [])) : null;
+  const dl = Math.round(((p && p.dialect) || 0) * 100), dw = Math.round(((p && p.dupW) || 0) * 100), gt = (p && p.gate) || "auto";
+  const fp = REPORT.fpKey({ dl, dw, gt });
+  const k = histKey(list.quota, fp);
   const all = list.map(x => x.given);
-  let overlap = all.length;
-  if (HIST.length) {
-    const base = HIST[0].all || [];
-    const sb = new Set(base);
-    overlap = all.filter(g => sb.has(g)).length;
-  }
+  const idxOld = HIST.findIndex(x => x.key === k);
+  const baseRow = HIST.find(x => x.base) || null;
+  const baseSet = new Set(baseRow ? (baseRow.all || []) : []);
+  const overlap = baseRow && baseRow.key !== k ? all.filter(g => baseSet.has(g)).length : all.length;
   const st = list.stat || {};
-  const row = { key: k, radQ: list.quota.radQ, semQ: list.quota.semQ, count: list.length,
+  const sameG = HIST.filter(x => x.fp === fp && x.key !== k);
+  const isBase = idxOld >= 0 ? !!HIST[idxOld].base : (!baseRow);
+  const row = { key: k, fp, dl, dw, gt, radQ: list.quota.radQ, semQ: list.quota.semQ, count: list.length,
     want: list.topAsked || list.length, top5: all.slice(0, 5), all: all, overlap: overlap,
+    base: isBase, k: isBase ? 0 : sameG.length + (baseRow ? 1 : 0), seq: ++HIST_SEQ,
     // P54：这一档为什么只有这么多——把当场数出来的几道闸一起记下（不猜）
     quotaBlocked: st.quotaBlocked || 0, homoBlocked: st.homoBlocked || 0, gateBlocked: st.gateBlocked || 0,
     relaxed: !!list.gateRelaxed, relaxedIn: list.relaxedIn || 0, futile: !!list.relaxFutile };
-  const idx = HIST.findIndex(x => x.key === k);
-  if (idx >= 0) HIST[idx] = row; else HIST.push(row);
-  while (HIST.length > 5) HIST.splice(1, 1);   // 永远保住第一条（基线）
+  if (idxOld >= 0) HIST[idxOld] = row; else HIST.push(row);
+  // 每组最多 5 档（保住基线那一档）
+  const cnt = {};
+  HIST.forEach(x => { cnt[x.fp] = (cnt[x.fp] || 0) + 1; });
+  Object.keys(cnt).forEach(f => {
+    while (cnt[f] > 5) {
+      const j = HIST.findIndex(x => x.fp === f && !x.base);
+      if (j < 0) break;
+      HIST.splice(j, 1); cnt[f]--;
+    }
+  });
+  // 最多 5 组参数（丢掉最早的一组；含基线的那组不丢）
+  const fps = [];
+  HIST.forEach(x => { if (fps.indexOf(x.fp) < 0) fps.push(x.fp); });
+  while (fps.length > 5) {
+    const dead = fps.find(f => !HIST.some(x => x.fp === f && x.base));
+    const drop = dead != null ? dead : fps[0];
+    for (let i = HIST.length - 1; i >= 0; i--) if (HIST[i].fp === drop) HIST.splice(i, 1);
+    fps.splice(fps.indexOf(drop), 1);
+  }
 }
 function histTableHtml() {
-  if (!HIST.length) return "";
-  const ck = CURRENT && CURRENT.quota ? (CURRENT.quota.radQ + "/" + CURRENT.quota.semQ) : null;
-  const rows = HIST.map((r, i) => {
-    const isCur = ck === (r.radQ + "/" + r.semQ);
-    return `<tr${isCur ? ' style="background:#eef4ff;font-weight:600"' : (i === 0 ? ' style="background:#f7f9ff"' : "")}><td>${i === 0 ? "基线" : "第 " + (i + 1) + " 条"}${isCur ? "　← 当前" : ""}</td>
-    <td>义类 ≤${r.semQ || "不限"}／部首 ≤${r.radQ || "不限"}</td><td class="sc">${r.count}</td>
-    <td class="mini">${r.top5.join("、") || "—"}</td><td>${i === 0 ? "—" : r.overlap + " 名"}</td>
-    <td class="mini">${REPORT.whyShort(r)}</td>
-    <td>${isCur ? "—" : `<button class="histGo" data-rq="${r.radQ}" data-sq="${r.semQ}" style="font-size:12px;padding:1px 6px;width:auto;min-width:0">回到这一档</button>`}</td></tr>`;
-  }).join("");
-  return `<details class="cal" style="margin:10px 0" open><summary>这次会话比过的几档（${HIST.length} 条，最多留 5 条）</summary>
-    <table class="tbl" style="margin-top:8px"><thead><tr><th></th><th>配额</th><th>出几名</th><th>前 5 名</th><th>与基线重合</th><th>为什么是这么多</th><th></th></tr></thead><tbody>${rows}</tbody></table>
-    <div class="mini" style="margin-top:6px">「基线」是你这次会话第一次生成的那一档；换姓名、换命盘、换字库都会作废旧对照，刷新页面也会清空。<button id="histClear" style="margin-left:8px;font-size:12px;padding:1px 8px;width:auto;min-width:0">清空清单</button></div></details>`;
+  return REPORT.histTable(HIST, CURRENT, { btn: true, clear: true, page: true });
 }
 function cmpPrevLine() {
   if (!PREV_L || !PREV_L.list || !CURRENT || !CURRENT.list) return "";
@@ -339,7 +359,11 @@ function cmpPrevLine() {
   const keep = a.filter(x => sb.has(x)).length;
   const qa = PREV_L.quota || {}, qb = CURRENT.quota || {};
   const qtxt = q => "义类 ≤" + (q.semQ || "不限") + "／部首 ≤" + (q.radQ || "不限");
-  return `<div class="warn" style="margin-bottom:6px;background:#eef4ff;border-color:#b9cdf5;color:#123">对照上一版：配额 ${qtxt(qa)} 出 <b>${a.length}</b> 名 → 这一版 ${qtxt(qb)} 出 <b>${b.length}</b> 名；两版重合 <b>${keep}</b> 名，旧版有 <b>${a.length - keep}</b> 名掉出、新版多 <b>${b.length - keep}</b> 名。<button id="backPrev" style="margin-left:8px;font-size:12px;padding:1px 8px;width:auto;min-width:0">回到上一版</button></div>`;
+  // P56：参数变了要说出来，否则「同配额却出了不同名数」看着像 bug
+  const fa = REPORT.fpKey({ dialect: PREV_L.dialect, dupW: PREV_L.dupW, gate: PREV_L.gate });
+  const fb = REPORT.fpKey({ dialect: CURRENT.dialect, dupW: CURRENT.dupW, gate: CURRENT.gate });
+  const pTxt = fa === fb ? "" : `；<b>参数也变了</b>：${REPORT.fpTxt({ dialect: PREV_L.dialect, dupW: PREV_L.dupW, gate: PREV_L.gate })} → ${REPORT.fpTxt({ dialect: CURRENT.dialect, dupW: CURRENT.dupW, gate: CURRENT.gate })}`;
+  return `<div class="warn" style="margin-bottom:6px;background:#eef4ff;border-color:#b9cdf5;color:#123">对照上一版：配额 ${qtxt(qa)} 出 <b>${a.length}</b> 名 → 这一版 ${qtxt(qb)} 出 <b>${b.length}</b> 名；两版重合 <b>${keep}</b> 名，旧版有 <b>${a.length - keep}</b> 名掉出、新版多 <b>${b.length - keep}</b> 名${pTxt}。<button id="backPrev" style="margin-left:8px;font-size:12px;padding:1px 8px;width:auto;min-width:0">回到上一版</button></div>`;
 }
 
 $("go").onclick = () => {
@@ -400,10 +424,11 @@ $("go").onclick = () => {
     prev: (PREV_L && PREV_L.quota) ? { quota: PREV_L.quota, count: PREV_L.list.length, given: PREV_L.list.map(x => x.given) } : null,   // P52：上一版对照
     hist: HIST.map(x => ({ semQ: x.semQ, radQ: x.radQ, count: x.count, top5: x.top5, overlap: x.overlap,
       want: x.want, quotaBlocked: x.quotaBlocked, homoBlocked: x.homoBlocked, gateBlocked: x.gateBlocked,
-      relaxed: x.relaxed, relaxedIn: x.relaxedIn, futile: x.futile })),   // P53/P54：会话内对照清单 + 归因
+      relaxed: x.relaxed, relaxedIn: x.relaxedIn, futile: x.futile,
+      dl: x.dl, dw: x.dw, gt: x.gt, base: x.base, k: x.k })),   // P53/P54 清单+归因；P56 参数指纹
   };
 
-  recordHist(list);   // P53：每次生成/重排都记一条（同配额覆盖，不重复堆）
+  recordHist(list, { dialect, dupW, gate: ($("gate") || {}).value || "auto" });   // P53/P56：同参数同配额才覆盖，换参数另起一组
 
   $("bazi").style.display = "block";
   $("bazi").innerHTML = `
@@ -480,7 +505,7 @@ $("go").onclick = () => {
   document.querySelectorAll("tr.row").forEach(tr => { tr.onclick = () => showDetail(parseInt(tr.dataset.i, 10)); });
   if ($("backPrev")) $("backPrev").onclick = backPrev;
   document.querySelectorAll("button.histGo").forEach(b => {
-    b.onclick = () => rerunWithQuota(Number(b.dataset.rq), Number(b.dataset.sq));
+    b.onclick = () => jumpFrom(b);
   });
   if ($("histClear")) $("histClear").onclick = () => {
     if (!confirm("清空这次会话的对照清单？（名单本身不动）")) return;
@@ -501,7 +526,7 @@ $("go").onclick = () => {
         CURRENT.probe = pr;
         box.innerHTML = REPORT.probeTable(pr, true);
         box.querySelectorAll("button.probeUse").forEach(b => {
-          b.onclick = () => rerunWithQuota(Number(b.dataset.rq), Number(b.dataset.sq));
+          b.onclick = () => jumpFrom(b);
         });
       } catch (e) {
         box.innerHTML = '<div class="warn err">试算失败：' + e.message + '</div>';

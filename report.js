@@ -342,22 +342,89 @@ th{color:var(--sub);font-weight:600;font-size:12px}
     return (main || "—") + (bits.length ? "：" + bits.join("／") : "");
   }
 
-  function histTable(h, cur) {
+  // P56：清单从「配额的清单」升级成「配置的清单」——键＝配额＋参数指纹（方言／降权／门槛）
+  function fpKey(p) {
+    if (!p) return "-";
+    // 旧版清单没记参数：两边都退回 "-"，才配得上（宁可说「未记录」，也不假装是默认参数）
+    if (p.dl == null && p.dialect == null) return "-";
+    var dl = p.dl != null ? p.dl : Math.round((p.dialect || 0) * 100);
+    var dw = p.dw != null ? p.dw : Math.round((p.dupW || 0) * 100);
+    var gt = p.gt || p.gate || "auto";
+    return dl + "|" + dw + "|" + gt;
+  }
+  function fpTxt(p) {
+    if (!p) return "";
+    if (p.dl == null && p.dialect == null) return "参数未记录（旧版清单）";
+    var dl = p.dl != null ? p.dl : Math.round((p.dialect || 0) * 100);
+    var dw = p.dw != null ? p.dw : Math.round((p.dupW || 0) * 100);
+    var gt = p.gt || p.gate || "auto";
+    var g = ({ auto: "自动放宽", strict: "严格剔除", off: "完全不筛" })[gt] || gt;
+    return "方言 " + dl + "%／降权 " + (dw ? "−" + (dw / 100).toFixed(2) : "关") + "／门槛 " + g;
+  }
+  function fpDefault(p) {
+    if (p.dl == null && p.dialect == null) return false;
+    var dl = p.dl != null ? p.dl : Math.round((p.dialect || 0) * 100);
+    var dw = p.dw != null ? p.dw : Math.round((p.dupW || 0) * 100);
+    var gt = p.gt || p.gate || "auto";
+    return dl === 5 && dw === 3 && gt === "auto";
+  }
+  // 按指纹分组，保持第一次出现的顺序（同一组里的若干档＝同一个参数组合下改配额）
+  function histGroups(h) {
+    var out = [], map = {};
+    (h || []).forEach(function (r) {
+      var k = fpKey(r);
+      if (!map[k]) { map[k] = { key: k, dl: r.dl, dw: r.dw, gt: r.gt, rows: [] }; out.push(map[k]); }
+      map[k].rows.push(r);
+    });
+    out.forEach(function (g) { g.text = fpTxt(g); g.dflt = fpDefault(g); });
+    return out;
+  }
+
+  function histTable(h, cur, opt) {
+    opt = opt || {};
     if (!h || !h.length) return "";
-    var ck = cur ? (cur.radQ + "/" + cur.semQ) : null;
-    var rows = h.map(function (r, i) {
-      var isCur = ck === (r.radQ + "/" + r.semQ);
-      return "<tr" + (isCur ? ' style="background:#eef4ff;font-weight:600"' : (i === 0 ? ' style="background:#f7f9ff"' : "")) + "><td>"
-        + (i === 0 ? "基线" : "第 " + (i + 1) + " 条") + (isCur ? "　← 当前" : "") + "</td>"
-        + "<td>义类 ≤" + (r.semQ || "不限") + "／部首 ≤" + (r.radQ || "不限") + "</td>"
-        + "<td class='sc'>" + r.count + "</td><td class='mini'>" + esc((r.top5 || []).join("、") || "—") + "</td>"
-        + "<td>" + (i === 0 ? "—" : r.overlap + " 名") + "</td>"
-        + "<td class='mini'>" + esc(whyShort(r)) + "</td></tr>";
+    var gs = histGroups(h);
+    var ckFp = cur ? fpKey(cur) : null;
+    var cq = cur ? ((cur.radQ != null) ? (cur.radQ + "/" + cur.semQ)
+      : (cur.quota ? (cur.quota.radQ + "/" + cur.quota.semQ) : null)) : null;
+    var multi = gs.length > 1;
+    var hasBase = h.some(function (r) { return r.base; });   // 旧版清单没有 base 标记：第一条当基线
+    var head = "<thead><tr><th></th><th>配额</th><th>出几名</th><th>前 5 名</th><th>与基线重合</th><th>为什么是这么多</th>" + (opt.btn ? "<th></th>" : "") + "</tr></thead>";
+    var body = gs.map(function (g, gi) {
+      var isCurG = ckFp === g.key;
+      var maxC = 0;
+      g.rows.forEach(function (r) { if (r.count > maxC) maxC = r.count; });
+      var rows = g.rows.map(function (r) {
+        var isCur = isCurG && cq === (r.radQ + "/" + r.semQ);
+        var isB = r.base || (!hasBase && h.indexOf(r) === 0);
+        var label = isB ? "基线" : (r.k != null ? "档 " + r.k : "第 " + (h.indexOf(r) + 1) + " 条");
+        var btn = "";
+        if (opt.btn) {
+          btn = isCur ? "<td>—</td>"
+            : "<td><button class='histGo' data-rq='" + r.radQ + "' data-sq='" + r.semQ + "' data-dl='" + (r.dl != null ? r.dl : "") + "' data-dw='" + (r.dw != null ? r.dw : "") + "' data-gt='" + (r.gt || "") + "' style='font-size:12px;padding:1px 6px;width:auto;min-width:0'>回到这一档</button></td>";
+        }
+        return "<tr" + (isCur ? " style='background:#eef4ff;font-weight:600'" : (isB ? " style='background:#f7f9ff'" : "")) + "><td>"
+          + label + (isCur ? "　← 当前" : "") + "</td>"
+          + "<td>义类 ≤" + (r.semQ || "不限") + "／部首 ≤" + (r.radQ || "不限") + "</td>"
+          + "<td class='sc'>" + r.count + "</td><td class='mini'>" + esc((r.top5 || []).join("、") || "—") + "</td>"
+          + "<td>" + (isB ? "—" : (r.overlap != null ? r.overlap + " 名" : "—")) + "</td>"
+          + "<td class='mini'>" + esc(whyShort(r)) + "</td>" + btn + "</tr>";
+      }).join("");
+      var tbl = "<table class='tbl' style='margin-top:6px'>" + head + "<tbody>" + rows + "</tbody></table>";
+      if (!multi) return "<div class='hgrp'>" + tbl + "</div>";
+      return "<details class='hgrp'" + (isCurG || gi === 0 ? " open" : "") + "><summary>"
+        + "参数组 " + (gi + 1) + "　" + esc(g.text) + (g.dflt ? "（默认）" : "")
+        + "　" + g.rows.length + " 档 · 最多 " + maxC + " 名" + (isCurG ? "　<b>（当前参数）</b>" : "")
+        + "</summary>" + tbl + "</details>";
     }).join("");
-    return "<details class='cal' style='margin:10px 0'><summary>这次比过的几档（" + h.length + " 条）</summary>"
-      + "<table class='tbl' style='margin-top:8px'><thead><tr><th></th><th>配额</th><th>出几名</th><th>前 5 名</th><th>与基线重合</th><th>为什么是这么多</th></tr></thead><tbody>"
-      + rows + "</tbody></table>"
-      + "<div class='mini' style='margin-top:6px;color:#666'>「基线」是这次会话第一次生成用的配额；报告是当时的快照，不带「清空」按钮。</div></details>";
+    var foot = opt.page
+      ? "「基线」是你这次会话第一次生成的那一档。<b>改了方言／降权／门槛就算换了一组参数</b>，会另起一组、不再互相覆盖；同一组里换配额才是同一行表格内的若干档。最多留 5 组、每组 5 档，换姓名／命盘／字库或刷新页面都会清空。"
+      : "「基线」是这次会话第一次生成用的那一档；报告是当时的快照，不带按钮。";
+    return "<details class='cal' style='margin:10px 0'" + (opt.page ? " open" : "") + "><summary>这次比过的几档（" + h.length + " 条"
+      + (multi ? "，分 " + gs.length + " 组参数" : "") + "，最多留 5 组）</summary>"
+      + body + "<div class='mini' style='margin-top:6px'>" + foot
+      + (opt.clear ? " <button id='histClear' style='margin-left:8px;font-size:12px;padding:1px 8px;width:auto;min-width:0'>清空清单</button>" : "")
+      + "</div></details>";
   }
 
   function body(ctx) {
@@ -491,7 +558,7 @@ ${prevLine(ctx, list)}
       : (ctx.fromCode ? '<details class="cal" style="margin:10px 0"><summary>这次为什么只凑出这么几个（点开看）</summary><div class="mini" style="margin-top:8px;color:#666">这份报告是从分享码解出来的：码里只带名字、分数和命盘，没带「每道闸拦掉多少」的统计。想要那组数字，请在生成页重跑一次。</div></details>' : ""));
 
     // P53：会话内比过的几档
-    if (ctx.hist && ctx.hist.length > 1) h += histTable(ctx.hist, ctx.quota);
+    if (ctx.hist && ctx.hist.length > 1) h += histTable(ctx.hist, ctx);
 
     // P50：点过「算一下」才有的配额试算表
     if (ctx.probe) h += probeTable(ctx.probe);
@@ -795,5 +862,5 @@ ${prevLine(ctx, list)}
     return { rows: rows, bad: bad };
   }
 
-  global.REPORT = { CSS, body, build, card, praiseFor, link, decode, pack, unpack, voteCode, voteParse, voteTally, SHARE_BASE, esc, whyBlock, probeTable, prevLine, histTable, whyShort };
+  global.REPORT = { CSS, body, build, card, praiseFor, link, decode, pack, unpack, voteCode, voteParse, voteTally, SHARE_BASE, esc, whyBlock, probeTable, prevLine, histTable, whyShort, histGroups, fpKey, fpTxt };
 })(typeof window !== "undefined" ? window : globalThis);

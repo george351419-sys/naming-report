@@ -324,16 +324,35 @@ th{color:var(--sub);font-weight:600;font-size:12px}
   }
 
   // P53：会话内对照清单（报告里是静态表，不带「清空」按钮）
+  // P54：给清单每一行一句最短归因（为什么这一档只有这么多）——只用当场数出来的计数，不猜
+  function fmtN(n) { return (n || 0).toLocaleString("en-US"); }
+  function whyShort(r) {
+    if (!r) return "";
+    if (r.count >= (r.want || r.count)) return "够名额";
+    var bits = [];
+    if (r.quotaBlocked) bits.push("配额 " + fmtN(r.quotaBlocked));
+    if (r.homoBlocked) bits.push("谐音 " + fmtN(r.homoBlocked));
+    if (r.gateBlocked) bits.push("门槛 " + fmtN(r.gateBlocked));
+    var main = "";
+    if (r.quotaBlocked && r.quotaBlocked >= (r.homoBlocked || 0)) main = "卡在配额";
+    else if (r.homoBlocked) main = "卡在谐音";
+    else if (r.gateBlocked) main = "卡在走忌门槛";
+    if (r.relaxed) main += "（放宽补 " + (r.relaxedIn || 0) + " 名）";
+    if (r.futile) main += "；放宽无收益";
+    return (main || "—") + (bits.length ? "：" + bits.join("／") : "");
+  }
+
   function histTable(h) {
     if (!h || !h.length) return "";
     var rows = h.map(function (r, i) {
       return "<tr" + (i === 0 ? ' style="background:#f7f9ff"' : "") + "><td>" + (i === 0 ? "基线" : "第 " + (i + 1) + " 条") + "</td>"
         + "<td>义类 ≤" + (r.semQ || "不限") + "／部首 ≤" + (r.radQ || "不限") + "</td>"
         + "<td class='sc'>" + r.count + "</td><td class='mini'>" + esc((r.top5 || []).join("、") || "—") + "</td>"
-        + "<td>" + (i === 0 ? "—" : r.overlap + " 名") + "</td></tr>";
+        + "<td>" + (i === 0 ? "—" : r.overlap + " 名") + "</td>"
+        + "<td class='mini'>" + esc(whyShort(r)) + "</td></tr>";
     }).join("");
     return "<details class='cal' style='margin:10px 0'><summary>这次比过的几档（" + h.length + " 条）</summary>"
-      + "<table class='tbl' style='margin-top:8px'><thead><tr><th></th><th>配额</th><th>出几名</th><th>前 5 名</th><th>与基线重合</th></tr></thead><tbody>"
+      + "<table class='tbl' style='margin-top:8px'><thead><tr><th></th><th>配额</th><th>出几名</th><th>前 5 名</th><th>与基线重合</th><th>为什么是这么多</th></tr></thead><tbody>"
       + rows + "</tbody></table>"
       + "<div class='mini' style='margin-top:6px;color:#666'>「基线」是这次会话第一次生成用的配额；报告是当时的快照，不带「清空」按钮。</div></details>";
   }
@@ -773,5 +792,5 @@ ${prevLine(ctx, list)}
     return { rows: rows, bad: bad };
   }
 
-  global.REPORT = { CSS, body, build, card, praiseFor, link, decode, pack, unpack, voteCode, voteParse, voteTally, SHARE_BASE, esc, whyBlock, probeTable, prevLine, histTable };
+  global.REPORT = { CSS, body, build, card, praiseFor, link, decode, pack, unpack, voteCode, voteParse, voteTally, SHARE_BASE, esc, whyBlock, probeTable, prevLine, histTable, whyShort };
 })(typeof window !== "undefined" ? window : globalThis);

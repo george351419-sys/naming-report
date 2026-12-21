@@ -212,6 +212,8 @@
     <span class="mini">实现上刻意没去动 <code>CURRENT</code> 的历史：重排时把旧 <code>CURRENT</code> 整个存进 <code>PREV_L</code>，新一次生成照旧覆盖 <code>CURRENT</code>；配额用「一次性覆盖变量」传进去，进 <code>onclick</code> 第一件事就清空，所以手点「生成候选」不会莫名其妙还带着上一档的配额。导出的 HTML 报告里只保留静态文字对照、<b>不带按钮</b>——报告是快照，点了不该动。</span><br>
     45. <b>一次会话比过的几档，记在一张清单里（P53）</b>：P52 的对照只能比「上一版」，连点两次就只剩最近两条，更早的看不见。现在候选表上方多一张「这次会话比过的几档（最多留 5 条）」，每次生成或重排都压一条：配额、出几名、前 5 名、与基线重合几名。实测点一轮「≤3／≤4 → ≤3／≤6 → ≤3／≤8」：基线 22 名 → 26 名（与基线重合 20）→ 28 名（重合 16），一屏看完，不用来回点。
     <span class="mini">几条约束写死在实现里：<b>同一档配额只覆盖不重复堆</b>（不然点两次同一个按钮就多两条一样的）；<b>永远保住第一条基线</b>，超过 5 条时删的是中间那几条；<b>换姓名、换命盘、换字库都作废旧对照</b>，刷新页面也清空——清单只在一次会话里有意义，跨会话比就是比两件不同的事。报告里同样带这张表（≥2 条才出现），但<b>不带「清空清单」按钮</b>。</span><br>
+    46. <b>清单每行补一句「为什么是这么多」（P54）</b>：以前清单只有数字，「22 名」后面没有原因，读者得自己往下翻 P48 的漏斗。现在多一列：<b>「卡在配额；放宽无收益：配额 1,178／谐音 146／门槛 84,985」</b>。判词规则写死：<b>配额拦掉的组数 ≥ 谐音拦掉的组数 → 判「卡在配额」</b>，否则按谐音、再按门槛；够名额就只写「够名额」，不编理由；放宽过就补「（放宽补 N 名）」；P49 那种「放宽也买不到名字」标「放宽无收益」。
+    <span class="mini">这一列故意把「门槛拦 84,985 组」也列出来——数字最大的一项恰恰是最没用的那一项（P49 实测：门槛拦掉的全是本来就排不进配额的低分对）。所以「卡在配额」和「门槛 84,985」必须并排出现，否则读者只会盯着最大的那个数去找错原因。</span><br>
   </div>
 </div>
 
@@ -303,8 +305,12 @@ function recordHist(list) {
     const sb = new Set(base);
     overlap = all.filter(g => sb.has(g)).length;
   }
+  const st = list.stat || {};
   const row = { key: k, radQ: list.quota.radQ, semQ: list.quota.semQ, count: list.length,
-    want: list.topAsked || list.length, top5: all.slice(0, 5), all: all, overlap: overlap };
+    want: list.topAsked || list.length, top5: all.slice(0, 5), all: all, overlap: overlap,
+    // P54：这一档为什么只有这么多——把当场数出来的几道闸一起记下（不猜）
+    quotaBlocked: st.quotaBlocked || 0, homoBlocked: st.homoBlocked || 0, gateBlocked: st.gateBlocked || 0,
+    relaxed: !!list.gateRelaxed, relaxedIn: list.relaxedIn || 0, futile: !!list.relaxFutile };
   const idx = HIST.findIndex(x => x.key === k);
   if (idx >= 0) HIST[idx] = row; else HIST.push(row);
   while (HIST.length > 5) HIST.splice(1, 1);   // 永远保住第一条（基线）
@@ -313,9 +319,10 @@ function histTableHtml() {
   if (!HIST.length) return "";
   const rows = HIST.map((r, i) => `<tr${i === 0 ? ' style="background:#f7f9ff"' : ""}><td>${i === 0 ? "基线" : "第 " + (i + 1) + " 条"}</td>
     <td>义类 ≤${r.semQ || "不限"}／部首 ≤${r.radQ || "不限"}</td><td class="sc">${r.count}</td>
-    <td class="mini">${r.top5.join("、") || "—"}</td><td>${i === 0 ? "—" : r.overlap + " 名"}</td></tr>`).join("");
+    <td class="mini">${r.top5.join("、") || "—"}</td><td>${i === 0 ? "—" : r.overlap + " 名"}</td>
+    <td class="mini">${REPORT.whyShort(r)}</td></tr>`).join("");
   return `<details class="cal" style="margin:10px 0" open><summary>这次会话比过的几档（${HIST.length} 条，最多留 5 条）</summary>
-    <table class="tbl" style="margin-top:8px"><thead><tr><th></th><th>配额</th><th>出几名</th><th>前 5 名</th><th>与基线重合</th></tr></thead><tbody>${rows}</tbody></table>
+    <table class="tbl" style="margin-top:8px"><thead><tr><th></th><th>配额</th><th>出几名</th><th>前 5 名</th><th>与基线重合</th><th>为什么是这么多</th></tr></thead><tbody>${rows}</tbody></table>
     <div class="mini" style="margin-top:6px">「基线」是你这次会话第一次生成的那一档；换姓名、换命盘、换字库都会作废旧对照，刷新页面也会清空。<button id="histClear" style="margin-left:8px;font-size:12px;padding:1px 8px;width:auto;min-width:0">清空清单</button></div></details>`;
 }
 function cmpPrevLine() {
@@ -384,7 +391,9 @@ $("go").onclick = () => {
     relaxFutile: list.relaxFutile || null,                          // P49：门槛放宽了也没用（真闸是配额）
     quota: list.quota || null,                                      // P51：这次实际用的名额约束
     prev: (PREV_L && PREV_L.quota) ? { quota: PREV_L.quota, count: PREV_L.list.length, given: PREV_L.list.map(x => x.given) } : null,   // P52：上一版对照
-    hist: HIST.map(x => ({ semQ: x.semQ, radQ: x.radQ, count: x.count, top5: x.top5, overlap: x.overlap })),   // P53：会话内对照清单
+    hist: HIST.map(x => ({ semQ: x.semQ, radQ: x.radQ, count: x.count, top5: x.top5, overlap: x.overlap,
+      want: x.want, quotaBlocked: x.quotaBlocked, homoBlocked: x.homoBlocked, gateBlocked: x.gateBlocked,
+      relaxed: x.relaxed, relaxedIn: x.relaxedIn, futile: x.futile })),   // P53/P54：会话内对照清单 + 归因
   };
 
   recordHist(list);   // P53：每次生成/重排都记一条（同配额覆盖，不重复堆）

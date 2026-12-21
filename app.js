@@ -532,7 +532,8 @@
     const rawA = rawWOf(a, ctx.wmap), rawB = rawWOf(b, ctx.wmap);
     const elementRaw = (rawA + rawB) / 2;                 // −1…1
     const element = Math.max(0, Math.min(1, (elementRaw + 1) / 2));
-    const gated = elementRaw < ctx.gate;
+    const belowGate = elementRaw < ELEMENT_GATE;      // P49：这一名本身是否低于标准门槛（放宽后照样标，别把降级藏起来）
+    const gated = belowGate;
     const sh = shapeOf(surname, a, b, ctx.mode, ctx.favored);
     const o2 = ctx.nSyl - 2;
     ctx.ET[o2] = a._tone; ctx.EI[o2] = a._ini; ctx.EF[o2] = a._fin;
@@ -578,6 +579,7 @@
       total: Math.round(total * 1000) / 1000,
       totalCore: Math.round((total + dPen) * 1000) / 1000,   // 不含爆款降权的「口径分」，用于与引擎对账
       gated: gated,
+      belowGate: belowGate,
       elementRaw: r2(elementRaw),
       mismatch: gated ? "整名走忌（平均权重 " + r2(elementRaw) + " < " + ELEMENT_GATE + "），不推荐" : "",
       clash: (ctx.opt.zuo === 0 ? { level: "", items: [] } : clash(surname, a, b)),
@@ -604,7 +606,7 @@
     opt = opt || {};
     // P46：门槛三态交给用户——严格剔除／自动放宽（默认）／完全不筛
     const gateMode = opt.gate === "strict" ? "strict" : (opt.gate === "off" ? "off" : "auto");
-    GATE = gateMode === "off" ? -1 : ELEMENT_GATE;
+    GATE = (opt.__relaxed || gateMode === "off") ? -1 : ELEMENT_GATE;   // P49：__relaxed 进来的那一遍才真的不筛
     const mode = opt.mode || "kx";
     const sex = opt.sex || "";
     const tier = opt.tier || "s";
@@ -728,20 +730,8 @@
       for (let k = 0; k < arr.length && cands.length < CAP; k++) cands.push(arr[k]);
     }
 
-    // P45：硬门槛是引擎口径，但「精挑 S＋某盘」经常凑不满（引擎自己也只出得到 48 名）。
-    // 所以不够就放宽到 0（不再筛），并把这一批全部标 relaxed，界面上照实说。
-    const wantTop = Math.max(1, (opt.top || 12) * 2);
-    if (gateMode === "auto" && GATE > 0 && cands.length < wantTop && !opt.__relaxed) {
-      const keep = GATE; GATE = -1;
-      try {
-        const alt = generate(surname, prof, Object.assign({}, opt, { __relaxed: true }));
-        alt.relaxedGate = keep;
-        // P48：把「严格那一遍」的真实数字留给报告，别让读者只能看到放宽后的结果
-        alt.strictStat = { gate: keep, cands: cands.length, gateBlocked: gateBlocked,
-          homoBlocked: blockedCount, want: wantTop, pool: P.length, scanned: N * (N - 1) };
-        return alt;
-      } finally { GATE = keep; }
-    }
+    // P49：原来的触发条件是「进精算的候选 < 2×要几个」，而精算固定截 1,200 组，所以要 600 个以上才可能触发——
+    // 实测常规用法永远走不到。真正把名单压短的是多样性配额，所以改成「配额筛完仍不满」才放宽。
 
     const out = [];
     /* 一对字 → 一个完整候选：热循环只做粗算，精确分走 scoreOne（P44 抽出，便于对账） */
@@ -810,6 +800,28 @@
       picked.push(s);
       if (picked.length >= (opt.top || 10)) break;
     }
+    // P49：放宽按「配额筛完还差几个」判（这是真闸），并把严格那一遍的数字留全
+    const topAsked0 = opt.top || 10;
+    if (gateMode === "auto" && GATE > 0 && picked.length < topAsked0 && !opt.__relaxed) {
+      const keep = GATE;
+      let alt = null;
+      try {
+        alt = generate(surname, prof, Object.assign({}, opt, { __relaxed: true }));
+      } finally { GATE = keep; }
+      const gain = alt.length - picked.length;
+      // 放宽只有买到名字才算数；买不到就退回严格那一版，并把「真正的闸是配额」说出来（P49）
+      if (gain > 0) {
+        alt.relaxedGate = keep;
+        alt.relaxGain = gain;
+        alt.strictStat = { gate: keep, scanned: N * (N - 1), homoBlocked: blockedCount, gateBlocked: gateBlocked,
+          cands: cands.length, quotaBlocked: quotaBlocked, strictPicked: picked.length,
+          want: topAsked0, pool: P.length };
+        return alt;
+      }
+      picked.relaxFutile = { gate: keep, strictPicked: picked.length, relaxedPicked: alt.length,
+        want: topAsked0, quotaBlocked: quotaBlocked, gateBlocked: gateBlocked };
+    }
+
     if (out.genChar) picked.genChar = out.genChar;
     picked.blockedCount = blockedCount;
     picked.topAsked = opt.top || 10;                 // P42：要了几个
@@ -818,6 +830,7 @@
     picked.gateRelaxed = (gateMode === "auto" && GATE < ELEMENT_GATE);   // 只有「自动放宽」真的放宽时才提示
     picked.gate = GATE;
     picked.gateMode = gateMode;
+    picked.relaxedIn = picked.filter(x => x.belowGate).length;   // 其中低于标准门槛的（放宽才进来的）
     picked.poolSize = P.length;
     picked.scanned = N * (N - 1);
     picked.stat = Object.assign({}, funnel, {

@@ -249,7 +249,7 @@ th{color:var(--sub);font-weight:600;font-size:12px}
 
   // P48：把「为什么只凑出这么几个」「为什么放宽了」写成可折叠的一段，数字全部来自 generate 的 stat
   function fmtK(n) { return (n || 0).toLocaleString("en-US"); }
-  function whyBlock(st, strict) {
+  function whyBlock(st, strict, futile) {
     if (!st) return "";
     var rows = [];
     rows.push("字库漏斗：" + fmtK(st.all) + " 字名池 → 档位筛后 " + fmtK(st.tier) + " → 性别筛后 " + fmtK(st.sex)
@@ -262,6 +262,12 @@ th{color:var(--sub);font-weight:600;font-size:12px}
     rows.push("进精算（完整打分）：" + fmtK(st.cands) + " 组（粗分排序后取前 1,200）");
     rows.push("多样性配额拦：" + fmtK(st.quotaBlocked) + " 组（同一字 ≤2 次、同部首 ≤4、同义类 ≤3）");
     rows.push("<b>最后留下 " + st.picked + " 名</b>，要了 " + st.want + " 名" + (st.picked < st.want ? "——<b>凑不满，不是出错</b>，是上面几道闸加起来只剩这么多。" : "。"));
+    if (futile) {
+      rows.push("<b>门槛放宽也没用</b>：把「整名走忌」门槛从 " + futile.gate.toFixed(2)
+        + " 一路放到不筛，还是只有 " + futile.relaxedPicked + " 名（和严格口径的 " + futile.strictPicked + " 名一样）。"
+        + "所以真正卡住名额的是<b>多样性配额</b>——同一字 ≤2 次、同部首 ≤4、同义类 ≤3；门槛在这一步之前就把低分对拦掉了，"
+        + "但它们本来也排不进配额内。要更多选择，只能把配额调松（同部首 4→6、同义类 3→5）或换更宽的字库。");
+    }
     var strictTxt = "";
     if (strict && strict.gate > 0) {
       strictTxt = "<div style=\"margin-top:6px;color:#a2540a\">放宽前那一遍（门槛 " + strict.gate.toFixed(2) + "）："
@@ -400,7 +406,7 @@ ${row("忌音", s => (s.cantHit || []).length ? `<span style="color:#a2540a">${e
     });
 
     // P48：先给「为什么这么少」，再给口径总表；分享码不带统计时如实说明
-    h += (ctx.stat ? whyBlock(ctx.stat, ctx.strictStat)
+    h += (ctx.stat ? whyBlock(ctx.stat, ctx.strictStat, ctx.relaxFutile)
       : (ctx.fromCode ? '<details class="cal" style="margin:10px 0"><summary>这次为什么只凑出这么几个（点开看）</summary><div class="mini" style="margin-top:8px;color:#666">这份报告是从分享码解出来的：码里只带名字、分数和命盘，没带「每道闸拦掉多少」的统计。想要那组数字，请在生成页重跑一次。</div></details>' : ""));
 
     // P38 口径总表（独立一节，放在分数说明之前）

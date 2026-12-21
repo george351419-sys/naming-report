@@ -418,14 +418,16 @@ th{color:var(--sub);font-weight:600;font-size:12px}
       var maxC = 0;
       g.rows.forEach(function (r) { if (r.count > maxC) maxC = r.count; });
       var rows = g.rows.map(function (r) {
-        var isCur = isCurG && cq === (r.radQ + "/" + r.semQ);
         var isB = r.base || (!hasBase && h.indexOf(r) === 0);
         var cross = !!(curCx && r.cx && r.cx !== curCx);
+        // 跨盘的行永远不是「当前」——配额撞上了也只是一串巧合
+        var isCur = !cross && isCurG && cq === (r.radQ + "/" + r.semQ);
         if (cross) crossN++;
         var label = (cross ? "⚠ " : "") + (isB ? "基线" : (r.k != null ? "档 " + r.k : "第 " + (h.indexOf(r) + 1) + " 条"));
         var btn = "";
         if (opt.btn) {
-          btn = isCur ? "<td>—</td>"
+          btn = cross ? "<td class='mini' style='color:#a33;white-space:nowrap'>跨盘·只读</td>"
+            : isCur ? "<td>—</td>"
             : "<td><button class='histGo' data-rq='" + r.radQ + "' data-sq='" + r.semQ + "' data-dl='" + (r.dl != null ? r.dl : "") + "' data-dw='" + (r.dw != null ? r.dw : "") + "' data-gt='" + (r.gt || "") + "' data-du='" + (r.du != null ? r.du : "") + "' data-dm='" + (r.dm || "") + "' style='font-size:12px;padding:1px 6px;width:auto;min-width:0'>回到这一档</button></td>";
         }
         return "<tr" + (isCur ? " style='background:#eef4ff;font-weight:600'" : (isB ? " style='background:#f7f9ff'" : (cross ? " style='background:#fff7f7'" : ""))) + "><td title='" + esc(cross ? ("来自：" + (r.cxTxt || r.cx)) : "") + "'>"
@@ -896,5 +898,5 @@ ${prevLine(ctx, list)}
     return { rows: rows, bad: bad };
   }
 
-  global.REPORT = { CSS, body, build, card, praiseFor, link, decode, pack, unpack, voteCode, voteParse, voteTally, SHARE_BASE, esc, whyBlock, probeTable, prevLine, histTable, whyShort, histGroups, fpKey, fpTxt };
+  global.REPORT = { CSS, body, build, card, praiseFor, link, decode, pack, unpack, voteCode, voteParse, voteTally, SHARE_BASE, esc, whyBlock, probeTable, prevLine, histTable, whyShort, histGroups, fpKey, fpTxt, fpShort };
 })(typeof window !== "undefined" ? window : globalThis);

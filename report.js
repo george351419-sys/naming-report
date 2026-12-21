@@ -280,6 +280,29 @@ th{color:var(--sub);font-weight:600;font-size:12px}
       + '<div style="margin-top:6px;color:#666">这些数是本次运行当场数的，不是估计；换一个字库范围或配额，它们会整体变。</div></div></details>';
   }
 
+  // P50：配额试算表——「配额放到多少能出几个」的实测结果（只在用户点过按钮后才有）
+  function probeTable(pr) {
+    if (!pr || !pr.rows) return "";
+    var cur = pr.current || {};
+    var trs = pr.rows.map(function (r) {
+      var mark = r.isCur ? ' style="background:#eef4ff;font-weight:600"' : "";
+      var note = r.got >= pr.want ? "够名额"
+        : (r.radMax >= 8 ? "同部首堆到 " + r.radMax + " 个，名字开始同质化" : "还差 " + (pr.want - r.got) + " 个");
+      return "<tr" + mark + "><td>" + esc(r.lb) + "（义类 ≤" + (r.semQ || "不限") + "／部首 ≤" + (r.radQ || "不限") + "）</td>"
+        + "<td class='sc'>" + r.got + "</td><td>" + (r.got >= pr.want ? "够" : "差 " + (pr.want - r.got)) + "</td>"
+        + "<td>" + (r.isCur ? "当前这一版" : r.overlap + " 名") + "</td>"
+        + "<td>" + r.radMax + "</td><td class='mini'>" + note + "</td></tr>";
+    }).join("");
+    return "<details class='cal' style='margin:10px 0' open><summary>配额放到多少能出几个（实测，不是估算）</summary>"
+      + "<div class='mini' style='margin:8px 0 6px'>同一命盘、同一字库、同样要 " + pr.want + " 个，只换配额。当前是 "
+      + "义类 ≤" + (cur.semQ || "不限") + "／部首 ≤" + (cur.radQ || "不限") + "，实测 " + cur.got + " 名。"
+      + "</div>"
+      + "<table class='tbl'><thead><tr><th>配额档</th><th>出几名</th><th>够不够</th><th>与当前名单重合</th><th>同部首最多重复</th><th>代价</th></tr></thead><tbody>"
+      + trs + "</tbody></table>"
+      + "<div class='mini' style='margin-top:6px;color:#666'>「不限」那行数字最漂亮，也是唯一要小心的：同部首重复到两位数，名字会看着像一串亲戚。谱系感是审美问题，不是算错——但界面上得让你先看见这个代价，再自己决定。</div>"
+      + "<div class='mini' style='color:#666'>这组数字是当场跑出来的（每档重新枚举一遍），只描述本次命盘＋字库＋要几个；换盘就不同。</div></details>";
+  }
+
   function body(ctx) {
     const { surname, prof, list, mode, tier, dialect, dual, birth, sex, top } = ctx;
     const prov = ctx.prov || "";
@@ -408,6 +431,9 @@ ${row("忌音", s => (s.cantHit || []).length ? `<span style="color:#a2540a">${e
     // P48：先给「为什么这么少」，再给口径总表；分享码不带统计时如实说明
     h += (ctx.stat ? whyBlock(ctx.stat, ctx.strictStat, ctx.relaxFutile)
       : (ctx.fromCode ? '<details class="cal" style="margin:10px 0"><summary>这次为什么只凑出这么几个（点开看）</summary><div class="mini" style="margin-top:8px;color:#666">这份报告是从分享码解出来的：码里只带名字、分数和命盘，没带「每道闸拦掉多少」的统计。想要那组数字，请在生成页重跑一次。</div></details>' : ""));
+
+    // P50：点过「算一下」才有的配额试算表
+    if (ctx.probe) h += probeTable(ctx.probe);
 
     // P38 口径总表（独立一节，放在分数说明之前）
     h += calTable();
@@ -705,5 +731,5 @@ ${row("忌音", s => (s.cantHit || []).length ? `<span style="color:#a2540a">${e
     return { rows: rows, bad: bad };
   }
 
-  global.REPORT = { CSS, body, build, card, praiseFor, link, decode, pack, unpack, voteCode, voteParse, voteTally, SHARE_BASE, esc, whyBlock };
+  global.REPORT = { CSS, body, build, card, praiseFor, link, decode, pack, unpack, voteCode, voteParse, voteTally, SHARE_BASE, esc, whyBlock, probeTable };
 })(typeof window !== "undefined" ? window : globalThis);

@@ -841,6 +841,44 @@
     return picked;
   }
 
-  global.APP = { generate, scoreOne, mkCtx, wuge, sancai: sancaiOf, shapeOf, toneOf, shuli, normWeights, MAP, CH, clash, colloc,
+  /* P50：配额试算——同一命盘／字库／「要几个」，换几档配额看**实测**能出几名。
+     只在用户点按钮时跑（6 档 × 约 0.6 秒），不挂主流程；数字全部当场跑出来，不预估。 */
+  function quotaProbe(surname, prof, opt) {
+    const base = Object.assign({}, opt, { gate: "auto" });
+    const r0 = opt.radQ == null ? 4 : opt.radQ, s0 = opt.semQ == null ? 3 : opt.semQ;
+    const want = opt.top || 10;
+    const combos = [
+      { lb: "严格", semQ: 2, radQ: 3 }, { lb: "默认", semQ: 3, radQ: 4 },
+      { lb: "宽松", semQ: 4, radQ: 5 }, { lb: "只放部首", semQ: 3, radQ: 6 },
+      { lb: "部首再放", semQ: 3, radQ: 8 }, { lb: "不限", semQ: 0, radQ: 0 }
+    ];
+    const seen = {}, rows = [];
+    const cur = generate(surname, prof, base);
+    const curSet = new Set(cur.map(x => x.given));
+    const radMaxOf = list => {
+      const cnt = {};
+      for (const x of list) for (const ch of x.given) {
+        const m = MAP[ch], k = (m && m.r) || ("_" + ch);
+        cnt[k] = (cnt[k] || 0) + 1;
+      }
+      const v = Object.values(cnt);
+      return v.length ? Math.max.apply(null, v) : 0;
+    };
+    for (const c of combos) {
+      const key = c.semQ + "/" + c.radQ;
+      if (seen[key]) continue;
+      seen[key] = 1;
+      const t0 = Date.now();
+      const isCur = c.semQ === s0 && c.radQ === r0;
+      const list = isCur ? cur : generate(surname, prof, Object.assign({}, base, { radQ: c.radQ, semQ: c.semQ }));
+      let same = 0;
+      if (!isCur) for (const x of list) if (curSet.has(x.given)) same++;
+      rows.push({ lb: c.lb, semQ: c.semQ, radQ: c.radQ, got: list.length, radMax: radMaxOf(list),
+        isCur: isCur, overlap: isCur ? list.length : same, ms: Date.now() - t0 });
+    }
+    return { want: want, rows: rows, current: { semQ: s0, radQ: r0, got: cur.length } };
+  }
+
+  global.APP = { generate, scoreOne, mkCtx, quotaProbe, wuge, sancai: sancaiOf, shapeOf, toneOf, shuli, normWeights, MAP, CH, clash, colloc,
     dupRisk, soundRisk, dupPen, dupLevel, fmtDup, provMult, famOf, euphN, anchorOf, soundAgeOf, ivOf, dupPenIv, soundRiskIv };
 })(typeof window !== "undefined" ? window : globalThis);

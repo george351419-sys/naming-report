@@ -204,6 +204,8 @@
     <span class="mini">顺带说一件难看的真话：<b>P45 那个「凑不够自动放宽门槛」的分支，实际上几乎不会触发</b>——它的条件是「进精算的候选少于 2×要几个」，而进精算本身就固定截在 1,200 组，只有当你一次要 600 个以上才会小于 2×要几个；真要让它按设计工作，得把触发条件改成「按配额筛完仍不满」。本轮只把「放宽前那一遍的真实数字」留下来（`strictStat`：门槛 0.50 时枚举多少组、门槛拦掉多少、只剩几组能进精算），并<b>没有偷偷改触发条件</b>——改口径要单独立一轮并重跑金标。报告里凡出现「已放宽」，就会同时给出放宽前那组数，让你看见放宽买到了什么。</span><br>
     41. <b>「放宽」这条分支原来有两层死代码，现在修好并给出结论（P49）</b>：第一层是触发条件——上一轮已说明它要「一次要 600 个以上」才可能进；第二层更隐蔽：<b>递归进去以后入口又把门槛重置回了 0.50</b>（`generate()` 开头无条件 `GATE = ELEMENT_GATE`），所以即便触发了也从来没真放宽过。现在改成 `__relaxed` 进来才不筛，<b>并且只在真能多出名字时才采纳</b>：拿「李姓女 · S＋A · 要 48 个」实测，放宽到不筛仍是 <b>22 名</b>，与严格口径一模一样——于是界面不再假装放宽，而是直说「<b>门槛放宽也补不满，真正卡名额的是多样性配额</b>（同部首 ≤4、同义类 ≤3），要更多只能调配额或换宽字库」。我又拿 6 组真实命盘与 3 组合成命盘（单喜金、金水重、土木金）各跑 10／24／48 三档，<b>没有一例放宽能多出名字</b>：门槛拦掉的全是本来就排不进配额的低分对。这是本轮最值得记的一句真话——<b>门槛看起来最像闸，其实配额才是闸</b>。
     <span class="mini">顺带把「整名走忌」的标记改成按<b>固定</b>门槛 0.5 判（以前按当次 `GATE` 判），否则一旦放宽，那些低分名字就会假装「没走忌」。现在它们进得来也藏不住：候选详情仍然写「整名走忌（平均权重 x &lt; 0.5），不推荐」。</span><br>
+    42. <b>「配额放到多少能出几个」变成一张当场跑出来的表（P50）</b>：上一轮我说「要更多请把配额调松」，这话当时是空头支票——调到多少、能出几个、代价是什么，一个数都没有。现在候选表上方有个按钮<b>「算一下：配额放到多少能出几个（6 档，约 4 秒）」</b>，点了才跑，不点不占生成时间。同一命盘、同一字库、同样要 48 个，实测：严格（义类 ≤2／部首 ≤3）19 名 → 默认（≤3／≤4）22 名 → 宽松（≤4／≤5）25 名 → 只放部首（≤3／≤6）26 名 → 部首再放（≤3／≤8）28 名 → <b>不限 48 名</b>。表里同时给「与当前名单重合几名」和「同部首最多重复几个」：<b>「不限」那档能凑满 48，代价是同部首堆到 29 个</b>——数字最漂亮，也是唯一要小心的。
+    <span class="mini">为什么做成按钮而不是自动跑：6 档每档都要重新枚举一遍（本例 28.6 万组），一次约 4 秒；自动跑会把你每次生成都拖慢 4 秒，只为回答一个你未必问的问题。代价栏的判词是写死的规则（够名额／还差 N 个／同部首堆到 ≥8 视为开始同质化），不是模型感觉。</span><br>
   </div>
 </div>
 
@@ -364,6 +366,9 @@ $("go").onclick = () => {
     ${list.gateRelaxed ? `<div class="warn" style="margin-bottom:6px">这一档<b>凑不够</b>，本次把「整名走忌」的门槛从 <b>0.5</b> 放宽到 <b>${list.gate.toFixed(2)}</b>：名单里带「整名偏忌」标记的名字，五行这一项本来就是低分，选它们等于认了这一点。想干净：换「字库范围」到 S＋A 或全库。</div>` : ""}
     ${list.relaxFutile ? `<div class="warn" style="margin-bottom:6px">这一档<b>门槛放宽也补不满</b>：把「整名走忌」门槛从 <b>${list.relaxFutile.gate.toFixed(2)}</b> 放到不筛，仍只有 <b>${list.relaxFutile.relaxedPicked}</b> 名（严格口径 ${list.relaxFutile.strictPicked} 名）。真正卡名额的是<b>多样性配额</b>（同部首 ≤4、同义类 ≤3），不是门槛——要更多请把配额调松。</div>` : ""}
     ${window.REPORT && list.stat ? REPORT.whyBlock(list.stat, list.strictStat, list.relaxFutile) : ""}
+    <div style="margin:0 0 8px"><button id="btnProbe">算一下：配额放到多少能出几个（6 档，约 4 秒）</button>
+      <span class="mini" style="margin-left:6px">不点就不跑，不占你生成的时间</span></div>
+    <div id="probeOut"></div>
     ${list.genChar ? `<div class="mini" style="margin-bottom:6px">已启用辈分字「<b>${list.genChar.ch}</b>」${list.genChar.pos === 1 ? "（第 1 字）" : list.genChar.pos === 2 ? "（第 2 字）" : "（不指定位置）"}${list.genChar.wx === "无定向" ? "，该字为无定向，按中性 0.15 计" : `，该字属${list.genChar.wx}`}${list.genChar.extra ? "；来自辈分备用表（名池外 23 字）" : ""}</div>` : ""}
     <div class="mini" style="margin-bottom:8px">权重：${wTxt(CURRENT.dialect)}${CURRENT.dupW ? `／爆款降权 <b>−${CURRENT.dupW.toFixed(2)}</b>（已计入总分）` : "／爆款降权 关"}／走忌门槛 <b>${({auto:"自动放宽",strict:"严格剔除",off:"完全不筛"})[CURRENT.gate || "auto"]}</b></div>
     ${(DATA.caliber && DATA.caliber.length) ? `<details class="cal" style="margin:0 0 10px">
@@ -391,6 +396,25 @@ $("go").onclick = () => {
     </table>
     <div id="detail"></div>`;
   document.querySelectorAll("tr.row").forEach(tr => { tr.onclick = () => showDetail(parseInt(tr.dataset.i, 10)); });
+  // P50：配额试算按钮（点了才跑，跑完把结果存进 CURRENT，导出的报告里也会带上）
+  if ($("btnProbe")) $("btnProbe").onclick = () => {
+    const box = $("probeOut");
+    box.innerHTML = '<div class="mini" style="margin:0 0 8px">正在试算 6 档配额，每档都要重新枚举一遍，约 4 秒…</div>';
+    setTimeout(() => {
+      try {
+        const QM2 = { strict: [2, 3], std: [3, 4], loose: [4, 5], off: [0, 0] };
+        const qv = QM2[CURRENT.quota] || QM2.std;
+        const pr = APP.quotaProbe(CURRENT.surname, CURRENT.prof, {
+          sex: CURRENT.sex, top: CURRENT.top, tier: CURRENT.tier, radQ: qv[1], semQ: qv[0],
+          dupW: CURRENT.dupW, nat: 1, prov: CURRENT.prov, dual: CURRENT.dual, gate: CURRENT.gate
+        });
+        CURRENT.probe = pr;
+        box.innerHTML = REPORT.probeTable(pr);
+      } catch (e) {
+        box.innerHTML = '<div class="warn err">试算失败：' + e.message + '</div>';
+      }
+    }, 50);
+  };
   $("expHtml").onclick = () => {
     const html = REPORT.build(CURRENT);
     const blob = new Blob([html], { type: "text/html;charset=utf-8" });

@@ -133,6 +133,14 @@ body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.7 -apple-system,
 .wrap{max-width:860px;margin:0 auto;padding:32px 22px 60px}
 h1{font-size:24px;margin:0 0 4px}
 .lead{color:var(--sub);font-size:13px;margin-bottom:22px}
+/* P62 报告顶部推荐语：给家人第一眼看的那三句 */
+.rec{border:1px solid #cfd9ee;background:linear-gradient(180deg,#f5f8ff,#fff);border-radius:12px;padding:16px 18px;margin:0 0 18px;page-break-inside:avoid;break-inside:avoid}
+.rec .top{font-size:12px;letter-spacing:.18em;color:var(--brand);margin-bottom:6px}
+.rec .nm{font-size:26px;font-weight:700;letter-spacing:.04em;line-height:1.35}
+.rec .nm .s{font-size:15px;color:var(--brand);margin-left:12px;font-variant-numeric:tabular-nums}
+.rec .sy{font-size:13.5px;margin-top:8px;line-height:1.8}
+.rec .cav{font-size:12px;color:#a2540a;margin-top:8px;line-height:1.7}
+.rec .tail{font-size:12px;color:var(--sub);margin-top:8px}
 h2{font-size:16px;margin:26px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line)}
 .card{border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px;page-break-inside:avoid;break-inside:avoid}
 .kv{display:flex;flex-wrap:wrap;gap:6px 20px;font-size:13px;color:var(--sub)}
@@ -276,8 +284,8 @@ th{color:var(--sub);font-weight:600;font-size:12px}
     if (a < 0.0005) return "0.000";
     return (v > 0 ? "+" : "−") + a.toFixed(3);
   }
-  function diffLine(list, ctx) {
-    if (!list || list.length < 2) return "";
+  function diffCore(list, ctx) {
+    if (!list || list.length < 2) return null;
     var a = list[0], b = list[1];
     var wd = (ctx && ctx.dialect != null) ? ctx.dialect : 0.05;
     var ca = contribs(a, wd), cb = contribs(b, wd), mb = {};
@@ -285,18 +293,40 @@ th{color:var(--sub);font-weight:600;font-size:12px}
     var ds = ca.map(function (x) { return { k: x.k, d: x.c - (mb[x.k] == null ? x.c : mb[x.k]) }; })
       .filter(function (x) { return Math.abs(x.d) >= 0.0005; });
     var dt = a.total - b.total;
-    var nameA = a.name || "", nameB = b.name || "";
-    // 同分：名次只是枚举先后，不构成优劣——这一句必须说出来
-    if (Math.abs(dt) < 0.0005) {
-      return '<div class="mini" style="margin:0 0 8px;color:#555">' + esc(nameA) + ' 与 ' + esc(nameB)
-        + ' <b>同分</b>（' + a.total.toFixed(3) + '）：名次只是枚举先后，不构成优劣，别把这个顺序当结论。</div>';
-    }
     var win = ds.filter(function (x) { return x.d > 0; }).sort(function (x, y) { return y.d - x.d; });
     var los = ds.filter(function (x) { return x.d < 0; }).sort(function (x, y) { return x.d - y.d; });
     var topW = win.slice(0, 2), topL = los.slice(0, 1);
     var used = 0; topW.concat(topL).forEach(function (x) { used += x.d; });
-    var rest = dt - used;
-    var restN = ds.length - topW.length - topL.length;
+    return {
+      a: a, b: b, dt: dt, ds: ds, win: win, los: los, topW: topW, topL: topL,
+      rest: dt - used, restN: ds.length - topW.length - topL.length,
+      tie: Math.abs(dt) < 0.0005, tiny: Math.abs(dt) < 0.003
+    };
+  }
+  // P62：同一份差值，另给一句纯文本版（报告顶部的推荐语要用，不能塞折叠块）
+  function diffTxt(list, ctx) {
+    var c = diffCore(list, ctx);
+    if (!c) return "";
+    var nmB = c.b.name || "";
+    if (c.tie) return "与第 2 名 " + nmB + " 同分（" + c.a.total.toFixed(3) + "），名次只是枚举先后，不构成优劣。";
+    var seg = [];
+    if (c.topW.length) seg.push("赢在 " + c.topW.map(function (x) { return (PART_LB[x.k] || x.k) + " " + _sg(x.d); }).join("、"));
+    if (c.topL.length) seg.push("输在 " + c.topL.map(function (x) { return (PART_LB[x.k] || x.k) + " " + _sg(x.d); }).join("、"));
+    return "比第 2 名 " + nmB + " 高 " + c.dt.toFixed(3) + " 分" + (seg.length ? "：" + seg.join("；") : "")
+      + (c.tiny ? "——这个差距比同名区间的误差还小，实际等于并列。" : "。");
+  }
+  function diffLine(list, ctx) {
+    var c0 = diffCore(list, ctx);
+    if (!c0) return "";
+    var a = c0.a, b = c0.b, dt = c0.dt, ds = c0.ds;
+    var win = c0.win, los = c0.los, topW = c0.topW, topL = c0.topL;
+    var rest = c0.rest, restN = c0.restN;
+    var nameA = a.name || "", nameB = b.name || "";
+    // 同分：名次只是枚举先后，不构成优劣——这一句必须说出来
+    if (c0.tie) {
+      return '<div class="mini" style="margin:0 0 8px;color:#555">' + esc(nameA) + ' 与 ' + esc(nameB)
+        + ' <b>同分</b>（' + a.total.toFixed(3) + '）：名次只是枚举先后，不构成优劣，别把这个顺序当结论。</div>';
+    }
     function txt(x) { return '<b>' + (PART_LB[x.k] || x.k) + '</b> ' + _sg(x.d); }
     var seg = [];
     if (topW.length) seg.push("赢在 " + topW.map(txt).join("、"));
@@ -320,6 +350,41 @@ th{color:var(--sub);font-weight:600;font-size:12px}
       + (note.length ? note.join("") : "")
       + '差别在 0.003 这个量级时，本身就在同名区间（±2—3 倍）与降权口径的误差里：<b>名次只在同一版口径内成立</b>，别把它当精确排序。</div></details></div>';
   }
+  /* ---------- P62 报告顶部：给家人第一眼看的三句推荐语 ---------- */
+  function recBlock(list, ctx) {
+    if (!list || !list.length) return "";
+    var a = list[0], p = (a.parts || {}), sur = ctx.surname || "";
+    var MAP = (global.APP && global.APP.MAP) || {};
+    var chars = String(a.given || "").split("").map(function (c) { return MAP[c] || { c: c }; });
+    var wxs = chars.map(function (c) { return "「" + c.c + "」" + (c.w || "无定向"); }).join("、");
+    var toneTxt = (a.tones || []).join("-");
+    var clTxt = (a.cl && a.cl.length) ? "有连读提示" : "无连读";
+    // ivYr 自带「人/年」，没有区间时退回点值；两条路都统一成「数值 + 单位」再拼，避免出现「人/年 人/年」
+    var dupTxt = ivYr(a, sur) || (fmtDup(a.dupChar != null ? a.dupChar : a.dup) + " 人/年");
+    var lvl = (typeof APP !== "undefined" && APP.dupLevel)
+      ? APP.dupLevel(a.dupChar != null ? a.dupChar : a.dup) : "";
+    var fav = (ctx.prof && ctx.prof.favored || []).join("、") || "—";
+    var s2 = "两字落 " + wxs + "，喜用是 " + fav + "，五行契合 <b>" + (p.element == null ? "—" : p.element.toFixed(2)) + "</b>"
+      + "（原始权重 " + (p.elementRaw == null ? "—" : p.elementRaw) + "）；调型 <b>" + (toneTxt || "—") + "</b>、" + clTxt
+      + "；同名 <b>" + dupTxt + "</b>" + (lvl ? "（" + lvl + "）" : "") + "。";
+    // 真话：这里是「按当前口径分最高」，不是「最好的名字」；门槛/补位/并列都要摆在明面上
+    var cav = [];
+    if (a.belowGate) cav.push("⚠ 这一名整名平均原始权重 " + (p.elementRaw == null ? "—" : p.elementRaw) + " 低于 0.50（整名偏忌），是这一档<b>放宽门槛</b>之后才进来的——五行那一项本来就低分。");
+    var weak = chars.filter(function (c) { return (c.l || "S") !== "S"; }).map(function (c) { return "「" + c.c + "」"; });
+    if (weak.length) cav.push("⚠ 名内 " + weak.join("") + " 不在精挑 S 层（补位字），能看，但不算精挑。");
+    if (list.length === 1) cav.push("这一档只出了 1 名，没有第 2 名可比。");
+    return '<div class="rec">'
+      + '<div class="top">推 荐 · 按这一版口径</div>'
+      + '<div class="nm">' + esc(sur) + esc(a.given || "") + '<span class="s">' + a.total.toFixed(3) + '</span></div>'
+      + '<div class="sy">① 这一版 ' + list.length + ' 名里，它的综合分最高。<br>'
+      + '② ' + s2 + '<br>'
+      + '③ ' + esc(diffTxt(list, ctx)) + '</div>'
+      + (cav.length ? '<div class="cav">' + cav.join("<br>") + '</div>' : "")
+      + '<div class="tail">推荐＝<b>按当前口径分最高</b>，不是「最好的名字」——顺口、字义好不好听、像不像自家人，笔在你们手上。'
+      + '下面就是完整台账（命盘 → 候选 → 逐个分项 → 口径总表），想核对哪一条都能翻到。</div>'
+      + '</div>';
+  }
+
   // P48：把「为什么只凑出这么几个」「为什么放宽了」写成可折叠的一段，数字全部来自 generate 的 stat
   function fmtK(n) { return (n || 0).toLocaleString("en-US"); }
   function whyBlock(st, strict, futile) {
@@ -547,6 +612,9 @@ th{color:var(--sub);font-weight:600;font-size:12px}
     // 抬头
     let h = `<h1>起名报告 · ${esc(surname)}姓</h1>
 <div class="lead">${esc(birth || "")}　${sexTxt}　${modeTxt}　字库：${tierTxt}　生成于 ${stamp}</div>`;
+
+    // P62：先给推荐语，再进台账
+    h += recBlock(list, ctx);
 
     // 八字
     h += `<h2>一、命盘与喜用</h2><div class="card">
@@ -969,5 +1037,5 @@ ${diffLine(list, { dialect: dialect })}
     return { rows: rows, bad: bad };
   }
 
-  global.REPORT = { CSS, body, build, card, praiseFor, link, decode, pack, unpack, voteCode, voteParse, voteTally, SHARE_BASE, esc, whyBlock, probeTable, prevLine, histTable, whyShort, histGroups, fpKey, fpTxt, fpShort, diffLine, contribs, PART_LB };
+  global.REPORT = { CSS, body, build, card, praiseFor, link, decode, pack, unpack, voteCode, voteParse, voteTally, SHARE_BASE, esc, whyBlock, probeTable, prevLine, histTable, whyShort, histGroups, fpKey, fpTxt, fpShort, diffLine, diffTxt, recBlock, contribs, PART_LB };
 })(typeof window !== "undefined" ? window : globalThis);

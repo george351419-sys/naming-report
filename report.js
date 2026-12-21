@@ -430,10 +430,11 @@ th{color:var(--sub);font-weight:600;font-size:12px}
             : isCur ? "<td>—</td>"
             : "<td><button class='histGo' data-rq='" + r.radQ + "' data-sq='" + r.semQ + "' data-dl='" + (r.dl != null ? r.dl : "") + "' data-dw='" + (r.dw != null ? r.dw : "") + "' data-gt='" + (r.gt || "") + "' data-du='" + (r.du != null ? r.du : "") + "' data-dm='" + (r.dm || "") + "' style='font-size:12px;padding:1px 6px;width:auto;min-width:0'>回到这一档</button></td>";
         }
-        return "<tr" + (isCur ? " style='background:#eef4ff;font-weight:600'" : (isB ? " style='background:#f7f9ff'" : (cross ? " style='background:#fff7f7'" : ""))) + "><td title='" + esc(cross ? ("来自：" + (r.cxTxt || r.cx)) : "") + "'>"
+        return "<tr" + (isCur ? " style='background:#eef4ff;font-weight:600'" : (isB ? " style='background:#f7f9ff'" : (cross ? " style='background:#fff7f7'" : ""))) + "><td title='" + esc((cross ? ("来自：" + (r.cxTxt || r.cx)) : "") + (r.at ? (cross ? "｜" : "") + "记于 " + r.at + "（本机时钟，无时区）" : "")) + "'>"
           + label + (isCur ? "　← 当前" : "") + "</td>"
           + "<td>义类 ≤" + (r.semQ || "不限") + "／部首 ≤" + (r.radQ || "不限") + "</td>"
-          + "<td class='sc'>" + r.count + "</td><td class='mini'>" + esc((r.top5 || []).join("、") || "—") + "</td>"
+          + "<td class='sc'>" + r.count + (r.best != null ? "<span class='mini' style='font-weight:400'> 最高 " + Number(r.best).toFixed(3) + "</span>" : "") + "</td>"
+          + "<td class='mini'>" + esc((r.top5 || []).join("、") || "—") + "</td>"
           + "<td>" + (isB ? "—" : (r.overlap != null ? r.overlap + " 名" : "—")) + "</td>"
           + "<td class='mini'>" + esc(whyShort(r)) + "</td>" + btn + "</tr>";
       }).join("");
@@ -457,7 +458,7 @@ th{color:var(--sub);font-weight:600;font-size:12px}
       : "「基线」是这次会话第一次生成用的那一档；报告是当时的快照，不带按钮。";
     return "<details class='cal' style='margin:10px 0'" + (opt.page ? " open" : "") + "><summary>这次比过的几档（" + h.length + " 条"
       + (all.length > 1 ? "，分 " + all.length + " 组参数" : "") + "，活跃最多 5 组）</summary>"
-      + (crossN ? "<div class='mini' style='color:#a33;margin:6px 0'>⚠ 跨命盘对照：下面有 <b>" + crossN + "</b> 档来自别的姓氏／命盘／字库／省份（悬停行首可看来源），分数不能横比——只能看各自「为什么是这么多」。</div>" : "")
+      + (crossN ? "<div class='mini' style='color:#a33;margin:6px 0'>⚠ 跨命盘对照：下面有 <b>" + crossN + "</b> 档来自别的姓氏／命盘／字库／省份（悬停行首可看来源），分数不能横比——只能看各自「出几名／谁在前」与「为什么是这么多」；<b>最高分只作记录，别拿来比大小</b>。</div>" : "")
       + body + "<div class='mini' style='margin-top:6px'>" + foot
       + (opt.clear ? " <button id='histClear' style='margin-left:8px;font-size:12px;padding:1px 8px;width:auto;min-width:0'>清空清单</button>" : "")
       + "</div></details>";

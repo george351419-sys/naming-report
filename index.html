@@ -224,6 +224,8 @@
     <span class="mini">顺手补了一个从 P52 起就存在的旧账：<code>CURRENT</code> 是在记录这一档<b>之前</b>拍的，所以导出的 HTML 报告里永远比页面少最新一行。现在改成「先记清单、再拍 CURRENT」，并加了静态守护（冒烟会检查这两句的先后顺序）。剩下的真话：命盘指纹只认四柱字符串，同一时辰排出来的盘永远相同——但<b>换了分钟却没换柱</b>（例如 10:00 与 10:30 同柱）时指纹不变，旧对照会保留，这是刻意的：柱没变，喜用就没变，横比是成立的。</span><br>
     51. <b>作废也留尾巴：你还能「仍然要和它比」（P59）</b>：P58 把跨盘旧对照整清掉，只留一句「作废 2 条」——想回看「刚才那档叫什么、出几名」就没了，等于替你做了决定。现在作废时把那几条压成摘要留在提示里（条件／参数／配额／出几名／前 3 名），并给一个按钮<b>「仍然要和它比（标 ⚠，只读）」</b>：点了它们会被摆回清单，行首标 ⚠、底淡红、按钮位置写「跨盘·只读」而不是「回到这一档」——能看，不能跳，也不会被误标成「当前」。截图就是摆回来之后：陈姓基线是「← 当前」，两条李姓旧档挂在下面标 ⚠ 与「跨盘·只读」。
     <span class="mini">这轮抓到两个只有真开浏览器才会露的错。一，作废摘要调用 <code>REPORT.fpShort</code>，但那个函数<b>忘了导到全局</b>——于是「换姓 → 点生成」直接抛 <code>TypeError</code>，整块结果不刷新，看着像按钮失灵。二，跨盘行只比配额就判「当前」，于是李姓那条旧档在陈姓页面上顶着「← 当前」，正是这轮要消灭的假比较，只是换了个位置冒出来。两条都已在冒烟里加了断言。</span><br>
+    52. <b>每档记「最高分」和「记于几秒」，并明说分数不能横比（P60）</b>：P59 摆回来的旧档只能说「出 10 名、前 3 名是谁」，说不出「这一档最高多少」，于是「比一比」其实只剩比名数。现在每一档在旁边记下本档最高分（清单里跟在「出几名」后面，如「<b>10 最高 0.956</b>」），作废摘要里另开「时刻」「最高分」两列。
+    <span class="mini">这里必须说清两件事。一，<b>最高分只在同一命盘内可比</b>：陈姓这一版 0.959、李姓旧档 0.956，看着只差 0.003，其实两把尺子量的不是一件事（喜用、字库、同名估算都换了），所以跨盘那两行旁边直接写「<b>最高分只作记录，别拿来比大小</b>」，而不是留给你自己猜。二，<b>「记于」是本机时钟、不写时区</b>：它只用来排先后（同一次会话里谁先谁后），不是可信的时间戳；换台机器看，秒数可能对不上。</span><br>
   </div>
 </div>
 
@@ -361,6 +363,8 @@ function recordHist(list, p) {
   const isBase = idxOld >= 0 ? !!HIST[idxOld].base : (!baseRow);
   const row = { key: k, fp, dl, dw, gt, du, dm, cx: cx, cxTxt: cxTxt, arch: idxOld >= 0 ? !!HIST[idxOld].arch : false, radQ: list.quota.radQ, semQ: list.quota.semQ, count: list.length,
     want: list.topAsked || list.length, top5: all.slice(0, 5), all: isBase ? all : null, overlap: overlap,
+    best: list.length ? list[0].total : null,                       // P60：这一档最高分（不同盘不可横比）
+    at: new Date().toTimeString().slice(0, 8),                      // P60：记录时刻，只在悬停里出现
     base: isBase, k: isBase ? 0 : sameG.length + (baseRow ? 1 : 0), seq: ++HIST_SEQ,
     // P54：这一档为什么只有这么多——把当场数出来的几道闸一起记下（不猜）
     quotaBlocked: st.quotaBlocked || 0, homoBlocked: st.homoBlocked || 0, gateBlocked: st.gateBlocked || 0,
@@ -396,9 +400,9 @@ function recordHist(list, p) {
 function histVoidHtml() {
   if (!HIST_VOID) return "";
   const rows = HIST_VOID.rows || [];
-  const tb = rows.length ? `<details style="margin-top:6px"><summary style="cursor:pointer;font-size:12px">作废的是哪 ${rows.length} 条（点开看：条件／配额／出几名／前 3 名）</summary>
-    <table class="tbl" style="margin-top:6px;font-size:12px"><thead><tr><th>来自哪一盘</th><th>参数</th><th>配额</th><th>出几名</th><th>前 3 名</th></tr></thead><tbody>
-    ${rows.map(r => `<tr><td class="mini">${r.cxTxt || "—"}</td><td class="mini">${(REPORT.fpShort(r) || "").replace(/^・/, "").split("・").join("／") || "默认参数"}</td><td>义类 ≤${r.semQ || "不限"}／部首 ≤${r.radQ || "不限"}</td><td class="sc">${r.count}</td><td class="mini">${(r.top5 || []).slice(0, 3).join("、") || "—"}</td></tr>`).join("")}
+  const tb = rows.length ? `<details style="margin-top:6px"><summary style="cursor:pointer;font-size:12px">作废的是哪 ${rows.length} 条（点开看：条件／时刻／配额／出几名／最高分／前 3 名）</summary>
+    <table class="tbl" style="margin-top:6px;font-size:12px"><thead><tr><th>来自哪一盘</th><th>时刻</th><th>参数</th><th>配额</th><th>出几名</th><th>最高分</th><th>前 3 名</th></tr></thead><tbody>
+    ${rows.map(r => `<tr><td class="mini">${r.cxTxt || "—"}</td><td class="mini">${r.at || "—"}</td><td class="mini">${(REPORT.fpShort(r) || "").replace(/^・/, "").split("・").join("／") || "默认参数"}</td><td>义类 ≤${r.semQ || "不限"}／部首 ≤${r.radQ || "不限"}</td><td class="sc">${r.count}</td><td class="sc">${r.best != null ? r.best.toFixed(3) : "—"}</td><td class="mini">${(r.top5 || []).slice(0, 3).join("、") || "—"}</td></tr>`).join("")}
     </tbody></table></details>` : "";
   return `<div class="warn" style="margin-bottom:6px;background:#fff7f7;border-color:#f0c2c2;color:#7a2020">⚠ <b>命盘／姓氏／字库／省份变了</b>：上面对照里的 <b>${HIST_VOID.n}</b> 条<b>已作废</b>，不参与本次比较。作废时的条件变化：${HIST_VOID.why}。跨盘比分数没有意义——喜用、字库都换了，只能各自看「为什么是这么多」。
     ${rows.length ? `<button id="voidCompare" style="margin-left:8px;font-size:12px;padding:1px 8px;width:auto;min-width:0">仍然要和它比（标 ⚠，只读）</button>` : ""}
@@ -409,7 +413,7 @@ function histProj(x) {
     want: x.want, quotaBlocked: x.quotaBlocked, homoBlocked: x.homoBlocked, gateBlocked: x.gateBlocked,
     relaxed: x.relaxed, relaxedIn: x.relaxedIn, futile: x.futile,
     dl: x.dl, dw: x.dw, gt: x.gt, du: x.du, dm: x.dm, arch: x.arch, base: !!x.base, k: x.k,
-    cx: x.cx, cxTxt: x.cxTxt };
+    cx: x.cx, cxTxt: x.cxTxt, best: x.best, at: x.at };
 }
 function histTableHtml() {
   return REPORT.histTable(HIST.concat(XCROSS), CURRENT, { btn: true, clear: true, page: true });

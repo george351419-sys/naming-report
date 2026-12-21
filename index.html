@@ -109,6 +109,11 @@
         <option value="loose">宽松（义类 ≤4／部首 ≤5）</option>
         <option value="off">不限（只看单字 ≤2）</option>
       </select></div>
+      <div><label>走忌的名字（门槛）</label><select id="gate">
+        <option value="auto" selected>自动放宽（默认）</option>
+        <option value="strict">严格剔除</option>
+        <option value="off">完全不筛</option>
+      </select></div>
       <div><label>粤语方言权重 <b id="dwv">0.05</b></label>
         <input id="dialect" type="range" min="0" max="20" step="1" value="5" style="padding:0;height:26px;width:100%">
         <div class="mini">粤/港/澳 0.10—0.15，其他 0；只扣撞音</div></div>
@@ -191,6 +196,8 @@
     <span class="mini">所以<b>不假装两个总分能互相印证，也不混着用</b>：页面的分只跟页面比，引擎的分只跟引擎比，两边的「分项」才是共同语言。<b>为什么不干脆把网页改成倒扣</b>——因为这会改掉「忌神字到底该扣多少」的口径，属于要你拍板的事，不是修 bug；另外引擎在「没选风格」时把雅度记 0 也未必是想表达的意思（等于「不许有偏好」就白掉 0.13 分）。这两条留给下一轮一起定。顺带交代：上轮把打分逻辑抽成可单独调用的函数时，热循环里一个临时的声调数组没跟着搬，<b>「一键生成」当场就挂了</b>，冒烟立刻报红，已修回——护栏存在的意义就是这个。</span><br>
     37. <b>总分终于两端可比了（P45）</b>：上轮量出的两条根因，这轮都收掉了。① <b>五行契合</b>：网页改用引擎那把尺（喜用 1.0／0.8／0.7、中立 0.30、慎用 −0.4、无定向 0.15），走忌的字<b>真的会倒扣</b>，而且加上了引擎的硬门槛——整名平均权重 <b>&lt; 0.5</b> 时提示「整名走忌，不推荐」；这一档凑不够时门槛会自动放宽，放宽过的名单在合计行上方<b>明说</b>，不装作没发生。② <b>雅度</b>：引擎在没写风格时改为<b>退回雅度</b>，不再把这 0.13 的权重白扔（这一条改的是引擎，不是网页——因为「没选偏好」不该等于「不许有偏好」）。另外补上引擎一直有、网页漏掉的<b>中立惩罚</b>（无定向字占比每 10% 扣 0.01），字质也改成同式（0.6×证据置信档＋名感分层 T1 .40／T2 .20／其它 .05）。
     <span class="mini">对账结果：<b>18 例逐例总分差 ≤ 0.0005</b>，九个维度里八个是 0.000，只剩雅度 +0.005（引擎分项存两位小数）；门槛判定也两端一致——哪 10 例该挡、哪 8 例该过，一个不差。唯一仍然不同的只有<b>爆款降权</b>：引擎在生成侧做，网页算在分里，所以对账时用「口径分」（= 页面分 + 爆款降权）去比，界面上也不把这两个数混着说。代价是<b>名次又动了一次</b>（第 1 名变成「李琳菡 0.956」）——这次不是修 bug，是口径统一，所以把理由写在这里而不是悄悄改数。</span><br>
+    38. <b>降权搬进打分，门槛交给用户（P46）</b>：① <b>爆款降权挪进引擎 <code>score()</code></b>——以前它在生成器后处理里扣，于是「同一个名字，CLI 的 <code>score()</code>」和「排行榜上的分」不是一个数，网页只好再造一个「口径分」去对账。现在 <code>dup_w</code> 是 <code>score()</code> 的参数，生成与打分同源，那个中间量删掉了。<b>顺带抓到一个一直在低估的 bug</b>：引擎的 <code>estimate()</code> 在没传稀缺度函数时，会悄悄把每个字都当成 s=0.5 的均值——「王思远」引擎算 1.7 人/年、网页算 12.9 人/年，差 7.4 倍。现在两边都走《通用规范字表》分级落点的稀缺度，<b>修正后引擎的同名量级整体上抬</b>（张伟这类老名字的模型值从 0.06/年 修到 1.13/年——仍然低估，所以老名字继续走全龄尺，不当结论）。② <b>门槛三态交给你</b>：<b>自动放宽</b>（默认，凑不够就放宽并明说）／<b>严格剔除</b>（宁可少给，也不出整名走忌的名字）／<b>完全不筛</b>（把走忌的名字也摆上桌，只是五行这项本来就低分）。以前这个「什么时候放宽」是我替家长定的，现在它是控件。
+    <span class="mini">对账扩到 <b>36 例</b>（3 张盘 × 12 个定点名，含爆款降权）：总分差 <b>≤ 0.0005</b>，九个维度八个精确相等，门槛判定 16 挡／20 过两端一致。说实话，这轮最值钱的不是「对齐」，是<b>对齐过程中挖出的那两个真 bug</b>——爆款降权两套账、稀缺度悄悄兜底。它们都不会在界面上表现为「报错」，只表现为「数不太对」，这正是金标存在的理由。</span><br>
   </div>
 </div>
 
@@ -290,7 +297,8 @@ $("go").onclick = () => {
     const _rq = _qs.get("radq"), _sq = _qs.get("semq"), _nt = _qs.get("nat");
     const QM = { strict: [2, 3], std: [3, 4], loose: [4, 5], off: [0, 0] };
     const _qv = QM[($("quota") || {}).value] || QM.std;
-    list = APP.generate(surname, prof, { mode, sex, avoid, top, tier, dialect, dual, prov, dupMode, gen, genPos, dupW,
+    const gateMode = ($("gate") || {}).value || "auto";
+    list = APP.generate(surname, prof, { mode, sex, avoid, top, tier, dialect, dual, prov, dupMode, gen, genPos, dupW, gate: gateMode,
                                          radQ: _rq == null ? _qv[1] : Number(_rq),
                                          semQ: _sq == null ? _qv[0] : Number(_sq),
                                          nat: _nt == null ? 1 : Number(_nt) });
@@ -303,6 +311,7 @@ $("go").onclick = () => {
   CURRENT = {
     prof, list, mode, surname, tier, top, dialect, dual, sex, prov, dupMode, gen, genPos, dupW,
     quota: ($("quota") || {}).value || "std",
+    gate: ($("gate") || {}).value || "auto",
     birth: `${y}年${m}月${d}日 ${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`,
   };
 

@@ -509,6 +509,7 @@
     ctx.Wt = weightsOf(ctx.wd);
     ctx.need = ctx.favored.reduce((a, w) => a + Math.max(0.01, ctx.wmap[w] || 0), 0) || 1;
     const sBase = surnameBase(surname);
+    ctx.gate = GATE;                                   // P46：门槛值随 ctx 走，scoreOne 用它判「整名走忌」
     ctx.nSyl = sBase ? 3 : 2;
     ctx.ET = [0, 0, 0]; ctx.EI = ["", "", ""]; ctx.EF = ["", "", ""];
     if (sBase) {
@@ -531,7 +532,7 @@
     const rawA = rawWOf(a, ctx.wmap), rawB = rawWOf(b, ctx.wmap);
     const elementRaw = (rawA + rawB) / 2;                 // −1…1
     const element = Math.max(0, Math.min(1, (elementRaw + 1) / 2));
-    const gated = elementRaw < GATE;
+    const gated = elementRaw < ctx.gate;
     const sh = shapeOf(surname, a, b, ctx.mode, ctx.favored);
     const o2 = ctx.nSyl - 2;
     ctx.ET[o2] = a._tone; ctx.EI[o2] = a._ini; ctx.EF[o2] = a._fin;
@@ -601,6 +602,9 @@
 
   function generate(surname, prof, opt) {
     opt = opt || {};
+    // P46：门槛三态交给用户——严格剔除／自动放宽（默认）／完全不筛
+    const gateMode = opt.gate === "strict" ? "strict" : (opt.gate === "off" ? "off" : "auto");
+    GATE = gateMode === "off" ? -1 : ELEMENT_GATE;
     const mode = opt.mode || "kx";
     const sex = opt.sex || "";
     const tier = opt.tier || "s";
@@ -716,7 +720,7 @@
     // P45：硬门槛是引擎口径，但「精挑 S＋某盘」经常凑不满（引擎自己也只出得到 48 名）。
     // 所以不够就放宽到 0（不再筛），并把这一批全部标 relaxed，界面上照实说。
     const wantTop = Math.max(1, (opt.top || 12) * 2);
-    if (GATE > 0 && cands.length < wantTop && !opt.__relaxed) {
+    if (gateMode === "auto" && GATE > 0 && cands.length < wantTop && !opt.__relaxed) {
       const keep = GATE; GATE = -1;
       try {
         const alt = generate(surname, prof, Object.assign({}, opt, { __relaxed: true }));
@@ -797,8 +801,9 @@
     picked.topAsked = opt.top || 10;                 // P42：要了几个
     picked.capped = picked.length < picked.topAsked; // P42：被池子/配额截断（不是出错）
     picked.blockedSample = blockedSample;
-    picked.gateRelaxed = (GATE < ELEMENT_GATE);        // P45：本次是否放宽了「整名走忌」的门槛
+    picked.gateRelaxed = (gateMode === "auto" && GATE < ELEMENT_GATE);   // 只有「自动放宽」真的放宽时才提示
     picked.gate = GATE;
+    picked.gateMode = gateMode;
     picked.poolSize = P.length;
     picked.scanned = N * (N - 1);
     return picked;

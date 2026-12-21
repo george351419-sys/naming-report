@@ -342,10 +342,13 @@ th{color:var(--sub);font-weight:600;font-size:12px}
     return (main || "—") + (bits.length ? "：" + bits.join("／") : "");
   }
 
-  function histTable(h) {
+  function histTable(h, cur) {
     if (!h || !h.length) return "";
+    var ck = cur ? (cur.radQ + "/" + cur.semQ) : null;
     var rows = h.map(function (r, i) {
-      return "<tr" + (i === 0 ? ' style="background:#f7f9ff"' : "") + "><td>" + (i === 0 ? "基线" : "第 " + (i + 1) + " 条") + "</td>"
+      var isCur = ck === (r.radQ + "/" + r.semQ);
+      return "<tr" + (isCur ? ' style="background:#eef4ff;font-weight:600"' : (i === 0 ? ' style="background:#f7f9ff"' : "")) + "><td>"
+        + (i === 0 ? "基线" : "第 " + (i + 1) + " 条") + (isCur ? "　← 当前" : "") + "</td>"
         + "<td>义类 ≤" + (r.semQ || "不限") + "／部首 ≤" + (r.radQ || "不限") + "</td>"
         + "<td class='sc'>" + r.count + "</td><td class='mini'>" + esc((r.top5 || []).join("、") || "—") + "</td>"
         + "<td>" + (i === 0 ? "—" : r.overlap + " 名") + "</td>"
@@ -488,7 +491,7 @@ ${prevLine(ctx, list)}
       : (ctx.fromCode ? '<details class="cal" style="margin:10px 0"><summary>这次为什么只凑出这么几个（点开看）</summary><div class="mini" style="margin-top:8px;color:#666">这份报告是从分享码解出来的：码里只带名字、分数和命盘，没带「每道闸拦掉多少」的统计。想要那组数字，请在生成页重跑一次。</div></details>' : ""));
 
     // P53：会话内比过的几档
-    if (ctx.hist && ctx.hist.length > 1) h += histTable(ctx.hist);
+    if (ctx.hist && ctx.hist.length > 1) h += histTable(ctx.hist, ctx.quota);
 
     // P50：点过「算一下」才有的配额试算表
     if (ctx.probe) h += probeTable(ctx.probe);

@@ -214,6 +214,8 @@
     <span class="mini">几条约束写死在实现里：<b>同一档配额只覆盖不重复堆</b>（不然点两次同一个按钮就多两条一样的）；<b>永远保住第一条基线</b>，超过 5 条时删的是中间那几条；<b>换姓名、换命盘、换字库都作废旧对照</b>，刷新页面也清空——清单只在一次会话里有意义，跨会话比就是比两件不同的事。报告里同样带这张表（≥2 条才出现），但<b>不带「清空清单」按钮</b>。</span><br>
     46. <b>清单每行补一句「为什么是这么多」（P54）</b>：以前清单只有数字，「22 名」后面没有原因，读者得自己往下翻 P48 的漏斗。现在多一列：<b>「卡在配额；放宽无收益：配额 1,178／谐音 146／门槛 84,985」</b>。判词规则写死：<b>配额拦掉的组数 ≥ 谐音拦掉的组数 → 判「卡在配额」</b>，否则按谐音、再按门槛；够名额就只写「够名额」，不编理由；放宽过就补「（放宽补 N 名）」；P49 那种「放宽也买不到名字」标「放宽无收益」。
     <span class="mini">这一列故意把「门槛拦 84,985 组」也列出来——数字最大的一项恰恰是最没用的那一项（P49 实测：门槛拦掉的全是本来就排不进配额的低分对）。所以「卡在配额」和「门槛 84,985」必须并排出现，否则读者只会盯着最大的那个数去找错原因。</span><br>
+    47. <b>清单不再只读：点哪一行就回到哪一档（P55）</b>：以前只能「回到上一版」，想回到再前面那档得自己改下拉框。现在清单每行末尾一个「回到这一档」按钮，当前那一行标「<b>← 当前</b>」。上面这张截图就是实测：从 ≤3／≤6 点回基线 ≤3／≤4，候选变回 22 名，对照行跟着写「26 名 → 22 名；重合 20 名，旧版有 6 名掉出、新版多 2 名」——<b>6+20=26、2+20=22</b>，恒等式没破。
+    <span class="mini">实现上没存名单快照：清单只记配额，跳回去是按那份配额<b>重算</b>一遍（约 0.4—0.9 秒）。好处是记忆不膨胀、不会出现「快照与算法不一致」的鬼故事；坏处是如果以后改了打分逻辑，旧对照里的名数可能对不上（那时清单已经跨会话失效，影响有限）。报告里这一列只标「← 当前」，<b>不给按钮</b>——快照点了不该动。</span><br>
   </div>
 </div>
 
@@ -317,12 +319,17 @@ function recordHist(list) {
 }
 function histTableHtml() {
   if (!HIST.length) return "";
-  const rows = HIST.map((r, i) => `<tr${i === 0 ? ' style="background:#f7f9ff"' : ""}><td>${i === 0 ? "基线" : "第 " + (i + 1) + " 条"}</td>
+  const ck = CURRENT && CURRENT.quota ? (CURRENT.quota.radQ + "/" + CURRENT.quota.semQ) : null;
+  const rows = HIST.map((r, i) => {
+    const isCur = ck === (r.radQ + "/" + r.semQ);
+    return `<tr${isCur ? ' style="background:#eef4ff;font-weight:600"' : (i === 0 ? ' style="background:#f7f9ff"' : "")}><td>${i === 0 ? "基线" : "第 " + (i + 1) + " 条"}${isCur ? "　← 当前" : ""}</td>
     <td>义类 ≤${r.semQ || "不限"}／部首 ≤${r.radQ || "不限"}</td><td class="sc">${r.count}</td>
     <td class="mini">${r.top5.join("、") || "—"}</td><td>${i === 0 ? "—" : r.overlap + " 名"}</td>
-    <td class="mini">${REPORT.whyShort(r)}</td></tr>`).join("");
+    <td class="mini">${REPORT.whyShort(r)}</td>
+    <td>${isCur ? "—" : `<button class="histGo" data-rq="${r.radQ}" data-sq="${r.semQ}" style="font-size:12px;padding:1px 6px;width:auto;min-width:0">回到这一档</button>`}</td></tr>`;
+  }).join("");
   return `<details class="cal" style="margin:10px 0" open><summary>这次会话比过的几档（${HIST.length} 条，最多留 5 条）</summary>
-    <table class="tbl" style="margin-top:8px"><thead><tr><th></th><th>配额</th><th>出几名</th><th>前 5 名</th><th>与基线重合</th><th>为什么是这么多</th></tr></thead><tbody>${rows}</tbody></table>
+    <table class="tbl" style="margin-top:8px"><thead><tr><th></th><th>配额</th><th>出几名</th><th>前 5 名</th><th>与基线重合</th><th>为什么是这么多</th><th></th></tr></thead><tbody>${rows}</tbody></table>
     <div class="mini" style="margin-top:6px">「基线」是你这次会话第一次生成的那一档；换姓名、换命盘、换字库都会作废旧对照，刷新页面也会清空。<button id="histClear" style="margin-left:8px;font-size:12px;padding:1px 8px;width:auto;min-width:0">清空清单</button></div></details>`;
 }
 function cmpPrevLine() {
@@ -472,6 +479,9 @@ $("go").onclick = () => {
     <div id="detail"></div>`;
   document.querySelectorAll("tr.row").forEach(tr => { tr.onclick = () => showDetail(parseInt(tr.dataset.i, 10)); });
   if ($("backPrev")) $("backPrev").onclick = backPrev;
+  document.querySelectorAll("button.histGo").forEach(b => {
+    b.onclick = () => rerunWithQuota(Number(b.dataset.rq), Number(b.dataset.sq));
+  });
   if ($("histClear")) $("histClear").onclick = () => {
     if (!confirm("清空这次会话的对照清单？（名单本身不动）")) return;
     HIST = []; $("go").click();

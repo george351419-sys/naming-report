@@ -146,6 +146,9 @@
 
 
   DATA.chars.forEach(enrich);
+  // P43：MAP 里的副本是在 enrich 之前拷的，缺 _kx/_cn/_b 等预计算字段——
+  // 凡按「字」查 MAP 取笔画的路径（如 APP.wuge）都会落进 `|| 10` 兜底。回填一次，让副本与原件同步。
+  DATA.chars.forEach(c => { if (MAP[c.c]) Object.assign(MAP[c.c], c); });
   const CH = {};
   DATA.chars.forEach(c => { CH[c.c] = c; });   // 生成用的原始对象（MAP 里的是精简副本，没有预计算字段）
 
@@ -166,7 +169,9 @@
     c._kx = c.kx || 10; c._cn = c.cn || 10;
     const jp = parseJyut(c.j);
     c._cs = jp.syl; c._ci = jp.ini; c._cf = jp.fin; c._ct = jp.tone;
-    c._dual = (c.y && c.w && c.w !== "无定向") ? (c.y === c.w ? 1 : 0) : -1;
+    // P43：双路校验要比「音韵五行 vs 字义五行」。此前拿 c.y（义类，如「水部·其它」）跟五行比，
+    // 两个字符串永不相等 → 双路一致率恒 0，那一项 0.10 的加分从来没生效过。现在用导出新增的 vw。
+    c._dual = (c.vw && c.w && c.w !== "无定向") ? (c.vw === c.w ? 1 : 0) : -1;
     const dh = dialectHit(c);
     c._dhit = dh; c._dpen = dh ? dh.pen : 0;
     return c;
@@ -294,10 +299,15 @@
     const w = { 天格: comp ? s1 + s2 : s2 + 1, 人格: s2 + g1, 地格: g1 + g2, 外格: comp ? g2 + s1 : g2 + 1 };
     w.总格 = (comp ? s1 + s2 : s2) + g1 + g2;
     const sc = sancaiOf(w);
-    const mean = (g1 + g2) / 2;
-    const bal = Math.max(0, 1 - Math.abs(mean - 11) / 11);
     const renWx = shuli(w.人格);
-    return { w, sancai: sc.sancai, score: Math.min(1, 0.55 * sc.score + 0.25 * bal + 0.2 * (favored.includes(renWx) ? 1 : 0)), renWx };
+    const bonus = favored.includes(renWx) ? 0.15 : 0;
+    let score = Math.max(0, Math.min(1, sc.score + bonus));
+    // P43：字形分统一到引擎口径（三才生克为主 + 人格落喜用 0.15 + 音义双路一致 0.10×一致率）。
+    // 网页此前用的是另一套 0.55/0.25/0.2（还带「平均笔画贴近 11」），同一个名字两边字形分不同。
+    const dp = [a._dual, b._dual].filter(x => x != null && x >= 0);
+    const dualR = dp.length ? Math.round(dp.reduce((x, y) => x + y, 0) / dp.length * 100) / 100 : 0;
+    score = Math.min(1, score + 0.10 * dualR);
+    return { w, sancai: sc.sancai, sancaiScore: sc.score, score, renWx, dual: dualR };
   }
 
   function idealWarm(wmap, c) {
@@ -571,7 +581,7 @@
         const mean = (a[mode === "kx" ? "_kx" : "_cn"] + b[mode === "kx" ? "_kx" : "_cn"]) / 2;
         const bal = Math.max(0, 1 - Math.abs(mean - 11) / 11);
         const dualR = useDual && a._dual >= 0 && b._dual >= 0 ? (a._dual + b._dual) / 2 : 0;
-        const shapeApprox = Math.min(1, 0.55 * 0.5 + 0.25 * bal + 0.10 * dualR);
+        const shapeApprox = Math.min(1, 0.5 + 0.10 * dualR);   // 粗算：三才基准 0.5，已知项只有双路一致
 
         const dial = Math.max(0, 1 - a._dpen - b._dpen - (a._cs && a._cs === b._cs ? 0.3 : 0));
 
@@ -724,6 +734,6 @@
     return picked;
   }
 
-  global.APP = { generate, wuge, sancai: sancaiOf, toneOf, shuli, normWeights, MAP, clash, colloc,
+  global.APP = { generate, wuge, sancai: sancaiOf, shapeOf, toneOf, shuli, normWeights, MAP, CH, clash, colloc,
     dupRisk, soundRisk, dupPen, dupLevel, fmtDup, provMult, famOf, euphN, anchorOf, soundAgeOf, ivOf, dupPenIv, soundRiskIv };
 })(typeof window !== "undefined" ? window : globalThis);

@@ -301,12 +301,11 @@
     const sc = sancaiOf(w);
     const renWx = shuli(w.人格);
     const bonus = favored.includes(renWx) ? 0.15 : 0;
-    let score = Math.max(0, Math.min(1, sc.score + bonus));
+    const score = Math.max(0, Math.min(1, sc.score + bonus));   // 基础分；双路一致的那 0.10 由 scoreOne 加
     // P43：字形分统一到引擎口径（三才生克为主 + 人格落喜用 0.15 + 音义双路一致 0.10×一致率）。
     // 网页此前用的是另一套 0.55/0.25/0.2（还带「平均笔画贴近 11」），同一个名字两边字形分不同。
     const dp = [a._dual, b._dual].filter(x => x != null && x >= 0);
     const dualR = dp.length ? Math.round(dp.reduce((x, y) => x + y, 0) / dp.length * 100) / 100 : 0;
-    score = Math.min(1, score + 0.10 * dualR);
     return { w, sancai: sc.sancai, sancaiScore: sc.score, score, renWx, dual: dualR };
   }
 
@@ -498,6 +497,90 @@
   }
   function fmtDup(v) { return v < 0.1 ? "<0.1" : v < 10 ? v.toFixed(1) : String(Math.round(v)); }
 
+  /* ---------- 单名打分（P44）：从 generate() 的热循环里抽出来，便于与引擎逐个字段对账 ---------- */
+  function mkCtx(surname, prof, opt) {
+    opt = opt || {};
+    const ctx = {
+      opt: opt, mode: opt.mode || "kx", wmap: normWeights(prof), favored: prof.favored || [],
+      wd: Math.max(0, Math.min(0.2, opt.dialect === undefined ? W_DEFAULT_DIALECT : opt.dialect)),
+      dupMode: opt.dupMode === "sound" ? "sound" : "char", useDual: opt.dual !== false,
+    };
+    ctx.Wt = weightsOf(ctx.wd);
+    ctx.need = ctx.favored.reduce((a, w) => a + Math.max(0.01, ctx.wmap[w] || 0), 0) || 1;
+    const sBase = surnameBase(surname);
+    ctx.nSyl = sBase ? 3 : 2;
+    ctx.ET = [0, 0, 0]; ctx.EI = ["", "", ""]; ctx.EF = ["", "", ""];
+    if (sBase) {
+      const sp = SUR[surname];
+      ctx.ET[0] = sp ? sp.tone : toneOf(sBase);
+      ctx.EI[0] = sp ? sp.ini : splitBase(sBase).ini;
+      ctx.EF[0] = sp ? sp.fin : splitBase(sBase).fin;
+    }
+    return ctx;
+  }
+  function scoreOne(surname, a, b, ctx) {
+    const vOf = c => (c.w === "无定向" ? UNDIRECT : (ctx.wmap[c.w] || 0));
+
+    const va = vOf(a), vb = vOf(b);
+    let element = (va + vb) / 2;
+    if (a.w === b.w && a.w !== "无定向") element *= 0.95;
+    const sh = shapeOf(surname, a, b, ctx.mode, ctx.favored);
+    const o2 = ctx.nSyl - 2;
+    ctx.ET[o2] = a._tone; ctx.EI[o2] = a._ini; ctx.EF[o2] = a._fin;
+    ctx.ET[o2 + 1] = b._tone; ctx.EI[o2 + 1] = b._ini; ctx.EF[o2 + 1] = b._fin;
+    const eu = euphN(ctx.ET, ctx.EI, ctx.EF, ctx.nSyl, true);
+    let ph = eu.score;
+    const wa2 = (a.v || "").split("·")[0], wb2 = (b.v || "").split("·")[0];
+    if (wa2 && wa2 === wb2) ph -= 0.05;
+    ph = Math.max(0, Math.min(1, ph));
+    const got = Math.max(0, ctx.wmap[a.w] || 0) + Math.max(0, ctx.wmap[b.w] || 0);
+    let distinct = 0;
+    if ((ctx.wmap[a.w] || 0) > 0) distinct++;
+    if ((ctx.wmap[b.w] || 0) > 0 && a.w !== b.w) distinct++;
+    const coverage = Math.min(1, got / ctx.need) * (distinct >= 2 ? 1 : 0.92);
+    const quality = (a._q + b._q) / 2, taste = (a._tn + b._tn) / 2, comfort = (a._con + b._con) / 2;
+    const dualR2 = ctx.useDual && a._dual >= 0 && b._dual >= 0
+      ? Math.round((a._dual + b._dual) / 2 * 100) / 100 : 0;   // 与引擎同一步四舍五入
+    const shapeFin = Math.min(1, sh.score + 0.10 * dualR2);
+    const dial2 = Math.max(0, 1 - a._dpen - b._dpen - (a._cs && a._cs === b._cs ? 0.3 : 0));
+    const anc = anchorOf(surname, a.c, b.c, ctx.opt.prov);
+    const dupModel = dupRisk(surname, a.c, b.c, ctx.opt.prov);
+    // 官方实测优先：新生儿榜命中就用实测人数，没有实测才退回模型
+    const dupChar = (anc && anc.kind === "nb") ? anc.perYear : dupModel;
+    const dupE = ctx.dupMode === "sound" ? soundRisk(surname, a.c, b.c, ctx.opt.prov) : dupChar;
+    // P36：char 口径按区间平均扣（同音族的误差结构不同，仍按点值，不硬套）
+    const ivNow = ivOf(surname, a.c, b.c, ctx.opt.prov);
+    const sivNow = soundRiskIv(surname, a.c, b.c, ctx.opt.prov);          // P37
+    const dPen = ctx.dupMode === "sound" ? dupPenIv(sivNow.lo, sivNow.hi, ctx.opt.dupW || 0)
+                                     : dupPenIv(ivNow.year[0], ivNow.year[1], ctx.opt.dupW || 0);
+    const col = (ctx.opt.nat === 0) ? { score: 1, hits: [] } : colloc(a, b);
+    let total = ctx.Wt.element * element + ctx.Wt.coverage * coverage + ctx.Wt.phonetic * ph +
+      ctx.Wt.quality * quality + ctx.Wt.shape * shapeFin + ctx.Wt.rarity * comfort + ctx.Wt.taste * taste +
+      ctx.Wt.dialect * dial2 + (ctx.Wt.colloc || 0) * col.score;
+    total -= dPen;
+    return {
+      name: surname + a.c + b.c, given: a.c + b.c,
+      total: Math.round(total * 1000) / 1000,
+      clash: (ctx.opt.zuo === 0 ? { level: "", items: [] } : clash(surname, a, b)),
+      parts: { element: r2(element), coverage: r2(coverage), phonetic: r2(ph), quality: r2(quality), shape: r2(shapeFin), taste: r2(taste), rarity: r2(comfort), dialect: r2(dial2), dual: r2(dualR2), dupPen: dPen, colloc: r2(col.score), collocHits: col.hits },
+      wuge: sh.w, sancai: sh.sancai, renWx: sh.renWx, tones: [a._tone, b._tone], tiers: a.l + b.l,
+      cant: [a._cs, b._cs], cantHit: [a._dhit, b._dhit].filter(Boolean).map(h => h.kind + h.word),
+      dualHit: [a, b].map(c => c._dual === 1 ? "同" : (c._dual === 0 ? "异" : "—")),
+      dup: dupE,
+      dupChar: dupChar,
+      dupModel: dupModel,
+      sage: soundAgeOf(a.c + b.c),
+      iv: ivNow,
+      anc: anc,
+      dupSound: soundRisk(surname, a.c, b.c, ctx.opt.prov),
+      sIv: sivNow,
+      dupMult: provMult(surname, ctx.opt.prov),
+      euph: { score: r2(ph), pattern: eu.pattern, notes: eu.items.map(
+        ([t, d]) => `${d > 0 ? "+" : ""}${d.toFixed(2)} ${t}`) },
+    };
+    
+  }
+
   function generate(surname, prof, opt) {
     opt = opt || {};
     const mode = opt.mode || "kx";
@@ -528,15 +611,22 @@
     const sFin = SUR[surname] ? SUR[surname].fin : splitBase(sBase).fin;
     const sTone = SUR[surname] ? SUR[surname].tone : toneOf(sBase);
     const hasSur = !!sBase;
+    // P44 抽出 mkCtx/scoreOne 后，热循环仍就地近似打分，这套临时数组必须留在这里
+    const nSyl = sBase ? 3 : 2;
+    const ET = [0, 0, 0], EI = ["", "", ""], EF = ["", "", ""];
+    if (sBase) {
+      const sp = SUR[surname];
+      const sb = sp ? null : splitBase(sBase);
+      ET[0] = sp ? sp.tone : toneOf(sBase);
+      EI[0] = sp ? sp.ini : sb.ini;
+      EF[0] = sp ? sp.fin : sb.fin;
+    }
     const N = P.length;
     const buckets = new Array(1001);
     let blockedCount = 0;
     const blockedSample = [];
 
     const vOf = c => (c.w === "无定向" ? UNDIRECT : (wmap[c.w] || 0));
-    const ET = [0, 0, 0], EI = ["", "", ""], EF = ["", "", ""];
-    const nSyl = hasSur ? 3 : 2;
-    if (hasSur) { ET[0] = sTone; EI[0] = sIni; EF[0] = sFin; }
 
     for (let i = 0; i < N && !opt.gen; i++) {
       const a = P[i];
@@ -602,65 +692,9 @@
     }
 
     const out = [];
-    /* 一对字 → 一个完整候选（热循环只做粗算，这里算准） */
-    function mk(a, b) {
-      const va = vOf(a), vb = vOf(b);
-      let element = (va + vb) / 2;
-      if (a.w === b.w && a.w !== "无定向") element *= 0.95;
-      const sh = shapeOf(surname, a, b, mode, favored);
-      const o2 = nSyl - 2;
-      ET[o2] = a._tone; EI[o2] = a._ini; EF[o2] = a._fin;
-      ET[o2 + 1] = b._tone; EI[o2 + 1] = b._ini; EF[o2 + 1] = b._fin;
-      const eu = euphN(ET, EI, EF, nSyl, true);
-      let ph = eu.score;
-      const wa2 = (a.v || "").split("·")[0], wb2 = (b.v || "").split("·")[0];
-      if (wa2 && wa2 === wb2) ph -= 0.05;
-      ph = Math.max(0, Math.min(1, ph));
-      const got = Math.max(0, wmap[a.w] || 0) + Math.max(0, wmap[b.w] || 0);
-      let distinct = 0;
-      if ((wmap[a.w] || 0) > 0) distinct++;
-      if ((wmap[b.w] || 0) > 0 && a.w !== b.w) distinct++;
-      const coverage = Math.min(1, got / need) * (distinct >= 2 ? 1 : 0.92);
-      const quality = (a._q + b._q) / 2, taste = (a._tn + b._tn) / 2, comfort = (a._con + b._con) / 2;
-      const dualR2 = useDual && a._dual >= 0 && b._dual >= 0 ? (a._dual + b._dual) / 2 : 0;
-      const shapeFin = Math.min(1, sh.score + 0.10 * dualR2);
-      const dial2 = Math.max(0, 1 - a._dpen - b._dpen - (a._cs && a._cs === b._cs ? 0.3 : 0));
-      const anc = anchorOf(surname, a.c, b.c, opt.prov);
-      const dupModel = dupRisk(surname, a.c, b.c, opt.prov);
-      // 官方实测优先：新生儿榜命中就用实测人数，没有实测才退回模型
-      const dupChar = (anc && anc.kind === "nb") ? anc.perYear : dupModel;
-      const dupE = dupMode === "sound" ? soundRisk(surname, a.c, b.c, opt.prov) : dupChar;
-      // P36：char 口径按区间平均扣（同音族的误差结构不同，仍按点值，不硬套）
-      const ivNow = ivOf(surname, a.c, b.c, opt.prov);
-      const sivNow = soundRiskIv(surname, a.c, b.c, opt.prov);          // P37
-      const dPen = dupMode === "sound" ? dupPenIv(sivNow.lo, sivNow.hi, opt.dupW || 0)
-                                       : dupPenIv(ivNow.year[0], ivNow.year[1], opt.dupW || 0);
-      const col = (opt.nat === 0) ? { score: 1, hits: [] } : colloc(a, b);
-      let total = Wt.element * element + Wt.coverage * coverage + Wt.phonetic * ph +
-        Wt.quality * quality + Wt.shape * shapeFin + Wt.rarity * comfort + Wt.taste * taste +
-        Wt.dialect * dial2 + (Wt.colloc || 0) * col.score;
-      total -= dPen;
-      return {
-        name: surname + a.c + b.c, given: a.c + b.c,
-        total: Math.round(total * 1000) / 1000,
-        clash: (opt.zuo === 0 ? { level: "", items: [] } : clash(surname, a, b)),
-        parts: { element: r2(element), coverage: r2(coverage), phonetic: r2(ph), quality: r2(quality), shape: r2(shapeFin), taste: r2(taste), rarity: r2(comfort), dialect: r2(dial2), dual: r2(dualR2), dupPen: dPen, colloc: r2(col.score), collocHits: col.hits },
-        wuge: sh.w, sancai: sh.sancai, renWx: sh.renWx, tones: [a._tone, b._tone], tiers: a.l + b.l,
-        cant: [a._cs, b._cs], cantHit: [a._dhit, b._dhit].filter(Boolean).map(h => h.kind + h.word),
-        dualHit: [a, b].map(c => c._dual === 1 ? "同" : (c._dual === 0 ? "异" : "—")),
-        dup: dupE,
-        dupChar: dupChar,
-        dupModel: dupModel,
-        sage: soundAgeOf(a.c + b.c),
-        iv: ivNow,
-        anc: anc,
-        dupSound: soundRisk(surname, a.c, b.c, opt.prov),
-        sIv: sivNow,
-        dupMult: provMult(surname, opt.prov),
-        euph: { score: r2(ph), pattern: eu.pattern, notes: eu.items.map(
-          ([t, d]) => `${d > 0 ? "+" : ""}${d.toFixed(2)} ${t}`) },
-      };
-    }
+    /* 一对字 → 一个完整候选：热循环只做粗算，精确分走 scoreOne（P44 抽出，便于对账） */
+    const ctx = mkCtx(surname, prof, opt);
+    const mk = (a, b) => scoreOne(surname, a, b, ctx);
 
     /* 家族辈分字（P19）：位置固定，只做 1×N；五行门槛只算自由字 */
     const genCh = opt.gen ? (GENX[opt.gen] || CH[opt.gen] || null) : null;
@@ -734,6 +768,6 @@
     return picked;
   }
 
-  global.APP = { generate, wuge, sancai: sancaiOf, shapeOf, toneOf, shuli, normWeights, MAP, CH, clash, colloc,
+  global.APP = { generate, scoreOne, mkCtx, wuge, sancai: sancaiOf, shapeOf, toneOf, shuli, normWeights, MAP, CH, clash, colloc,
     dupRisk, soundRisk, dupPen, dupLevel, fmtDup, provMult, famOf, euphN, anchorOf, soundAgeOf, ivOf, dupPenIv, soundRiskIv };
 })(typeof window !== "undefined" ? window : globalThis);

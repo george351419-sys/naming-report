@@ -13,7 +13,8 @@
   const TASTE = ["", "弱", "偏冷", "稳妥", "雅", "极雅"];
   const TIER = { S: "精挑", A: "可用", B: "慎用" };
   const CONF = { A: "A 说文本义明确", B: "B 通行字书本义明确", C: "C 仅常用义可推", D: "D 弃权" };
-  const SHARE_BASE = "https://george351419-sys.github.io/naming-report/";
+  // P63：分享链接必须落在「只读报告页」上，不是生成页——生成页要等 Pyodide，手机上只会卡在「正在准备计算内核…」
+  const SHARE_BASE = "https://george351419-sys.github.io/naming-report/share.html";
 
   function fmtDup(v) {
     if (v == null) return "—";
@@ -304,16 +305,24 @@ th{color:var(--sub);font-weight:600;font-size:12px}
     };
   }
   // P62：同一份差值，另给一句纯文本版（报告顶部的推荐语要用，不能塞折叠块）
-  function diffTxt(list, ctx) {
-    var c = diffCore(list, ctx);
+  function pairTxt(c, rival) {
     if (!c) return "";
     var nmB = c.b.name || "";
-    if (c.tie) return "与第 2 名 " + nmB + " 同分（" + c.a.total.toFixed(3) + "），名次只是枚举先后，不构成优劣。";
+    if (c.tie) return "与" + rival + " " + nmB + " 同分（" + c.a.total.toFixed(3) + "），名次只是枚举先后，不构成优劣。";
     var seg = [];
     if (c.topW.length) seg.push("赢在 " + c.topW.map(function (x) { return (PART_LB[x.k] || x.k) + " " + _sg(x.d); }).join("、"));
     if (c.topL.length) seg.push("输在 " + c.topL.map(function (x) { return (PART_LB[x.k] || x.k) + " " + _sg(x.d); }).join("、"));
-    return "比第 2 名 " + nmB + " 高 " + c.dt.toFixed(3) + " 分" + (seg.length ? "：" + seg.join("；") : "")
+    return "比" + rival + " " + nmB + (c.dt > 0 ? " 高 " : " 低 ") + Math.abs(c.dt).toFixed(3) + " 分"
+      + (seg.length ? "：" + seg.join("；") : "")
       + (c.tiny ? "——这个差距比同名区间的误差还小，实际等于并列。" : "。");
+  }
+  function diffTxt(list, ctx) { return pairTxt(diffCore(list, ctx), "第 2 名"); }
+  // 第 i 名跟上一名比（i=0 时就是 diffTxt）；卡上不用，留给以后「为什么不是第 3 名」这类问法
+  function diffTxtAt(list, i, ctx) {
+    if (!list || list.length < 2) return "";
+    if (!i) return diffTxt(list, ctx);
+    var c = diffCore([list[i], list[i - 1]], ctx);
+    return c ? pairTxt(c, "第 " + i + " 名") : "";
   }
   function diffLine(list, ctx) {
     var c0 = diffCore(list, ctx);
@@ -365,7 +374,7 @@ th{color:var(--sub);font-weight:600;font-size:12px}
       ? APP.dupLevel(a.dupChar != null ? a.dupChar : a.dup) : "";
     var fav = (ctx.prof && ctx.prof.favored || []).join("、") || "—";
     var s2 = "两字落 " + wxs + "，喜用是 " + fav + "，五行契合 <b>" + (p.element == null ? "—" : p.element.toFixed(2)) + "</b>"
-      + "（原始权重 " + (p.elementRaw == null ? "—" : p.elementRaw) + "）；调型 <b>" + (toneTxt || "—") + "</b>、" + clTxt
+      + "（原始权重 " + (p.elementRaw == null ? (p.element == null ? "—" : (Math.round((p.element * 2 - 1) * 100) / 100)) : p.elementRaw) + "）；调型 <b>" + (toneTxt || "—") + "</b>、" + clTxt
       + "；同名 <b>" + dupTxt + "</b>" + (lvl ? "（" + lvl + "）" : "") + "。";
     // 真话：这里是「按当前口径分最高」，不是「最好的名字」；门槛/补位/并列都要摆在明面上
     var cav = [];
@@ -908,6 +917,32 @@ ${diffLine(list, { dialect: dialect })}
     return w1 && w2 ? `愿${w1.replace("如", "")}，也愿${w2.replace("如", "")}。` : "愿其一生清朗，遇事有解。";
   }
 
+  /* ---------- P63 定稿卡上的「为什么是它」 ----------
+   * 注意：卡是送家人的，页脚第 20 条定过「卡里不放分数排名与雷点」。
+   * 所以这里不是把报告里那条带分数的「差一条」抄过来，而是换成<b>不带总分、不带名次、不做横向比较</b>的
+   * 三句可核对的事实（五行落位／调型是否拗口／同名量级）。数字留在报告里，卡上只留「看得懂的话」。 */
+  function cardWhy(s, ctx) {
+    var MAP = (global.APP && global.APP.MAP) || {};
+    var chars = String((s && s.given) || "").split("").map(function (c) { return MAP[c] || { c: c }; });
+    var fav = ((ctx && ctx.prof && ctx.prof.favored) || []).slice();
+    var bits = [];
+    var hit = chars.filter(function (c) { return fav.indexOf(c.w) >= 0; }).map(function (c) { return c.w; });
+    var uniq = hit.filter(function (w, i) { return hit.indexOf(w) === i; });
+    if (uniq.length) bits.push("两字落在喜用「" + uniq.join("、") + "」上");
+    else if (chars.some(function (c) { return c.w === "无定向"; })) bits.push("字义五行有一字无定向，按中性计、不硬凑喜用");
+    else bits.push("字义五行取的不是喜用，是家长另眼挑的");
+    var t = (s.tones || []).join("-");
+    var cl = (s.cl && s.cl.length);
+    if (t) bits.push("调型 " + t + (cl ? "（有连读提示，家长已知）" : "，读起来不拗口"));
+    var lvl = (typeof APP !== "undefined" && APP.dupLevel)
+      ? APP.dupLevel(s.dupChar != null ? s.dupChar : s.dup) : "";
+    if (lvl) {
+      var heavy = ["偏多", "多", "爆款"].indexOf(lvl) >= 0;
+      bits.push("同名量级属「" + lvl + "」" + (heavy ? "，偏多这一条家长已知" : "，不算满街"));
+    }
+    return bits.join("；");
+  }
+
   function card(ctx, idx) {
     const list = ctx.list, s = list[idx || 0], prof = ctx.prof || {};
     const M = ctx.MAP || (global.APP && global.APP.MAP) || {};
@@ -991,9 +1026,10 @@ ${diffLine(list, { dialect: dialect })}
     <div class="row" style="margin-top:3mm">
       <span>调型 ${esc((s.tones || []).join("-"))}</span>
       <span>顺口 <b>${p.phonetic == null ? "—" : p.phonetic.toFixed(2)}</b></span>
-      <span>同名 ${esc(ivYr(s, ctx.surname) || fmtDup(s.dupChar != null ? s.dupChar : s.dup))}/年（${esc(global.APP ? APP.dupLevel(s.dupChar != null ? s.dupChar : s.dup) : "")}）</span>
+      <span>同名 ${esc(ivYr(s, ctx.surname) || (fmtDup(s.dupChar != null ? s.dupChar : s.dup) + " 人/年"))}（${esc(global.APP ? APP.dupLevel(s.dupChar != null ? s.dupChar : s.dup) : "")}）</span>
       ${(s.cl || (s.clash && s.clash.items && s.clash.items.length)) ? `<span>连读 ${s.cl && s.cl.some(t => t.indexOf("同音") >= 0) ? "黏连（已提示，不建议）" : "略像"}</span>` : ""}
     </div>
+    ${cardWhy(s, ctx) ? `<div class="row" style="margin-top:2.4mm"><span style="font-size:9pt;color:#4c5566">为什么是它：<b>${esc(cardWhy(s, ctx))}</b>。</span></div>` : ""}
   </div>
   <div class="praise">
     <div class="p">赠${pron}：${esc(pr)}</div>
@@ -1037,5 +1073,5 @@ ${diffLine(list, { dialect: dialect })}
     return { rows: rows, bad: bad };
   }
 
-  global.REPORT = { CSS, body, build, card, praiseFor, link, decode, pack, unpack, voteCode, voteParse, voteTally, SHARE_BASE, esc, whyBlock, probeTable, prevLine, histTable, whyShort, histGroups, fpKey, fpTxt, fpShort, diffLine, diffTxt, recBlock, contribs, PART_LB };
+  global.REPORT = { CSS, body, build, card, praiseFor, link, decode, pack, unpack, voteCode, voteParse, voteTally, SHARE_BASE, esc, whyBlock, probeTable, prevLine, histTable, whyShort, histGroups, fpKey, fpTxt, fpShort, diffLine, diffTxt, diffTxtAt, recBlock, cardWhy, contribs, PART_LB };
 })(typeof window !== "undefined" ? window : globalThis);

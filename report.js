@@ -215,8 +215,36 @@ th{color:var(--sub);font-weight:600;font-size:12px}
       + "／顺口 " + q("phonetic") + "／字质 " + q("quality") + "／字形 " + q("shape")
       + "／稀缺 " + q("rarity") + "／搭配 " + q("colloc") + "／粤语方言 " + wd.toFixed(2)
       + (dual ? "　·　音韵路 V2.2 并表已开（旁证）" : "　·　音韵路并表已关")
-      + (dupW ? "　·　爆款降权 −" + dupW.toFixed(2) + "（同名 5/年 起扣、200/年 扣满；按区间平均扣，不是按点值一刀切）"
-              : "　·　爆款降权 关");
+      + (dupW ? "　·　爆款降权 −" + dupW.toFixed(2) + "（同名 5/年 起扣、200/年 扣满；按区间平均扣，不是按点值一刀切；<b>这一项已算进总分</b>，不是事后排序）"
+              : "　·　爆款降权 关")
+      + "　·　走忌门槛 " + GATE_TXT[gateOf()] ;
+  }
+  /* P47：门槛三态写进报告正文——以前它只是页面上的控件，报告里查不到「这次用的是哪一态」 */
+  var GATE_TXT = { auto: "自动放宽（凑不够才放宽，放宽过的名单会标）", strict: "严格剔除（不出整名走忌的名）", off: "完全不筛（走忌的名字也上榜）" };
+  var _gate = "auto";
+  function gateOf() { return GATE_TXT[_gate] ? _gate : "auto"; }
+
+  /* P47：爆款降权单独一行——为什么扣、扣多少、扣在什么口径上 */
+  function dpLine(s, ctx) {
+    var dp = (s.parts && s.parts.dupPen) || 0;
+    var w = (ctx && ctx.dupW) || 0;
+    var nm = ctx && ctx.dupMode === "sound" ? "同音" : "同名";
+    var iv = null;
+    try {
+      iv = ctx && ctx.dupMode === "sound"
+        ? (global.APP && s.sIv)
+        : (s.iv || null);
+    } catch (e) { iv = null; }
+    var range = iv && iv.year ? fmtW(iv.year[0]) + "—" + fmtW(iv.year[1]) + " 人/年"
+      : (iv && iv.lo != null ? fmtW(iv.lo) + "—" + fmtW(iv.hi) + " 人/年" : "—");
+    if (!w) return '<div class="mini" style="color:#555">爆款降权：<b>已关闭</b>（滑杆 0）——这一项不参与总分。</div>';
+    if (dp > 0) {
+      return '<div class="mini" style="color:#a2540a">爆款降权 <b>−' + (dp < 0.001 ? "&lt;0.001" : dp.toFixed(3)) +
+        '</b>：' + nm + ' ' + range + '，过了 5 人/年 的起扣线，按区间平均扣（不是按点值一刀切）。' +
+        '这一笔<b>已经从总分里扣掉</b>，所以名次里已经含着它。</div>';
+    }
+    return '<div class="mini" style="color:#555">爆款降权 <b>0</b>：' + nm + ' ' + range + '，' +
+      '连区间上界都没到 5 人/年的起扣线，不扣。</div>';
   }
 
   function body(ctx) {
@@ -331,6 +359,7 @@ ${row("忌音", s => (s.cantHit || []).length ? `<span style="color:#a2540a">${e
   </tbody></table></div>
   <div class="why">
     <div>分项：五行契合 <b>${p.element}</b>　喜用覆盖 <b>${p.coverage}</b>　顺口 <b>${p.phonetic}</b>　字质 <b>${p.quality}</b>　字形 <b>${p.shape}</b>　雅度 <b>${((p.taste || 0) * 4 + 1).toFixed(1)}/5</b>　稀缺舒适 <b>${p.rarity}</b>　搭配 <b>${p.colloc == null ? 1 : p.colloc.toFixed(2)}</b>　粤语 <b>${p.dialect}</b>${(s.cl && s.cl.length) ? `　连读 <b>${s.cl.length > 1 ? "两处" : "提示"}</b>` : ""}　同名 <b>${fmtDup(s.dupChar != null ? s.dupChar : s.dup)}</b>·同音 <b>${fmtDup(s.dupSound != null ? s.dupSound : s.dup)}</b></div>
+    ${dpLine(s, ctx)}
     ${s.euph ? `<div>顺口度 ${s.euph.pattern}：${esc(s.euph.notes.join("、")) || "无特别加减"}</div>` : ""}
     <div>${ivTxt(s, ctx.surname)}</div>
     <div>${sivTxt(s, ctx.surname)}</div>
@@ -364,6 +393,7 @@ ${row("忌音", s => (s.cantHit || []).length ? `<span style="color:#a2540a">${e
   }
 
   function build(ctx) {
+    _gate = (ctx && ctx.gate) || "auto";      // P47：报告里的门槛说明跟着这次实际用的那一态
     return `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>起名报告 · ${esc(ctx.surname)}姓</title>
@@ -399,7 +429,8 @@ ${row("忌音", s => (s.cantHit || []).length ? `<span style="color:#a2540a">${e
     const pr = ctx.prof;
     return {
       v: 1, s: ctx.surname, b: ctx.birth, x: ctx.sex, m: ctx.mode, t: ctx.tier,
-      dl: ctx.dialect, dw: ctx.dupW || 0, du: ctx.dual ? 1 : 0, cp: ctx.compare ? 1 : 0, pv: ctx.prov || "", dm: ctx.dupMode || "char",
+      dl: ctx.dialect, dw: ctx.dupW || 0, du: ctx.dual ? 1 : 0, cq: ctx.compare ? 1 : 0, pv: ctx.prov || "", dm: ctx.dupMode || "char",
+      gt: ctx.gate || "auto",
       gx: ctx.gen ? [ctx.gen, ctx.genPos || 0] : null,
       pr: [pr.bazi, pr.version || "", pr.dayGan || "", pr.dayWx || "", pr.tag || "", pr.geju || "",
         pr.favored || [], ((pr.caution || []).concat(pr.disliked || [])), pr.tiaohou || [],
@@ -434,7 +465,7 @@ ${row("忌音", s => (s.cantHit || []).length ? `<span style="color:#a2540a">${e
     list.blockedSample = (p.bl[1] || []).map(a => ({ name: a[0], word: a[1] }));
     return { surname: p.s, birth: p.b, sex: p.x, mode: p.m, tier: p.t, dialect: p.dl, dual: !!p.du, prov: p.pv || "", dupMode: p.dm || "char", dupW: p.dw || 0,
              gen: p.gx ? p.gx[0] : "", genPos: p.gx ? p.gx[1] : 0,
-             compare: !!p.cp, prof, list, MAP };
+             compare: !!p.cq, gate: p.gt || "auto", prof, list, MAP };
   }
 
   function b64url(u8) {

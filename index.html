@@ -218,6 +218,8 @@
     <span class="mini">实现上没存名单快照：清单只记配额，跳回去是按那份配额<b>重算</b>一遍（约 0.4—0.9 秒）。好处是记忆不膨胀、不会出现「快照与算法不一致」的鬼故事；坏处是如果以后改了打分逻辑，旧对照里的名数可能对不上（那时清单已经跨会话失效，影响有限）。报告里这一列只标「← 当前」，<b>不给按钮</b>——快照点了不该动。</span><br>
     48. <b>清单从「配额的清单」变成「配置的清单」（P56）</b>：以前清单按配额记，改方言／降权／门槛只会<b>覆盖同一行</b>，于是「同配额、只差方言权重」这两版永远比不了——而这恰好是本系统最需要对照的一类改动。现在键变成「配额＋参数指纹（方言／降权／门槛）」，清单自动按参数分组，每组可折叠，最多留 5 组、每组 5 档。上面截图就是实测：默认参数 10 名 → 方言拖到 0.15 再生成 → 出现「参数组 2　方言 15%…（当前参数）」；点组 1 的「回到这一档」，滑块跟着从 0.15 退回 0.05，权重行也从「方言 0.15」变回「0.05」，对照行直接写「<b>参数也变了</b>：方言 15% → 方言 5%」。
     <span class="mini">两句真话。一，<b>这次名数没变（10→10）</b>：方言在 0.05—0.15 之间主要改的是排序权重，而这批名字本身不撞粤音，扣分项没被触发——所以「同名」不等于「没起作用」，看权重行和分项才看得出。二，<b>跳档现在会连带还原参数</b>（P55 时只还原配额），但要复现「当时那一份名次」，命盘／字库／避讳都得一样；跨会话清单照样清空，且旧版分享码里的清单没有参数，会显示「参数未记录（旧版清单）」，不猜成默认值。</span><br>
+    49. <b>指纹补齐五项，超出的组改「折叠」而不是删除（P57）</b>：P56 的指纹只记了方言／降权／门槛，可<b>并表开关</b>和<b>同名口径（只算同字／含同音）</b>同样会改分、同样会静默覆盖同一行——现在都进指纹，组标题直接写全「方言 10%／降权 −0.03／门槛 自动放宽／并表 开／同名 只算同字」。截图是实测：连跑 6 组，活跃区只留 5 组，最早那组进「更早（已折叠 1 组、1 档）」；点开它、点「回到这一档」，那一组立刻<b>被提回活跃区</b>（因为它刚被用过），同时把更早的那组挤进折叠区——活跃区永远是你最近摸过的 5 组。
+    <span class="mini">真话三条。一，<b>并表与同名口径极少改名单</b>：并表只在中古五音与字义五行同值时加 0.10 旁证、两词叠音时扣 0.05，主口径仍是字义；同名口径只影响「同名/年」那一列的显示与降权取值，不动五行。它们进指纹是为了「改过就要能对照」，不是为了说它们重要。二，<b>折叠区的每组仍占内存</b>（带前 5 名与计数），所以更早区自己只留 5 组，再早的会被真的删掉——这一步没有提示，别指望它是账本。三，<b>组序号会变</b>：跳回旧组后它会带着新序号出现在活跃区，编号不代表时间顺序，只代表「当前这张表里的第几组」。</span><br>
   </div>
 </div>
 
@@ -285,25 +287,31 @@ function _weak(s) {
 // P52：「用这一档重排」——一次性配额覆盖 + 上一版留档（不改 CURRENT 的历史，只换新对象）
 // P56：跳回一档时连参数一起还原（方言／降权／门槛），否则「同配额不同参数」跳回去会串味
 let RADQ_OV = null, SEMQ_OV = null, PREV_L = null;
-function setParams(dl, dw, gt) {
+function setParams(dl, dw, gt, du, dm) {
   if (dl != null && !isNaN(dl) && $("dialect")) { $("dialect").value = String(dl); $("dialect").dispatchEvent(new Event("input")); }
   if (dw != null && !isNaN(dw) && $("dupw")) { $("dupw").value = String(dw); $("dupw").dispatchEvent(new Event("input")); }
   if (gt && $("gate")) { $("gate").value = gt; }
+  if (du != null && !isNaN(du) && $("dual")) { $("dual").value = String(du); }
+  if (dm && $("dupmode")) { $("dupmode").value = dm; }
 }
 function jumpFrom(b) {
   const num = v => (v == null || v === "" ? null : Number(v));
-  rerunWithQuota(num(b.dataset.rq), num(b.dataset.sq), num(b.dataset.dl), num(b.dataset.dw), b.dataset.gt || null);
+  rerunCfg({ rq: num(b.dataset.rq), sq: num(b.dataset.sq), dl: num(b.dataset.dl), dw: num(b.dataset.dw),
+             gt: b.dataset.gt || null, du: num(b.dataset.du), dm: b.dataset.dm || null });
 }
-function rerunWithQuota(rq, sq, dl, dw, gt) {
+// P56/P57：跳回一档＝配额＋全部参数一起还原，否则「同配额不同参数」跳回去会串味
+function rerunCfg(c) {
   if (!CURRENT) { alert("先点一次「生成候选」"); return; }
-  PREV_L = CURRENT; RADQ_OV = rq; SEMQ_OV = sq;
-  setParams(dl, dw, gt);
+  PREV_L = CURRENT; RADQ_OV = c.rq; SEMQ_OV = c.sq;
+  setParams(c.dl, c.dw, c.gt, c.du, c.dm);
   $("go").click();
 }
+function rerunWithQuota(rq, sq) { rerunCfg({ rq: rq, sq: sq }); }
 function backPrev() {
   const p = PREV_L; if (!p || !p.quota) return;
   PREV_L = null; RADQ_OV = p.quota.radQ; SEMQ_OV = p.quota.semQ;
-  setParams(Math.round((p.dialect || 0) * 100), Math.round((p.dupW || 0) * 100), p.gate);
+  setParams(Math.round((p.dialect || 0) * 100), Math.round((p.dupW || 0) * 100), p.gate,
+            p.dual ? 1 : 0, p.dupMode || "char");
   $("go").click();
 }
 // P53：会话内对照清单；P56：键＝配额＋参数指纹，清单从「配额的清单」变「配置的清单」
@@ -312,7 +320,8 @@ function histKey(q, fp) { return fp + "@" + (q.radQ != null ? q.radQ : "-") + "/
 function recordHist(list, p) {
   if (!list || !list.quota) return;
   const dl = Math.round(((p && p.dialect) || 0) * 100), dw = Math.round(((p && p.dupW) || 0) * 100), gt = (p && p.gate) || "auto";
-  const fp = REPORT.fpKey({ dl, dw, gt });
+  const du = (p && p.dual) ? 1 : 0, dm = (p && p.dupMode) || "char";
+  const fp = REPORT.fpKey({ dl, dw, gt, du, dm });
   const k = histKey(list.quota, fp);
   const all = list.map(x => x.given);
   const idxOld = HIST.findIndex(x => x.key === k);
@@ -322,8 +331,8 @@ function recordHist(list, p) {
   const st = list.stat || {};
   const sameG = HIST.filter(x => x.fp === fp && x.key !== k);
   const isBase = idxOld >= 0 ? !!HIST[idxOld].base : (!baseRow);
-  const row = { key: k, fp, dl, dw, gt, radQ: list.quota.radQ, semQ: list.quota.semQ, count: list.length,
-    want: list.topAsked || list.length, top5: all.slice(0, 5), all: all, overlap: overlap,
+  const row = { key: k, fp, dl, dw, gt, du, dm, arch: idxOld >= 0 ? !!HIST[idxOld].arch : false, radQ: list.quota.radQ, semQ: list.quota.semQ, count: list.length,
+    want: list.topAsked || list.length, top5: all.slice(0, 5), all: isBase ? all : null, overlap: overlap,
     base: isBase, k: isBase ? 0 : sameG.length + (baseRow ? 1 : 0), seq: ++HIST_SEQ,
     // P54：这一档为什么只有这么多——把当场数出来的几道闸一起记下（不猜）
     quotaBlocked: st.quotaBlocked || 0, homoBlocked: st.homoBlocked || 0, gateBlocked: st.gateBlocked || 0,
@@ -339,14 +348,21 @@ function recordHist(list, p) {
       HIST.splice(j, 1); cnt[f]--;
     }
   });
-  // 最多 5 组参数（丢掉最早的一组；含基线的那组不丢）
-  const fps = [];
-  HIST.forEach(x => { if (fps.indexOf(x.fp) < 0) fps.push(x.fp); });
-  while (fps.length > 5) {
-    const dead = fps.find(f => !HIST.some(x => x.fp === f && x.base));
-    const drop = dead != null ? dead : fps[0];
-    for (let i = HIST.length - 1; i >= 0; i--) if (HIST[i].fp === drop) HIST.splice(i, 1);
-    fps.splice(fps.indexOf(drop), 1);
+  // P57：活跃组超 5 组不再删除，转「更早」（arch）折叠；跳回某一组＝刚用过它，会被提回活跃
+  HIST.forEach(x => { if (x.fp === fp) x.arch = false; });
+  const gseq = {};
+  HIST.forEach(x => { gseq[x.fp] = Math.max(gseq[x.fp] || 0, x.seq || 0); });
+  const baseFp = (HIST.find(x => x.base) || {}).fp;
+  const order = Object.keys(gseq).sort((a, b) => gseq[b] - gseq[a]);   // 最近用过的在前
+  const liveSet = order.slice(0, 5);
+  if (baseFp && liveSet.indexOf(baseFp) < 0) liveSet[liveSet.length - 1] = baseFp;   // 基线那组永远在活跃区
+  HIST.forEach(x => { x.arch = liveSet.indexOf(x.fp) < 0; });
+  const archFps = [];
+  HIST.forEach(x => { if (x.arch && archFps.indexOf(x.fp) < 0) archFps.push(x.fp); });
+  archFps.sort((a, b) => (gseq[a] || 0) - (gseq[b] || 0));
+  while (archFps.length > 5) {   // 更早区自己只留 5 组，再早的真的删
+    const dead = archFps.shift();
+    for (let i = HIST.length - 1; i >= 0; i--) if (HIST[i].fp === dead) HIST.splice(i, 1);
   }
 }
 function histTableHtml() {
@@ -360,9 +376,9 @@ function cmpPrevLine() {
   const qa = PREV_L.quota || {}, qb = CURRENT.quota || {};
   const qtxt = q => "义类 ≤" + (q.semQ || "不限") + "／部首 ≤" + (q.radQ || "不限");
   // P56：参数变了要说出来，否则「同配额却出了不同名数」看着像 bug
-  const fa = REPORT.fpKey({ dialect: PREV_L.dialect, dupW: PREV_L.dupW, gate: PREV_L.gate });
-  const fb = REPORT.fpKey({ dialect: CURRENT.dialect, dupW: CURRENT.dupW, gate: CURRENT.gate });
-  const pTxt = fa === fb ? "" : `；<b>参数也变了</b>：${REPORT.fpTxt({ dialect: PREV_L.dialect, dupW: PREV_L.dupW, gate: PREV_L.gate })} → ${REPORT.fpTxt({ dialect: CURRENT.dialect, dupW: CURRENT.dupW, gate: CURRENT.gate })}`;
+  const fa = REPORT.fpKey({ dialect: PREV_L.dialect, dupW: PREV_L.dupW, gate: PREV_L.gate, dual: PREV_L.dual, dupMode: PREV_L.dupMode });
+  const fb = REPORT.fpKey({ dialect: CURRENT.dialect, dupW: CURRENT.dupW, gate: CURRENT.gate, dual: CURRENT.dual, dupMode: CURRENT.dupMode });
+  const pTxt = fa === fb ? "" : `；<b>参数也变了</b>：${REPORT.fpTxt({ dialect: PREV_L.dialect, dupW: PREV_L.dupW, gate: PREV_L.gate, dual: PREV_L.dual, dupMode: PREV_L.dupMode })} → ${REPORT.fpTxt({ dialect: CURRENT.dialect, dupW: CURRENT.dupW, gate: CURRENT.gate, dual: CURRENT.dual, dupMode: CURRENT.dupMode })}`;
   return `<div class="warn" style="margin-bottom:6px;background:#eef4ff;border-color:#b9cdf5;color:#123">对照上一版：配额 ${qtxt(qa)} 出 <b>${a.length}</b> 名 → 这一版 ${qtxt(qb)} 出 <b>${b.length}</b> 名；两版重合 <b>${keep}</b> 名，旧版有 <b>${a.length - keep}</b> 名掉出、新版多 <b>${b.length - keep}</b> 名${pTxt}。<button id="backPrev" style="margin-left:8px;font-size:12px;padding:1px 8px;width:auto;min-width:0">回到上一版</button></div>`;
 }
 
@@ -425,10 +441,10 @@ $("go").onclick = () => {
     hist: HIST.map(x => ({ semQ: x.semQ, radQ: x.radQ, count: x.count, top5: x.top5, overlap: x.overlap,
       want: x.want, quotaBlocked: x.quotaBlocked, homoBlocked: x.homoBlocked, gateBlocked: x.gateBlocked,
       relaxed: x.relaxed, relaxedIn: x.relaxedIn, futile: x.futile,
-      dl: x.dl, dw: x.dw, gt: x.gt, base: x.base, k: x.k })),   // P53/P54 清单+归因；P56 参数指纹
+      dl: x.dl, dw: x.dw, gt: x.gt, du: x.du, dm: x.dm, arch: x.arch, base: x.base, k: x.k })),   // P53/P54 清单+归因；P56/P57 参数指纹
   };
 
-  recordHist(list, { dialect, dupW, gate: ($("gate") || {}).value || "auto" });   // P53/P56：同参数同配额才覆盖，换参数另起一组
+  recordHist(list, { dialect, dupW, gate: ($("gate") || {}).value || "auto", dual, dupMode });   // P53/P56：同参数同配额才覆盖，换参数另起一组
 
   $("bazi").style.display = "block";
   $("bazi").innerHTML = `

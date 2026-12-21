@@ -342,7 +342,8 @@ th{color:var(--sub);font-weight:600;font-size:12px}
     return (main || "—") + (bits.length ? "：" + bits.join("／") : "");
   }
 
-  // P56：清单从「配额的清单」升级成「配置的清单」——键＝配额＋参数指纹（方言／降权／门槛）
+  // P56：清单从「配额的清单」升级成「配置的清单」——键＝配额＋参数指纹
+  // P57：指纹补 dual（音韵路并表）与 dupMode（同字／同音）——这两项改了以前也会静默覆盖同一行
   function fpKey(p) {
     if (!p) return "-";
     // 旧版清单没记参数：两边都退回 "-"，才配得上（宁可说「未记录」，也不假装是默认参数）
@@ -350,7 +351,19 @@ th{color:var(--sub);font-weight:600;font-size:12px}
     var dl = p.dl != null ? p.dl : Math.round((p.dialect || 0) * 100);
     var dw = p.dw != null ? p.dw : Math.round((p.dupW || 0) * 100);
     var gt = p.gt || p.gate || "auto";
-    return dl + "|" + dw + "|" + gt;
+    var du = p.du != null ? p.du : (p.dual != null ? (p.dual ? 1 : 0) : null);
+    var dm = p.dm || p.dupMode || "char";
+    return dl + "|" + dw + "|" + gt + "|" + (du == null ? "-" : du) + "|" + dm;
+  }
+  function fpShort(p) {   // 短标签，用在组标题后（省得标题太长）
+    var parts = [];
+    var gt = p.gt || p.gate || "auto";
+    if (gt !== "auto") parts.push(({ strict: "门槛 严格", off: "门槛 不筛" })[gt] || ("门槛 " + gt));
+    var du = p.du != null ? p.du : (p.dual != null ? (p.dual ? 1 : 0) : null);
+    if (du === 0) parts.push("并表 关");
+    var dm = p.dm || p.dupMode || "char";
+    if (dm === "sound") parts.push("同名 含同音");
+    return parts.length ? "・" + parts.join("・") : "";
   }
   function fpTxt(p) {
     if (!p) return "";
@@ -359,38 +372,45 @@ th{color:var(--sub);font-weight:600;font-size:12px}
     var dw = p.dw != null ? p.dw : Math.round((p.dupW || 0) * 100);
     var gt = p.gt || p.gate || "auto";
     var g = ({ auto: "自动放宽", strict: "严格剔除", off: "完全不筛" })[gt] || gt;
-    return "方言 " + dl + "%／降权 " + (dw ? "−" + (dw / 100).toFixed(2) : "关") + "／门槛 " + g;
+    var du = p.du != null ? p.du : (p.dual != null ? (p.dual ? 1 : 0) : null);
+    var dm = p.dm || p.dupMode || "char";
+    return "方言 " + dl + "%／降权 " + (dw ? "−" + (dw / 100).toFixed(2) : "关") + "／门槛 " + g
+      + "／并表 " + (du === 0 ? "关" : "开") + "／同名 " + (dm === "sound" ? "含同音" : "只算同字");
   }
   function fpDefault(p) {
     if (p.dl == null && p.dialect == null) return false;
     var dl = p.dl != null ? p.dl : Math.round((p.dialect || 0) * 100);
     var dw = p.dw != null ? p.dw : Math.round((p.dupW || 0) * 100);
     var gt = p.gt || p.gate || "auto";
-    return dl === 5 && dw === 3 && gt === "auto";
+    var du = p.du != null ? p.du : (p.dual != null ? (p.dual ? 1 : 0) : null);
+    var dm = p.dm || p.dupMode || "char";
+    return dl === 5 && dw === 3 && gt === "auto" && du !== 0 && dm === "char";
   }
   // 按指纹分组，保持第一次出现的顺序（同一组里的若干档＝同一个参数组合下改配额）
   function histGroups(h) {
     var out = [], map = {};
     (h || []).forEach(function (r) {
       var k = fpKey(r);
-      if (!map[k]) { map[k] = { key: k, dl: r.dl, dw: r.dw, gt: r.gt, rows: [] }; out.push(map[k]); }
+      if (!map[k]) { map[k] = { key: k, dl: r.dl, dw: r.dw, gt: r.gt, du: r.du, dm: r.dm, arch: !!r.arch, rows: [] }; out.push(map[k]); }
       map[k].rows.push(r);
     });
-    out.forEach(function (g) { g.text = fpTxt(g); g.dflt = fpDefault(g); });
+    out.forEach(function (g) { g.text = fpTxt(g); g.short = fpShort(g); g.dflt = fpDefault(g); });
     return out;
   }
 
   function histTable(h, cur, opt) {
     opt = opt || {};
     if (!h || !h.length) return "";
-    var gs = histGroups(h);
+    var all = histGroups(h);
+    var live = all.filter(function (g) { return !g.arch; });
+    var arch = all.filter(function (g) { return g.arch; });
     var ckFp = cur ? fpKey(cur) : null;
     var cq = cur ? ((cur.radQ != null) ? (cur.radQ + "/" + cur.semQ)
       : (cur.quota ? (cur.quota.radQ + "/" + cur.quota.semQ) : null)) : null;
-    var multi = gs.length > 1;
+    var multi = all.length > 1;
     var hasBase = h.some(function (r) { return r.base; });   // 旧版清单没有 base 标记：第一条当基线
     var head = "<thead><tr><th></th><th>配额</th><th>出几名</th><th>前 5 名</th><th>与基线重合</th><th>为什么是这么多</th>" + (opt.btn ? "<th></th>" : "") + "</tr></thead>";
-    var body = gs.map(function (g, gi) {
+    function groupHtml(g, gi, withSummary) {
       var isCurG = ckFp === g.key;
       var maxC = 0;
       g.rows.forEach(function (r) { if (r.count > maxC) maxC = r.count; });
@@ -401,7 +421,7 @@ th{color:var(--sub);font-weight:600;font-size:12px}
         var btn = "";
         if (opt.btn) {
           btn = isCur ? "<td>—</td>"
-            : "<td><button class='histGo' data-rq='" + r.radQ + "' data-sq='" + r.semQ + "' data-dl='" + (r.dl != null ? r.dl : "") + "' data-dw='" + (r.dw != null ? r.dw : "") + "' data-gt='" + (r.gt || "") + "' style='font-size:12px;padding:1px 6px;width:auto;min-width:0'>回到这一档</button></td>";
+            : "<td><button class='histGo' data-rq='" + r.radQ + "' data-sq='" + r.semQ + "' data-dl='" + (r.dl != null ? r.dl : "") + "' data-dw='" + (r.dw != null ? r.dw : "") + "' data-gt='" + (r.gt || "") + "' data-du='" + (r.du != null ? r.du : "") + "' data-dm='" + (r.dm || "") + "' style='font-size:12px;padding:1px 6px;width:auto;min-width:0'>回到这一档</button></td>";
         }
         return "<tr" + (isCur ? " style='background:#eef4ff;font-weight:600'" : (isB ? " style='background:#f7f9ff'" : "")) + "><td>"
           + label + (isCur ? "　← 当前" : "") + "</td>"
@@ -411,17 +431,25 @@ th{color:var(--sub);font-weight:600;font-size:12px}
           + "<td class='mini'>" + esc(whyShort(r)) + "</td>" + btn + "</tr>";
       }).join("");
       var tbl = "<table class='tbl' style='margin-top:6px'>" + head + "<tbody>" + rows + "</tbody></table>";
-      if (!multi) return "<div class='hgrp'>" + tbl + "</div>";
+      if (!withSummary) return "<div class='hgrp'>" + tbl + "</div>";
       return "<details class='hgrp'" + (isCurG || gi === 0 ? " open" : "") + "><summary>"
         + "参数组 " + (gi + 1) + "　" + esc(g.text) + (g.dflt ? "（默认）" : "")
         + "　" + g.rows.length + " 档 · 最多 " + maxC + " 名" + (isCurG ? "　<b>（当前参数）</b>" : "")
         + "</summary>" + tbl + "</details>";
-    }).join("");
+    }
+    var body = live.map(function (g, gi) { return groupHtml(g, gi, multi); }).join("");
+    // P57：超出的组不再删除，折叠进「更早」区（以前的说法是「丢掉」，对照被悄悄吃掉）
+    if (arch.length) {
+      var nRow = 0; arch.forEach(function (g) { nRow += g.rows.length; });
+      body += "<details class='hgrp'><summary style='color:#666'>更早（已折叠 " + arch.length + " 组、" + nRow + " 档）：参数不同的旧对照，点开可跳回</summary>"
+        + arch.map(function (g, gi) { return groupHtml(g, live.length + gi, true); }).join("")
+        + "<div class='mini' style='color:#666'>这里只留最近 5 组，再早的会被真的删掉（每组都带一份名单快照信息，留太多会吃内存）。</div></details>";
+    }
     var foot = opt.page
-      ? "「基线」是你这次会话第一次生成的那一档。<b>改了方言／降权／门槛就算换了一组参数</b>，会另起一组、不再互相覆盖；同一组里换配额才是同一行表格内的若干档。最多留 5 组、每组 5 档，换姓名／命盘／字库或刷新页面都会清空。"
+      ? "「基线」是你这次会话第一次生成的那一档。<b>改了方言／降权／门槛／并表／同名口径就算换了一组参数</b>，会另起一组、不再互相覆盖；同一组里换配额才是同一行表格内的若干档。活跃组最多留 5 组、每组 5 档，更早的组折叠进「更早」而不是删除。换姓名／命盘／字库或刷新页面都会清空。"
       : "「基线」是这次会话第一次生成用的那一档；报告是当时的快照，不带按钮。";
     return "<details class='cal' style='margin:10px 0'" + (opt.page ? " open" : "") + "><summary>这次比过的几档（" + h.length + " 条"
-      + (multi ? "，分 " + gs.length + " 组参数" : "") + "，最多留 5 组）</summary>"
+      + (all.length > 1 ? "，分 " + all.length + " 组参数" : "") + "，活跃最多 5 组）</summary>"
       + body + "<div class='mini' style='margin-top:6px'>" + foot
       + (opt.clear ? " <button id='histClear' style='margin-left:8px;font-size:12px;padding:1px 8px;width:auto;min-width:0'>清空清单</button>" : "")
       + "</div></details>";

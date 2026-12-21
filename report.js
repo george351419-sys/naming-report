@@ -209,7 +209,7 @@ th{color:var(--sub);font-weight:600;font-size:12px}
   var _WP = (global.DATA && global.DATA.prop) || { element: 38, coverage: 14, taste: 13, phonetic: 12, quality: 7, shape: 7, rarity: 4, colloc: 5 };
   var _WS = (global.DATA && global.DATA.propSum) || 100;
   function wEff(k, wd) { return (_WP[k] || 0) / _WS * (1 - wd); }
-  function wLine(wd, dupW, dual) {
+  function wLine(wd, dupW, dual, qz) {
     var q = function (k) { return wEff(k, wd).toFixed(2); };
     return "打分权重：" + "五行 " + q("element") + "／喜用覆盖 " + q("coverage") + "／雅度 " + q("taste")
       + "／顺口 " + q("phonetic") + "／字质 " + q("quality") + "／字形 " + q("shape")
@@ -217,7 +217,11 @@ th{color:var(--sub);font-weight:600;font-size:12px}
       + (dual ? "　·　音韵路 V2.2 并表已开（旁证）" : "　·　音韵路并表已关")
       + (dupW ? "　·　爆款降权 −" + dupW.toFixed(2) + "（同名 5/年 起扣、200/年 扣满；按区间平均扣，不是按点值一刀切；<b>这一项已算进总分</b>，不是事后排序）"
               : "　·　爆款降权 关")
-      + "　·　走忌门槛 " + GATE_TXT[gateOf()] ;
+      + "　·　走忌门槛 " + GATE_TXT[gateOf()]
+      + "　·　名额约束 " + (qz && (qz.radQ != null || qz.semQ != null)
+        ? "同义类 ≤" + (qz.semQ || "不限") + "／同部首 ≤" + (qz.radQ || "不限")
+        : "<b>未记录</b>（旧版分享码，生成时用的约束没带过来）")
+      + (qz && qz.want ? "（要 " + qz.want + " 个，实出 " + qz.got + " 个）" : "");
   }
   /* P47：门槛三态写进报告正文——以前它只是页面上的控件，报告里查不到「这次用的是哪一态」 */
   var GATE_TXT = { auto: "自动放宽（凑不够才放宽，放宽过的名单会标）", strict: "严格剔除（不出整名走忌的名）", off: "完全不筛（走忌的名字也上榜）" };
@@ -362,7 +366,7 @@ ${row("忌音", s => (s.cantHit || []).length ? `<span style="color:#a2540a">${e
 
     // 候选表
     h += `<h2>${ctx.compare && list.length > 1 ? "三" : "二"}、候选（按综合分排序）</h2>
-<div class="mini" style="margin-bottom:6px">${wLine(dialect, ctx.dupW, dual)}</div>
+<div class="mini" style="margin-bottom:6px">${wLine(dialect, ctx.dupW, dual, ctx.quota ? Object.assign({}, ctx.quota, { want: list.topAsked || list.length, got: list.length }) : null)}</div>
 <div class="tw"><table class="cand"><thead><tr><th>#</th><th>姓名</th><th>五格（天/人/地/外/总）</th><th>三才</th><th>调型</th><th>${ctx.dupMode === "sound" ? "同音/年" : "同名/年（区间）"}</th><th>分</th></tr></thead><tbody>`;
     list.forEach((s, i) => {
       const w = s.wuge;
@@ -494,6 +498,7 @@ ${row("忌音", s => (s.cantHit || []).length ? `<span style="color:#a2540a">${e
       v: 1, s: ctx.surname, b: ctx.birth, x: ctx.sex, m: ctx.mode, t: ctx.tier,
       dl: ctx.dialect, dw: ctx.dupW || 0, du: ctx.dual ? 1 : 0, cq: ctx.compare ? 1 : 0, pv: ctx.prov || "", dm: ctx.dupMode || "char",
       gt: ctx.gate || "auto",
+      rq: ctx.quota ? ctx.quota.radQ : null, sq: ctx.quota ? ctx.quota.semQ : null,   // P51：名额约束随码走
       gx: ctx.gen ? [ctx.gen, ctx.genPos || 0] : null,
       pr: [pr.bazi, pr.version || "", pr.dayGan || "", pr.dayWx || "", pr.tag || "", pr.geju || "",
         pr.favored || [], ((pr.caution || []).concat(pr.disliked || [])), pr.tiaohou || [],
@@ -528,7 +533,9 @@ ${row("忌音", s => (s.cantHit || []).length ? `<span style="color:#a2540a">${e
     list.blockedSample = (p.bl[1] || []).map(a => ({ name: a[0], word: a[1] }));
     return { surname: p.s, birth: p.b, sex: p.x, mode: p.m, tier: p.t, dialect: p.dl, dual: !!p.du, prov: p.pv || "", dupMode: p.dm || "char", dupW: p.dw || 0,
              gen: p.gx ? p.gx[0] : "", genPos: p.gx ? p.gx[1] : 0,
-             compare: !!p.cq, gate: p.gt || "auto", prof, list, MAP };
+             compare: !!p.cq, gate: p.gt || "auto",
+             quota: (p.rq != null || p.sq != null) ? { radQ: p.rq, semQ: p.sq } : null,
+             prof, list, MAP };
   }
 
   function b64url(u8) {

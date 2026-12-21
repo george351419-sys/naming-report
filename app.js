@@ -831,6 +831,7 @@
     picked.gate = GATE;
     picked.gateMode = gateMode;
     picked.relaxedIn = picked.filter(x => x.belowGate).length;   // 其中低于标准门槛的（放宽才进来的）
+    picked.quota = { radQ: radQ, semQ: semQ };                   // P51：这次实际用的名额约束（进分享码与报告）
     picked.poolSize = P.length;
     picked.scanned = N * (N - 1);
     picked.stat = Object.assign({}, funnel, {

@@ -323,6 +323,21 @@ th{color:var(--sub);font-weight:600;font-size:12px}
       + "</b> 名，旧版有 <b>" + (pv.count - keep) + "</b> 名掉出、新版多 <b>" + ((list || []).length - keep) + "</b> 名。</div>";
   }
 
+  // P53：会话内对照清单（报告里是静态表，不带「清空」按钮）
+  function histTable(h) {
+    if (!h || !h.length) return "";
+    var rows = h.map(function (r, i) {
+      return "<tr" + (i === 0 ? ' style="background:#f7f9ff"' : "") + "><td>" + (i === 0 ? "基线" : "第 " + (i + 1) + " 条") + "</td>"
+        + "<td>义类 ≤" + (r.semQ || "不限") + "／部首 ≤" + (r.radQ || "不限") + "</td>"
+        + "<td class='sc'>" + r.count + "</td><td class='mini'>" + esc((r.top5 || []).join("、") || "—") + "</td>"
+        + "<td>" + (i === 0 ? "—" : r.overlap + " 名") + "</td></tr>";
+    }).join("");
+    return "<details class='cal' style='margin:10px 0'><summary>这次比过的几档（" + h.length + " 条）</summary>"
+      + "<table class='tbl' style='margin-top:8px'><thead><tr><th></th><th>配额</th><th>出几名</th><th>前 5 名</th><th>与基线重合</th></tr></thead><tbody>"
+      + rows + "</tbody></table>"
+      + "<div class='mini' style='margin-top:6px;color:#666'>「基线」是这次会话第一次生成用的配额；报告是当时的快照，不带「清空」按钮。</div></details>";
+  }
+
   function body(ctx) {
     const { surname, prof, list, mode, tier, dialect, dual, birth, sex, top } = ctx;
     const prov = ctx.prov || "";
@@ -452,6 +467,9 @@ ${prevLine(ctx, list)}
     // P48：先给「为什么这么少」，再给口径总表；分享码不带统计时如实说明
     h += (ctx.stat ? whyBlock(ctx.stat, ctx.strictStat, ctx.relaxFutile)
       : (ctx.fromCode ? '<details class="cal" style="margin:10px 0"><summary>这次为什么只凑出这么几个（点开看）</summary><div class="mini" style="margin-top:8px;color:#666">这份报告是从分享码解出来的：码里只带名字、分数和命盘，没带「每道闸拦掉多少」的统计。想要那组数字，请在生成页重跑一次。</div></details>' : ""));
+
+    // P53：会话内比过的几档
+    if (ctx.hist && ctx.hist.length > 1) h += histTable(ctx.hist);
 
     // P50：点过「算一下」才有的配额试算表
     if (ctx.probe) h += probeTable(ctx.probe);
@@ -755,5 +773,5 @@ ${prevLine(ctx, list)}
     return { rows: rows, bad: bad };
   }
 
-  global.REPORT = { CSS, body, build, card, praiseFor, link, decode, pack, unpack, voteCode, voteParse, voteTally, SHARE_BASE, esc, whyBlock, probeTable, prevLine };
+  global.REPORT = { CSS, body, build, card, praiseFor, link, decode, pack, unpack, voteCode, voteParse, voteTally, SHARE_BASE, esc, whyBlock, probeTable, prevLine, histTable };
 })(typeof window !== "undefined" ? window : globalThis);

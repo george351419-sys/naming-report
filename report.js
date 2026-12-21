@@ -247,6 +247,33 @@ th{color:var(--sub);font-weight:600;font-size:12px}
       '连区间上界都没到 5 人/年的起扣线，不扣。</div>';
   }
 
+  // P48：把「为什么只凑出这么几个」「为什么放宽了」写成可折叠的一段，数字全部来自 generate 的 stat
+  function fmtK(n) { return (n || 0).toLocaleString("en-US"); }
+  function whyBlock(st, strict) {
+    if (!st) return "";
+    var rows = [];
+    rows.push("字库漏斗：" + fmtK(st.all) + " 字名池 → 档位筛后 " + fmtK(st.tier) + " → 性别筛后 " + fmtK(st.sex)
+      + " → 去避讳后 " + fmtK(st.avoid) + "；暖字集（喜用五行优先）" + fmtK(st.warm) + " 字"
+      + (st.warmUsed ? "，本次用它组合" : "（不足 12 字，退回整池）") + "，实际参与 " + fmtK(st.used) + " 字");
+    rows.push("枚举规模：" + fmtK(st.scanned) + " 组（有放回的两字排列）");
+    rows.push("谐音踩雷先拦：−" + fmtK(st.homoBlocked) + " 组（陈道眉→倒霉 这类整名剔除）");
+    if (st.gateMode !== "off") rows.push("整名走忌门槛再拦：−" + fmtK(st.gateBlocked) + " 组（整名平均原始权重低于 " + (st.gate > 0 ? st.gate : 0.5).toFixed(2) + "）");
+    else rows.push("整名走忌门槛：已关闭（这一项不拦）");
+    rows.push("进精算（完整打分）：" + fmtK(st.cands) + " 组（粗分排序后取前 1,200）");
+    rows.push("多样性配额拦：" + fmtK(st.quotaBlocked) + " 组（同一字 ≤2 次、同部首 ≤4、同义类 ≤3）");
+    rows.push("<b>最后留下 " + st.picked + " 名</b>，要了 " + st.want + " 名" + (st.picked < st.want ? "——<b>凑不满，不是出错</b>，是上面几道闸加起来只剩这么多。" : "。"));
+    var strictTxt = "";
+    if (strict && strict.gate > 0) {
+      strictTxt = "<div style=\"margin-top:6px;color:#a2540a\">放宽前那一遍（门槛 " + strict.gate.toFixed(2) + "）："
+        + fmtK(strict.scanned) + " 组枚举，谐音拦 −" + fmtK(strict.homoBlocked) + "，走忌门槛拦 −" + fmtK(strict.gateBlocked)
+        + "，能进精算的只有 " + fmtK(strict.cands) + " 组（要凑 " + strict.want + " 名就得放宽）。"
+        + "所以名字里的「整名偏忌」标记，是这道闸放宽后才放进来的，五行那一项本来就是低分。</div>";
+    }
+    return '<details class="cal" style="margin:10px 0"><summary>这次为什么只凑出这么几个 / 为什么放宽了（点开看每道闸拦掉多少）</summary>'
+      + '<div class="mini" style="margin-top:8px;line-height:1.7">' + rows.join("<br>") + strictTxt
+      + '<div style="margin-top:6px;color:#666">这些数是本次运行当场数的，不是估计；换一个字库范围或配额，它们会整体变。</div></div></details>';
+  }
+
   function body(ctx) {
     const { surname, prof, list, mode, tier, dialect, dual, birth, sex, top } = ctx;
     const prov = ctx.prov || "";
@@ -371,6 +398,10 @@ ${row("忌音", s => (s.cantHit || []).length ? `<span style="color:#a2540a">${e
   </div>
 </div>`;
     });
+
+    // P48：先给「为什么这么少」，再给口径总表；分享码不带统计时如实说明
+    h += (ctx.stat ? whyBlock(ctx.stat, ctx.strictStat)
+      : (ctx.fromCode ? '<details class="cal" style="margin:10px 0"><summary>这次为什么只凑出这么几个（点开看）</summary><div class="mini" style="margin-top:8px;color:#666">这份报告是从分享码解出来的：码里只带名字、分数和命盘，没带「每道闸拦掉多少」的统计。想要那组数字，请在生成页重跑一次。</div></details>' : ""));
 
     // P38 口径总表（独立一节，放在分数说明之前）
     h += calTable();
@@ -668,5 +699,5 @@ ${row("忌音", s => (s.cantHit || []).length ? `<span style="color:#a2540a">${e
     return { rows: rows, bad: bad };
   }
 
-  global.REPORT = { CSS, body, build, card, praiseFor, link, decode, pack, unpack, voteCode, voteParse, voteTally, SHARE_BASE, esc };
+  global.REPORT = { CSS, body, build, card, praiseFor, link, decode, pack, unpack, voteCode, voteParse, voteTally, SHARE_BASE, esc, whyBlock };
 })(typeof window !== "undefined" ? window : globalThis);

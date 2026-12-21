@@ -617,16 +617,27 @@
     const need = favored.reduce((a, w) => a + Math.max(0.01, wmap[w] || 0), 0) || 1;
     const fem = new Set(DATA.fem), masc = new Set(DATA.masc);
 
+    // P48：池子漏斗逐级计数（报告与页面共用，数字全部来自这里，不另算）
+    const funnel = { all: DATA.chars.length, tier: 0, sex: 0, avoid: 0, warm: 0, used: 0, warmUsed: false };
     let pool = DATA.chars.filter(c => {
       if (tier === "s" && c.l !== "S") return false;
       if (tier === "sa" && c.l === "B") return false;
+      return true;
+    });
+    funnel.tier = pool.length;
+    pool = pool.filter(c => {
       if (sex === "male" && fem.has(c.c)) return false;
       if (sex === "female" && masc.has(c.c)) return false;
       return true;
     });
+    funnel.sex = pool.length;
     if (opt.avoid) pool = pool.filter(c => !opt.avoid.includes(c.c));
+    funnel.avoid = pool.length;
     const warm = pool.filter(c => idealWarm(wmap, c));
+    funnel.warm = warm.length;
     const P = warm.length >= 12 ? warm : pool;
+    funnel.used = P.length;
+    funnel.warmUsed = warm.length >= 12;
 
     const sBase = surnameBase(surname);
     const sIni = SUR[surname] ? SUR[surname].ini : splitBase(sBase).ini;
@@ -645,7 +656,7 @@
     }
     const N = P.length;
     const buckets = new Array(1001);
-    let blockedCount = 0;
+    let blockedCount = 0, gateBlocked = 0, quotaBlocked = 0;
     const blockedSample = [];
 
     const vOf = c => (c.w === "无定向" ? UNDIRECT : (wmap[c.w] || 0));
@@ -669,7 +680,7 @@
         const rawA = a.w === "无定向" ? UNDIRECT_W : Math.max(-0.4, Math.min(1, 0.3 + 0.7 * va));
         const rawB = b.w === "无定向" ? UNDIRECT_W : Math.max(-0.4, Math.min(1, 0.3 + 0.7 * vb));
         const elementRaw = (rawA + rawB) / 2;
-        if (elementRaw < GATE) continue;                  // P45：与引擎同一道硬门槛
+        if (elementRaw < GATE) { gateBlocked++; continue; }   // P45：与引擎同一道硬门槛；P48 开始计数
         const element = Math.max(0, Math.min(1, (elementRaw + 1) / 2));
 
         // 顺口度（P18）
@@ -725,6 +736,9 @@
       try {
         const alt = generate(surname, prof, Object.assign({}, opt, { __relaxed: true }));
         alt.relaxedGate = keep;
+        // P48：把「严格那一遍」的真实数字留给报告，别让读者只能看到放宽后的结果
+        alt.strictStat = { gate: keep, cands: cands.length, gateBlocked: gateBlocked,
+          homoBlocked: blockedCount, want: wantTop, pool: P.length, scanned: N * (N - 1) };
         return alt;
       } finally { GATE = keep; }
     }
@@ -789,7 +803,7 @@
       for (const ch in cnt) if ((seen[ch] || 0) + cnt[ch] > 2) { ok = false; break; }
       if (ok && radQ) for (const k in rads) if ((seenRad[k] || 0) + rads[k] > radQ) { ok = false; break; }
       if (ok && semQ) for (const k in sems) if ((seenSem[k] || 0) + sems[k] > semQ) { ok = false; break; }
-      if (!ok) continue;
+      if (!ok) { quotaBlocked++; continue; }
       for (const ch in cnt) seen[ch] = (seen[ch] || 0) + cnt[ch];
       if (radQ) for (const k in rads) seenRad[k] = (seenRad[k] || 0) + rads[k];
       if (semQ) for (const k in sems) seenSem[k] = (seenSem[k] || 0) + sems[k];
@@ -806,6 +820,11 @@
     picked.gateMode = gateMode;
     picked.poolSize = P.length;
     picked.scanned = N * (N - 1);
+    picked.stat = Object.assign({}, funnel, {
+      scanned: N * (N - 1), homoBlocked: blockedCount, gateBlocked: gateBlocked,
+      cands: cands.length, quotaBlocked: quotaBlocked, outCount: out.length,
+      picked: picked.length, want: picked.topAsked, gate: GATE, gateMode: gateMode
+    });
     return picked;
   }
 

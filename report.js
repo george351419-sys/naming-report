@@ -898,9 +898,16 @@ ${diffLine(list, { dialect: dialect })}
       const qWho = Math.abs(qNow - qDef) < 1e-9
         ? `我们按默认 ${qNow.toFixed(2)} 当点值`
         : `你把 q 调到了 <b>${qNow.toFixed(2)}</b>（默认 ${qDef.toFixed(2)}）`;
+      // 到了一端就别再说「换成这一端 ×1.0」——那种句子读起来像在绕人
+      const qRel = [];
+      if (Math.abs(qNow - qb[1]) > 1e-9) qRel.push(`换成上界 ${qb[1].toFixed(2)} 一起 ×${(qb[1] / qNow).toFixed(1)}`);
+      else qRel.push(`你已经在上界 ${qb[1].toFixed(2)}（再大就与 2021 年榜冲突）`);
+      if (Math.abs(qNow - qb[0]) > 1e-9) qRel.push(`换成下界 ${qb[0].toFixed(2)} 一起 ×${(qb[0] / qNow).toFixed(1)}`);
+      else qRel.push(`你已经在下界 ${qb[0].toFixed(2)}（再小就没有任何依据）`);
+      if (Math.abs(qNow - qDef) > 1e-9) qRel.push(`换回默认 ${qDef.toFixed(2)} 一起 ×${(qDef / qNow).toFixed(1)}`);
       h += `<div class="note" style="margin-top:8px">单字名的「同名」按 <b>E = 出生数 × 姓占比 × q × U</b> 估：U 是该字用字占比（与两字名同一张表），<b>q 是「新生儿里取单字名的比例」——官方没有直接公布，${qWho}</b>。表里这一栏是「只算有证据的同音字」：<b>${fmtW(cc[0])}—${fmtW(cc[1])} 人/年</b>；若把名池外同音字按 0.08% 全补进来，上界会到 <b>${fmtW(ww[1])} 人/年</b>——这条宽出来的部分不是估计，是「我们不知道还有多少同音字」的代价。<br>
 <b>q 的上界 ${qb[1].toFixed(2)} 有出处，下界 ${qb[0].toFixed(2)} 没有</b>：2021 年报告公布了新生儿女/男 top10 共 20 个名字及其人数，<b>里面一个单字名都没有</b>；榜是按人数排的，所以任何单字名都低于该性别第 10 名门槛——拿门槛除以「出生数 × 最热字用字占比」，算得 q 必须小于 9.1%（男）／10.5%（女），取宽的一侧写 ${qb[1].toFixed(2)}。反过来，单字名若都用冷字，人数低于门槛就永远不登榜，<b>再大的 q 也不与数据冲突</b>，所以下界只能留常识值 ${qb[0].toFixed(2)}。<br>
-q 的影响是<b>等比</b>的：现在这一栏按 ${qNow.toFixed(2)} 算；换成上界 ${qb[1].toFixed(2)} 一起 ×${(qb[1] / qNow).toFixed(1)}，换成下界 ${qb[0].toFixed(2)} 一起 ×${(qb[0] / qNow).toFixed(1)}。想直接看那两端的数，回表单把「单字名同名假设」滑到最左／最右重新生成一次（滑杆只能在 ${qb[0].toFixed(2)}—${qb[1].toFixed(2)} 之间动：再往右就与 2021 年榜冲突，再往左没有任何依据）。所以单字名的同名只用来比「谁更重」，别拿它当人数报表。</div>`;
+q 的影响是<b>等比</b>的：现在这一栏按 ${qNow.toFixed(2)} 算；${qRel.join("；")}。想直接看那两端的数，回表单把「单字名同名假设」滑到最左／最右重新生成一次（滑杆只能在 ${qb[0].toFixed(2)}—${qb[1].toFixed(2)} 之间动：再往右就与 2021 年榜冲突，再往左没有任何依据）。所以单字名的同名只用来比「谁更重」，别拿它当人数报表。</div>`;
     }
     // P27 候选横评：一页并排看完，给家人一起挑
     const xvRow = s => {

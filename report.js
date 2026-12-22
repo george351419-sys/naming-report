@@ -16,6 +16,7 @@
   // P63：分享链接必须落在「只读报告页」上，不是生成页——生成页要等 Pyodide，手机上只会卡在「正在准备计算内核…」
   const SHARE_BASE = "https://george351419-sys.github.io/naming-report/share.html";
   const CAL_URL = "https://george351419-sys.github.io/naming-report/caliber.html";   // P67 口径页
+  const CRED_URL = "https://george351419-sys.github.io/naming-report/cred.html";   // P80 字段可信度卡
 
   function fmtDup(v) {
     if (v == null) return "—";
@@ -140,6 +141,42 @@
     }
     return t + (none ? none + "覆盖 0%——" : "") +
       "讲" + (none ? "这几种话" : "其他方言") + "的家庭，这一项等于没查，不是没查出问题。";
+  }
+
+  /* P80 字段可信度：把 P79 那张卡压成「离线也能读的四行」。
+   * 为什么塞进产物：卡片留在站点上，用户要自己去找；一页纸发给家人时那条链根本点不开。
+   * 可解释性必须跟着产物走——导出的 HTML 里就得有这几行字。
+   * 所有数字取 DATA.meta.cover（导出时现算），本文件里不写字面量。 */
+  function credLines() {
+    var c = (global.DATA && DATA.meta && DATA.meta.cover) || null;
+    if (!c) return [];
+    var pool = c.poolN || c.cantN, L = [];
+    var ck = c.chk || {}, yk = c.yChk || {}, cr = c.cred || {};
+    L.push("核过的：" +
+      "粤语读音 " + c.cantN.toLocaleString() + "／" + pool.toLocaleString() + " 字（" + c.cantPct + "%），抽 " +
+      (ck.n || "?") + " 字比汉典「广东话」栏、一致 " + (ck.ok != null ? ck.ok : "?") + "；" +
+      "中古声母抽 " + (yk.n || "?") + " 字、完全一致 " + (yk.ok != null ? yk.ok : "?") +
+      (yk.diff ? "（另 " + yk.diff + " 字轻唇归重唇，五行不变）" : "") + "；" +
+      "双值声母 " + (cr.dualN || "?") + " 字全查、真不一致 " + (cr.dualBad != null ? cr.dualBad : "?") + "。");
+    L.push("没查的：" + ((c.none || []).join("、") || "其他方言") +
+      "覆盖 0%——报告里不出现相关提示，因为根本没查，不是查了没问题。");
+    L.push("没有外部标准的：字义五行、笔画（康熙/简体）、重名估算、顺口规则。" +
+      "它们决定名字好不好，但没有一份公开标准能校对，所以本报告只把它们写成「本工具的口径」，不写成「事实」。");
+    if (cr.impact != null) {
+      L.push("最坏情况：音韵这一路若判错，三字名一个字翻转的分数影响上限约 " +
+        Number(cr.impact).toFixed(4) + "（两字同翻约 " + (Number(cr.impact) * 2).toFixed(4) + "）。");
+    }
+    return L;
+  }
+
+  function credCard() {
+    var L = credLines();
+    if (!L.length) return "";
+    return '<h2>字段可信度：哪些能当真、哪些其实没查</h2><div class="card mini">' +
+      L.map(function (t) { return "<div>" + esc(t) + "</div>"; }).join("") +
+      '<div style="margin-top:8px">逐字段的覆盖／核对／影响三列，见字段可信度卡：' +
+      '<a href="' + CRED_URL + '">' + CRED_URL.replace(/^https?:\/\//, "") + "</a></div>" +
+      '<div style="margin-top:4px;color:#8b95a6">上面这几行都是文字，离线打开也在；链接只是给想深究的人。</div></div>';
   }
 
   function srcTable() {
@@ -917,6 +954,8 @@ ${diffLine(list, { dialect: dialect })}
   <div><b>10. 每个数字都标了是谁说的。</b>报告里凡是关键数字后面都挂一个小标签：<b>core</b>＝bazi_core 算的、<b>stat</b>＝本项目统计表查的、<b>est</b>＝估算区间、<b>calc</b>＝按权重加权算出来的分。上面那张「每个数字是谁说的」表把这四类的软处逐条写了。<b>为什么要标</b>：不标的时候，「置信 0.85」「同名 0.2 人/年」「五行契合 0.95」看起来是同一种东西，其实一个是算法结论、一个是 ±2—3 倍的量级、一个是加权后的分——混着看就会把估算当事实。</div>
 </div>`;
 
+    h += credCard();
+
     h += `<div class="foot">由「起名助手 · 精算版」生成　·　${stamp}　·　字库 1,223 字（S/A/B 三层）　·　引擎 ${esc(prof.version || "")}　·　辩证参考，最终由家长决定</div>`;
     return h;
   }
@@ -1343,6 +1382,8 @@ ${diffLine(list, { dialect: dialect })}
   .wrong p{font-size:9pt;line-height:1.85;color:#3a4252;margin-bottom:2mm}
   .wrong p b{color:#8a5410}
   .wrong .wn{font-size:8pt;color:#9aa4b4;margin-top:2mm}
+  .credline{margin-top:5mm;border-top:1px dashed #d8dee9;padding-top:3mm;font-size:7.6pt;line-height:1.7;color:#7a869a}
+  .credline .cl-src{margin-top:1.6mm;color:#9aa4b4}
   .foot{margin-top:8mm;border-top:1px solid #d8dee9;padding-top:3mm;font-size:7.8pt;color:#9aa4b4;line-height:1.7;letter-spacing:.03em}
   @media print{body{background:#fff}.bar{display:none}.sheet{margin:0;box-shadow:none;min-height:auto}}
   @media (max-width:820px){.sheet{width:auto;min-height:0;margin:10px;padding:8mm}.two{flex-direction:column}.who .nm{font-size:26pt}}
@@ -1366,6 +1407,9 @@ ${diffLine(list, { dialect: dialect })}
     <div id="out"><p class="hint">还没勾：那就先按眼缘，念三遍，看哪个顺嘴。</p></div>
   </div>
   ${famWrong(F, ctx)}
+  <div class="credline">${credLines().map(function(t){return "<div>"+esc(t)+"</div>";}).join("")}
+    <div class="cl-src">逐字段明细（覆盖／核对／影响三列）：${CRED_URL.replace(/^https?:\/\//, "")}　·　上面这段是文字，离线打开也在</div>
+  </div>
   <div class="foot">引擎 ${esc((ctx.prof && ctx.prof.version) || "")}　·　这一页不参与打分：它只把你们勾的那几条摊开对照　·　名字最后是你们起的，不是它选的　·　可打印成 A4 一页</div>
 </div>
 <script>
@@ -1451,5 +1495,5 @@ ${diffLine(list, { dialect: dialect })}
     return { rows: rows, bad: bad };
   }
 
-  global.REPORT = { CSS, body, build, card, praiseFor, link, decode, pack, unpack, voteCode, voteParse, voteTally, SHARE_BASE, esc, whyBlock, probeTable, prevLine, histTable, whyShort, histGroups, fpKey, fpTxt, fpShort, diffLine, diffTxt, diffTxtAt, recBlock, cardWhy, contribs, PART_LB, credBlock, family, famFacts, coverTxt };
+  global.REPORT = { CSS, body, build, card, praiseFor, link, decode, pack, unpack, voteCode, voteParse, voteTally, SHARE_BASE, esc, whyBlock, probeTable, prevLine, histTable, whyShort, histGroups, fpKey, fpTxt, fpShort, diffLine, diffTxt, diffTxtAt, recBlock, cardWhy, contribs, PART_LB, credBlock, family, famFacts, coverTxt, credLines, credCard };
 })(typeof window !== "undefined" ? window : globalThis);

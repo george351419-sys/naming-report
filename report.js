@@ -15,6 +15,7 @@
   const CONF = { A: "A 说文本义明确", B: "B 通行字书本义明确", C: "C 仅常用义可推", D: "D 弃权" };
   // P63：分享链接必须落在「只读报告页」上，不是生成页——生成页要等 Pyodide，手机上只会卡在「正在准备计算内核…」
   const SHARE_BASE = "https://george351419-sys.github.io/naming-report/share.html";
+  const CAL_URL = "https://george351419-sys.github.io/naming-report/caliber.html";   // P67 口径页
 
   function fmtDup(v) {
     if (v == null) return "—";
@@ -116,7 +117,12 @@
     return "<h2>口径总表（" + C.length + " 行）</h2><div class=\"card\"><div class=\"mini\" style=\"margin-bottom:6px\">" +
       "每个数字属于哪把尺、上下界怎么来、用在哪。凡写「只说明／不进分」的行，权重恒为 0——它们存在是为了让人看懂，不是为了算分。这一张表是唯一事实源，页面与报告同源。</div>" +
       "<div class=\"tw\"><table style=\"font-size:12px\"><thead><tr><th>数字</th><th>单位</th><th>属于哪把尺</th><th>下界怎么来</th><th>上界怎么来</th><th>用在哪</th></tr></thead><tbody>" +
-      rows + "</tbody></table></div></div>";
+      rows + "</tbody></table></div>" +
+      // P67：报告是会被转发给家人的文件，一份 PDF/HTML 里说「这一张表是唯一事实源」，
+      // 却指不到那份表，读者只能信我。这里给一个公开的、不用登录的口径页。
+      "<div class=\"mini\" style=\"margin-top:10px\">这张表的网页版（不用登录、不用 JS，可直接打印）：" +
+      "<a href=\"" + CAL_URL + "\">" + CAL_URL.replace(/^https?:\/\//, "") + "</a>" +
+      "　—— 上面逐行写了单位、用哪把尺、上下界、权重和每条的边界。</div></div>";
   }
 
   function esc(s) {

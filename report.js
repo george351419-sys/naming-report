@@ -140,6 +140,15 @@ body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.7 -apple-system,
 .wrap{max-width:860px;margin:0 auto;padding:32px 22px 60px}
 h1{font-size:24px;margin:0 0 4px}
 .lead{color:var(--sub);font-size:13px;margin-bottom:22px}
+/* P69 可信度标尺：三行小字，跟在推荐语下面，不抢主体 */
+.cred{border:1px solid #e3e8ef;border-radius:10px;padding:11px 14px;margin:-6px 0 18px;background:#fcfdff}
+.cred .ct{font-size:11.5px;letter-spacing:.14em;color:#5b6572;margin-bottom:7px}
+.cred .chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:7px}
+.chip{display:inline-block;font-size:11.5px;line-height:1.5;padding:2px 9px;border-radius:999px;border:1px solid transparent}
+.chip.ok{background:#e7f6ec;color:#1f7a3f;border-color:#cfe9d8}
+.chip.mid{background:#fdf3e3;color:#8a5410;border-color:#f0e0c4}
+.chip.bad{background:#fdecea;color:#a12a1d;border-color:#f3cfca}
+.cred .cv{font-size:12.5px;color:#2a3341;line-height:1.7}
 /* P62 报告顶部推荐语：给家人第一眼看的那三句 */
 .rec{border:1px solid #cfd9ee;background:linear-gradient(180deg,#f5f8ff,#fff);border-radius:12px;padding:16px 18px;margin:0 0 18px;page-break-inside:avoid;break-inside:avoid}
 .rec .top{font-size:12px;letter-spacing:.18em;color:var(--brand);margin-bottom:6px}
@@ -400,6 +409,83 @@ th{color:var(--sub);font-weight:600;font-size:12px}
       + '</div>';
   }
 
+  /* P69 可信度标尺：把「这一份报告能信到什么程度」写成三行，不放在通用文档里。
+     三件事都只吃这一次的 ctx，不引入新口径：
+       ① 喜用的置信档（prof.confidence / status）——八字本身判得有多稳
+       ② 这一版里有多少名是「补位」进来的（整名偏忌 / 名字里有非 S 层字）
+       ③ 前三名的分差是否小于误差带（0.003，与页面「差一条」同一容忍）
+     三条都黄时给「当参考」，有一条黄给「可以用但别挑名次」，全绿才说「可以用」。
+     任何一条都不给「可信度高」这种绝对话——它只能说「这一次没那么脆」。 */
+  function credBlock(list, ctx) {
+    if (!list || !list.length) return "";
+    var MAP = (global.APP && global.APP.MAP) || {};
+    var p = ctx.prof || {};
+    var conf = (p.confidence == null ? 0 : p.confidence);
+    var status = p.status || "";
+    var chips = [], warn = 0;
+
+    // ① 喜用置信：先看仲裁状态，再看置信数。
+    // 只有 status === "committed" 才代表三派仲裁闭合；其它（heuristic 等）是「按方向取舍」，
+    // 这时置信数再高也不能标绿——第一版只看数字，把「0.85 + heuristic」判成了绿，自相矛盾。
+    var closed = status === "committed";
+    var c1;
+    if (!closed && conf < 0.6) {
+      c1 = '<span class="chip bad">喜用置信 ' + conf.toFixed(2) + "（" + esc(status || "未闭合") + "）· 八字本身判得不稳</span>";
+    } else if (!closed) {
+      c1 = '<span class="chip mid">喜用置信 ' + conf.toFixed(2) + "（" + esc(status || "未闭合") + "）· 仲裁未闭合，按方向取舍</span>";
+    } else if (conf >= 0.8) {
+      c1 = '<span class="chip ok">喜用置信 ' + conf.toFixed(2) + "（已闭合）</span>";
+    } else if (conf >= 0.6) {
+      c1 = '<span class="chip mid">喜用置信 ' + conf.toFixed(2) + "（已闭合）· 偏软</span>";
+    } else {
+      c1 = '<span class="chip bad">喜用置信 ' + conf.toFixed(2) + "（已闭合）· 八字本身判得不稳</span>";
+    }
+    if (!closed || conf < 0.8) warn++;
+
+    // ② 补位
+    // 只有「字库＝精挑 S」这一档，非 S 层字才算补位。用户主动选了 S＋A 或全库时，
+    // 那是他自己的选择，不是补位——第一版没区分，选「全库」时会一片黄，属于误报。
+    var below = 0, weakChars = {};
+    var sOnly = ((ctx && ctx.tier) || "s") === "s";
+    list.forEach(function (x) {
+      if (x.belowGate) below++;
+      if (!sOnly) return;
+      String(x.given || "").split("").forEach(function (c) {
+        var m = MAP[c];
+        if (m && (m.l || "S") !== "S") weakChars[c] = 1;
+      });
+    });
+    var nWeak = Object.keys(weakChars).length;
+    var c2 = (below || nWeak)
+      ? '<span class="chip mid">补位 ' + (below ? below + " 名整名偏忌" : "") + (below && nWeak ? "、" : "") +
+        (nWeak ? nWeak + " 个字非 S 层" : "") + "</span>"
+      : '<span class="chip ok">全是精挑 S 层，无补位</span>';
+    if (below || nWeak) warn++;
+
+    // ③ 前三名分差 vs 误差带
+    var tol = 0.003;
+    var gap = null;
+    if (list.length >= 3) gap = list[0].total - list[2].total;
+    else if (list.length === 2) gap = list[0].total - list[1].total;
+    var c3;
+    if (gap == null) c3 = '<span class="chip mid">只出了 ' + list.length + " 名，排不出前三</span>";
+    else if (gap < tol) c3 = '<span class="chip mid">前' + (list.length >= 3 ? "三" : "两") + "名差 " + gap.toFixed(4) + " · 实际并列</span>";
+    else c3 = '<span class="chip ok">前' + (list.length >= 3 ? "三" : "两") + "名差 " + gap.toFixed(3) + " · 排得开</span>";
+    if (gap == null || gap < tol) warn++;
+
+    var verdict = warn === 0
+      ? "这一份<b>可以用</b>：喜用判得稳、名单没掺补位、前几名也排得开。"
+      : (warn >= 3
+        ? "这一份<b>当参考</b>：喜用偏软、名单里有补位、名次也排不开——三条同时不硬，别把排名当结论。"
+        : "这一份<b>可以用，但别挑名次</b>：" +
+          ((!closed || conf < 0.8) ? (closed ? "喜用本身偏软；" : "喜用仲裁未闭合；") : "") +
+          ((below || nWeak) ? "名单里有补位字；" : "") + ((gap == null || gap < tol) ? "前几名差在误差里；" : "") +
+          "把这三条读一遍再决定。");
+
+    return '<div class="cred"><div class="ct">这份报告能信到什么程度</div><div class="chips">' +
+      c1 + c2 + c3 + '</div><div class="cv">' + verdict + "</div></div>";
+  }
+
   // P48：把「为什么只凑出这么几个」「为什么放宽了」写成可折叠的一段，数字全部来自 generate 的 stat
   function fmtK(n) { return (n || 0).toLocaleString("en-US"); }
   function whyBlock(st, strict, futile) {
@@ -628,8 +714,9 @@ th{color:var(--sub);font-weight:600;font-size:12px}
     let h = `<h1>起名报告 · ${esc(surname)}姓</h1>
 <div class="lead">${esc(birth || "")}　${sexTxt}　${modeTxt}　字库：${tierTxt}　生成于 ${stamp}</div>`;
 
-    // P62：先给推荐语，再进台账
+    // P62：先给推荐语，再进台账；P69：紧跟一条「这份报告能信到什么程度」
     h += recBlock(list, ctx);
+    h += credBlock(list, ctx);
 
     // 八字
     h += `<h2>一、命盘与喜用</h2><div class="card">
@@ -1079,5 +1166,5 @@ ${diffLine(list, { dialect: dialect })}
     return { rows: rows, bad: bad };
   }
 
-  global.REPORT = { CSS, body, build, card, praiseFor, link, decode, pack, unpack, voteCode, voteParse, voteTally, SHARE_BASE, esc, whyBlock, probeTable, prevLine, histTable, whyShort, histGroups, fpKey, fpTxt, fpShort, diffLine, diffTxt, diffTxtAt, recBlock, cardWhy, contribs, PART_LB };
+  global.REPORT = { CSS, body, build, card, praiseFor, link, decode, pack, unpack, voteCode, voteParse, voteTally, SHARE_BASE, esc, whyBlock, probeTable, prevLine, histTable, whyShort, histGroups, fpKey, fpTxt, fpShort, diffLine, diffTxt, diffTxtAt, recBlock, cardWhy, contribs, PART_LB, credBlock };
 })(typeof window !== "undefined" ? window : globalThis);

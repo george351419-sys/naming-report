@@ -60,7 +60,7 @@ a:hover{text-decoration:underline}
 <h1>口径总表：每个分从哪来</h1>
 <div class="lead">
   这一页不是手写的。整页由 <code>naming/caliber.py</code> 的那张表直接生成，表里每个数字都钉在代码的常数上；
-  代码改了却没重跑生成，自检会失败。引擎 <b>1.65.0</b>　·　生成于 2026-12-22 14:46
+  代码改了却没重跑生成，自检会失败。引擎 <b>1.66.0</b>　·　生成于 2026-12-22 15:31
 </div>
 
 <div>
@@ -130,6 +130,25 @@ a:hover{text-decoration:underline}
     置信上界约 90%（30 个全对、真实错误率低于 10% 仍可能没抽到）；
     ③ 汉典是二手汇编，它自己也会错、会漏收口语变调与异读；
     ④ 只会影响「方言撞音」这一项（权重 0.05，且是减法），不影响五行与字义判断。
+  </p>
+</div>
+
+<div class="card">
+  <h2>音韵路的中古声母，我们核了 12 个字</h2>
+  <p style="font-size:12.5px;color:#3a4253;line-height:1.9;margin:2px 0 10px">
+    音韵路（覆盖率见上一节）的<b>唯一输入是中古声母</b>，这个字段错了，整条音韵路都错，而它此前从没被外部核过。
+    同样定种子 <code>75</code> 从名池抽 12 字，去汉典「中古音」栏（依《廣韻》）比声母：
+    <b>完全一致 10／12 字（83.3%）</b>，口径差异 2 字，真不一致 0 字。
+  </p>
+  <table class="cov ckc"><colgroup><col style="width:8%"><col style="width:12%"><col style="width:12%"><col style="width:26%"><col style="width:42%"></colgroup>
+    <thead><tr><th>字</th><th>本表声母</th><th>汉典</th><th>结论</th><th>汉典原条／备注</th></tr></thead>
+    <tbody><tr class="multi"><td class="k">舞</td><td class="v">明</td><td class="v">微</td><td class="m">口径差异（轻唇归重唇）</td><td>汉典 微母 属轻唇，本表并入 明母；五音同为唇音，五行不变</td></tr><tr><td class="k">魁</td><td class="v">溪</td><td class="v">溪</td><td class="">一致</td><td>溪母 灰韻 平聲 恢小韻 苦回切 一等 合口；</td></tr><tr><td class="k">继</td><td class="v">見</td><td class="v">見</td><td class="">一致</td><td>查的是繁体页「繼」</td></tr><tr><td class="k">艺</td><td class="v">疑</td><td class="v">疑</td><td class="">一致</td><td>查的是繁体页「藝」</td></tr><tr><td class="k">况</td><td class="v">曉</td><td class="v">曉</td><td class="">一致</td><td>曉母 漾韻 去聲 況小韻 許訪切 三等 合口；</td></tr><tr><td class="k">谱</td><td class="v">幫</td><td class="v">幫</td><td class="">一致</td><td>查的是繁体页「譜」</td></tr><tr><td class="k">莺</td><td class="v">影</td><td class="v">影</td><td class="">一致</td><td>查的是繁体页「鶯」</td></tr><tr><td class="k">珞</td><td class="v">來</td><td class="v">來</td><td class="">一致</td><td>來母 鐸韻 入聲 落小韻 盧各切 一等 開口；</td></tr><tr><td class="k">娴</td><td class="v">匣</td><td class="v">匣</td><td class="">一致</td><td>查的是繁体页「嫺」</td></tr><tr><td class="k">潜</td><td class="v">從</td><td class="v">從</td><td class="">一致</td><td>查的是繁体页「潛」</td></tr><tr><td class="k">堰</td><td class="v">影</td><td class="v">影</td><td class="">一致</td><td>影母 阮韻 上聲 偃小韻 於幰切 三等 開口；影母 願韻 去聲 堰小韻 於建切 三等 開口；影母 線韻 去聲 躽小韻 於…</td></tr><tr class="multi"><td class="k">梵</td><td class="v">並</td><td class="v">奉</td><td class="m">口径差异（轻唇归重唇）</td><td>汉典 奉母 属轻唇，本表并入 並母；五音同为唇音，五行不变</td></tr></tbody>
+  </table>
+  <p style="font-size:12px;color:#5b6572;line-height:1.85;margin:10px 0 2px">
+    <b>那 2 个「口径差异」摆明说：</b>本表是切韵音位口径，把轻唇四母（非敷奉微）并入重唇（帮滂並明）；汉典按《廣韻》分列。两种都归唇音、五行同为羽，所以这一条不影响音韵五行，只是口径不同。<br>
+    <b>其余软处：</b>① 抽样 12 字占名池 1.0%，12 个里错 0 个只说明<b>这批字</b>没错，置信上界约 78%（12 个全对，
+    真实错误率低于 22% 都可能一个字没抽到）；② 汉典是二手汇编；③ 中古一字多读时本表只保留一个声母（如「堰」漢典列影母三次），
+    多读声母不同的字会被判成一致或不一致都带着运气；④ 音韵路在总分里的权重 0.12（八项归一后的一项，不是加分项），错了影响有限但不为零。
   </p>
 </div>
 

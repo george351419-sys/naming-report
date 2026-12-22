@@ -27,6 +27,9 @@
   const PROP = (DATA && DATA.prop) || { element: 38, coverage: 14, taste: 13, phonetic: 12, quality: 7, shape: 7, rarity: 4, colloc: 5 };
   const PROP_SUM = (DATA && DATA.propSum) || 100;
   const W_DEFAULT_DIALECT = 0.05;
+  /* P91：方言权重上界。0.20 不是「超过就不对」，而是再往上撞音名会被压到底、
+     越过「名字好坏」这件事本身；界面滑杆 max=20（百分位）必须与这里同源。 */
+  const W_MAX_DIALECT = 0.20;
 
   /* P26 姓名连读：姓与名首字同音／同声母同调／三字同调，只提示不进分 */
   const _VOW = "aeiouv";
@@ -554,7 +557,7 @@
     opt = opt || {};
     const ctx = {
       opt: opt, mode: opt.mode || "kx", wmap: normWeights(prof), favored: prof.favored || [],
-      wd: Math.max(0, Math.min(0.2, opt.dialect === undefined ? W_DEFAULT_DIALECT : opt.dialect)),
+      wd: Math.max(0, Math.min(W_MAX_DIALECT, opt.dialect === undefined ? W_DEFAULT_DIALECT : opt.dialect)),
       dupMode: opt.dupMode === "sound" ? "sound" : "char", useDual: opt.dual !== false,
     };
     ctx.Wt = weightsOf(ctx.wd);
@@ -724,7 +727,7 @@
     GATE = (opt.__relaxed || gateMode === "off") ? -1 : ELEMENT_GATE;
     const mode = opt.mode || "kx", sex = opt.sex || "", tier = opt.tier || "s";
     const wmap = normWeights(prof);
-    const wd = Math.max(0, Math.min(0.2, opt.dialect === undefined ? W_DEFAULT_DIALECT : opt.dialect));
+    const wd = Math.max(0, Math.min(W_MAX_DIALECT, opt.dialect === undefined ? W_DEFAULT_DIALECT : opt.dialect));
     const fem = new Set(DATA.fem), masc = new Set(DATA.masc);
     let pool = DATA.chars.filter(c => {
       if (tier === "s" && c.l !== "S") return false;
@@ -808,7 +811,7 @@
     const tier = opt.tier || "s";
     const wmap = normWeights(prof);
     const favored = prof.favored || [];
-    const wd = Math.max(0, Math.min(0.2, opt.dialect === undefined ? W_DEFAULT_DIALECT : opt.dialect));
+    const wd = Math.max(0, Math.min(W_MAX_DIALECT, opt.dialect === undefined ? W_DEFAULT_DIALECT : opt.dialect));
     const dupMode = opt.dupMode === "sound" ? "sound" : "char";
     const Wt = weightsOf(wd);
     const useDual = opt.dual !== false;

@@ -159,7 +159,7 @@
   function surTxt(surname) {
     var t = (typeof APP !== "undefined" && APP.surCantNote) ? APP.surCantNote(surname) : "";
     if (!t) return "";
-    return "姓「" + esc(surname) + "」的额外一层：" + t;
+    return "<b>姓氏本身也有雷——</b>" + t;
   }
 
   /* P80 字段可信度：把 P79 那张卡压成「离线也能读的四行」。

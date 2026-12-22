@@ -1170,6 +1170,177 @@ ${diffLine(list, { dialect: dialect })}
 </div></body></html>`;
   }
 
+  /* ---------- P71 一页纸家人版：无分数、无排名，只有三组对照 ＋ 三条勾选 ---------- */
+  // 字义在字库里是「考据体」：「翠：《说文》卷四·羽部「青羽雀也」·P7 飞禽火」。
+  // 家人版要的是能念出来的一句话，所以只留引文本身、去掉标注尾巴。
+  function plainGloss(b) {
+    var raw = String(b || "");
+    var q = raw.match(/「([^」]+)」/);          // 先取引文：考据体里真正的人话在引号里
+    if (q) {
+      // 「天清也。从日安聲。烏」→「天清」：声训那截不是意思，去掉
+      return q[1].split("。从")[0].split("。")[0].replace(/[也矣]$/, "");
+    }
+    var t = raw.split("；")[0].split("·")[0].replace(/^《[^》]+》/, "").replace(/^本义/, "").trim();
+    return t || "（字库未收释义）";
+  }
+
+  function famFacts(s, ctx) {
+    var M = (global.APP && global.APP.MAP) || {};
+    var chars = [...s.given].map(function (c) { return M[c] || { c: c, p: "", w: "", b: "", cn: 0, l: "?" }; });
+    var fav = ((ctx.prof && ctx.prof.favored) || []);
+    var st = chars.reduce(function (a, c) { return a + (c.cn || 0); }, 0);
+    var rare = chars.filter(function (c) { return c.l !== "S"; }).map(function (c) { return c.c; });
+    var hit = chars.filter(function (c) { return fav.indexOf(c.w) >= 0; });
+    var dupV = (s.dupChar != null ? s.dupChar : s.dup);
+    var clash = !!(s.clash && s.clash.items && s.clash.items.length);
+    var dupTxt = (global.APP && APP.dupLevel) ? APP.dupLevel(dupV) : "";
+    var cost = "";
+    if ((s.cantHit || []).length) cost = "说到粤语，「" + (s.cantHit || []).join("、") + "」会撞音，讲粤语的家人会觉得别扭。";
+    else if (rare.length) cost = "「" + rare.join("、") + "」不算人人认得的字：有人会念错、有人打不出来。";
+    else if (dupV != null && ["偏多", "多", "爆款"].indexOf(dupTxt) >= 0) cost = "这一代叫的「" + dupTxt + "」，约 " + fmtDup(dupV) + " 人/年——重名这一条得认。";
+    else if (clash) cost = "姓和名读快了有点黏（" + ((s.clash && s.clash.items) || []).map(function (i) { return i.text; }).join("、") + "），得念慢一点。";
+    else if (st >= 30) cost = "笔画多（" + st + " 画），孩子刚开始写名字会慢。";
+    else cost = "没查出明显代价——这不是说它好，只是没发现问题。";
+    return {
+      n: s.name, given: s.given,
+      py: [((global.DATA && DATA.surnamePy) || {})[ctx.surname] || ""].concat(chars.map(function (c) { return c.p || ""; })).filter(Boolean).join(" "),
+      tones: (s.tones || []).join("-"),
+      cant: (s.cant || []).filter(Boolean).join(" "),
+      st: st,
+      per: chars.map(function (c) { return c.c + (c.cn || 0); }).join("、"),
+      rare: rare,
+      elHit: hit.length, elAll: chars.length,
+      elTxt: chars.map(function (c) { return c.c + " " + (c.w || "无定向"); }).join("、"),
+      dupV: dupV == null ? null : dupV, dupTxt: dupTxt, dupIv: ivYr(s, ctx.surname) || "",
+      mean: chars.map(function (c) { return c.c + "：" + plainGloss(c.b); }).join("；"),
+      cost: cost
+    };
+  }
+
+  function family(ctx, ids) {
+    var list = (ctx && ctx.list) || [];
+    var pickIds = (ids && ids.length >= 2) ? ids : [0, 1];
+    var two = pickIds.map(function (i) { return list[i]; }).filter(Boolean);
+    if (two.length < 2) return "";   // 一页纸就是「两个并排」，凑不出两个就别硬出一张
+    var F = two.map(function (s) { return famFacts(s, ctx); });
+    var fav = ((ctx.prof && ctx.prof.favored) || []).join("、") || "—";
+    var today = new Date();
+    var stamp = today.getFullYear() + "年" + (today.getMonth() + 1) + "月" + today.getDate() + "日";
+    var card = F.map(function (f, i) {
+      return '<div class="who"><div class="h"><span class="nm">' + esc(f.n) + "</span>" +
+        '<span class="py">' + esc(f.py) + "</span></div>" +
+        '<div class="li"><b>写法</b>' + esc("共 " + f.st + " 画（" + f.per + "）" + (f.rare.length ? "；其中「" + f.rare.join("、") + "」不是人人认得" : "；都是常用字")) + "</div>" +
+        '<div class="li"><b>读法</b>' + esc((f.tones ? "声调 " + f.tones + "；" : "") + (f.cant ? "粤拼 " + f.cant + "；" : "") + (f.dupIv ? "同名约 " + f.dupIv : "")) + "</div>" +
+        '<div class="li"><b>本义</b>' + esc(f.mean) + "</div>" +
+        '<div class="cost"><b>要接受的一点</b>' + esc(f.cost) + "</div></div>";
+    }).join("");
+    var data = JSON.stringify({ fav: fav, names: F.map(function (f) {
+      return { n: f.n, st: f.st, rare: f.rare.length, dupV: f.dupV, elHit: f.elHit, elAll: f.elAll, elTxt: f.elTxt, dupIv: f.dupIv };
+    }) });
+    return `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>一页纸 · ${esc((two[0] || {}).name || "")} / ${esc((two[1] || {}).name || "")}</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:#eef1f6;font-family:"Songti SC","Noto Serif SC",Georgia,"PingFang SC",serif;color:#20242c;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .bar{max-width:210mm;margin:14px auto 0;display:flex;gap:10px;justify-content:flex-end}
+  .bar button{font:inherit;font-size:13px;padding:7px 14px;border-radius:8px;border:1px solid #c9d6ef;background:#fff;color:#1a4fa0;cursor:pointer}
+  .sheet{width:210mm;min-height:297mm;margin:10px auto 30px;background:#fff;padding:14mm 15mm 10mm;box-shadow:0 2px 18px rgba(20,30,50,.12)}
+  .top{display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid #d8dee9;padding-bottom:4mm}
+  .top .k{font-size:9.5pt;letter-spacing:.22em;color:#7a869a}
+  .top .d{font-size:9pt;color:#8b95a6}
+  .intro{margin:6mm 0 5mm;font-size:10pt;line-height:1.8;color:#4c5566}
+  .intro b{color:#14181f}
+  .two{display:flex;gap:5mm}
+  .who{flex:1;border:1px solid #e1e6ef;border-radius:6px;padding:6mm 6mm 5mm}
+  .who .h{border-bottom:1px dashed #e1e6ef;padding-bottom:3mm;margin-bottom:3mm}
+  .who .nm{font-size:30pt;line-height:1.1;letter-spacing:.04em;font-weight:600;display:block}
+  .who .py{font-size:10pt;color:#6b7688;letter-spacing:.1em;display:block;margin-top:2mm}
+  .who .li{font-size:9.5pt;line-height:1.85;color:#3a4252;margin-top:2mm}
+  .who .li b{display:inline-block;min-width:9mm;color:#1a4fa0;font-weight:500}
+  .who .cost{margin-top:4mm;font-size:9pt;line-height:1.75;color:#8a5410;background:#fdf8ef;border-left:2px solid #e0b978;padding:2.5mm 3mm}
+  .who .cost b{display:block;font-size:8pt;letter-spacing:.14em;color:#a5762a;margin-bottom:1mm}
+  .mini-note{font-size:8.2pt;color:#9aa4b4;line-height:1.7;margin-top:3mm}
+  .pick{margin-top:7mm;border-top:1px solid #d8dee9;padding-top:4mm}
+  .pick .st{font-size:9.5pt;color:#1a4fa0;letter-spacing:.16em;margin-bottom:3mm}
+  .boxes{display:flex;gap:5mm;flex-wrap:wrap}
+  .boxes label{display:flex;align-items:center;gap:2.4mm;font-size:10pt;border:1px solid #e1e6ef;border-radius:5px;padding:2.6mm 4mm;cursor:pointer}
+  .boxes input{width:3.6mm;height:3.6mm}
+  #out{margin-top:5mm;font-size:10pt;line-height:1.95;color:#20242c;min-height:20mm}
+  #out p{margin-bottom:2mm}
+  #out .hint{color:#8b95a6;font-size:9.5pt}
+  .foot{margin-top:8mm;border-top:1px solid #d8dee9;padding-top:3mm;font-size:7.8pt;color:#9aa4b4;line-height:1.7;letter-spacing:.03em}
+  @media print{body{background:#fff}.bar{display:none}.sheet{margin:0;box-shadow:none;min-height:auto}}
+  @media (max-width:820px){.sheet{width:auto;min-height:0;margin:10px;padding:8mm}.two{flex-direction:column}.who .nm{font-size:26pt}}
+  @page{size:A4;margin:0}
+</style></head><body>
+<div class="bar"><button onclick="window.print()">打印 / 存为 PDF</button></div>
+<div class="sheet">
+  <div class="top"><div class="k">一 页 纸 · 给 家 人</div><div class="d">${stamp}　·　${esc(ctx.surname)}姓　·　${esc(ctx.birth || "")}</div></div>
+  <div class="intro">
+    这一页<b>不进分数、不排名次</b>。下面两个名字是这一版里靠前的两个，它们的写法、读法、意思和各自的代价都摊开着——剩下的不是「谁更好」，是「你们更在意哪一条」。
+  </div>
+  <div class="two">${card}</div>
+  <div class="mini-note">「本义」一栏取字库的考据义（多本《说文》），不是白话词典；拿不准就按你们平时的用法念，别硬信这一行。</div>
+  <div class="pick">
+    <div class="st">你们最在意哪三条？勾上，下面会给一段话</div>
+    <div class="boxes">
+      <label><input type="checkbox" data-k="easy">好写好认</label>
+      <label><input type="checkbox" data-k="rare">不重名</label>
+      <label><input type="checkbox" data-k="el">合五行（${esc(fav)}）</label>
+    </div>
+    <div id="out"><p class="hint">还没勾：那就先按眼缘，念三遍，看哪个顺嘴。</p></div>
+  </div>
+  <div class="foot">引擎 ${esc((ctx.prof && ctx.prof.version) || "")}　·　这一页不参与打分：它只把你们勾的那几条摊开对照　·　名字最后是你们起的，不是它选的　·　可打印成 A4 一页</div>
+</div>
+<script>
+(function(){
+  var F = ${data};
+  var A = F.names[0], B = F.names[1];
+  if (!B) return;
+  var boxes = [].slice.call(document.querySelectorAll('input[data-k]'));
+  var out = document.getElementById('out');
+  function cmpEasy(){
+    if (A.rare !== B.rare) return [A.rare < B.rare ? A : B, "两字的字都更常见"];
+    if (Math.abs(A.st - B.st) >= 4) return [A.st < B.st ? A : B, "笔画更少（" + Math.min(A.st,B.st) + " 画 vs " + Math.max(A.st,B.st) + " 画）"];
+    return [null, "笔画和常用度都差不多（" + A.st + " 画 vs " + B.st + " 画），这一条分不出来"];
+  }
+  function cmpRare(){
+    if (A.dupV == null || B.dupV == null) return [null, "同名量缺一侧数据，这一条不下结论"];
+    var d = Math.abs(A.dupV - B.dupV);
+    if (A.dupV === B.dupV) return [null, "两边同名量一样（" + A.dupIv + "）"];
+    if (d / Math.max(A.dupV, B.dupV) < 0.15) return [null, "两边差得很少（" + A.dupIv + " vs " + B.dupIv + "），这一条基本分不出来"];
+    return [A.dupV < B.dupV ? A : B, "同名更少（" + (A.dupV < B.dupV ? A : B).dupIv + "）"];
+  }
+  function cmpEl(){
+    if (A.elHit === B.elHit) return [null, "两边落在喜用里的字数一样（" + A.elHit + "/" + A.elAll + "），这一条分不出来"];
+    return [A.elHit > B.elHit ? A : B, "落在喜用里更多（" + (A.elHit > B.elHit ? A : B).elHit + "/" + (A.elHit > B.elHit ? A : B).elAll + " 字）"];
+  }
+  function run(){
+    var on = boxes.filter(function(b){ return b.checked; }).map(function(b){ return b.getAttribute('data-k'); });
+    if (!on.length) { out.innerHTML = '<p class="hint">还没勾：那就先按眼缘，念三遍，看哪个顺嘴。</p>'; return; }
+    var lines = [], wins = {};
+    wins[A.n] = 0; wins[B.n] = 0;
+    if (on.indexOf('easy') >= 0) { var e = cmpEasy(); lines.push(["好写好认", e]); if (e[0]) wins[e[0].n]++; }
+    if (on.indexOf('rare') >= 0) { var r = cmpRare(); lines.push(["不重名", r]); if (r[0]) wins[r[0].n]++; }
+    if (on.indexOf('el') >= 0) { var g = cmpEl(); lines.push(["合五行", g]); if (g[0]) wins[g[0].n]++; }
+    var html = '';
+    lines.forEach(function(l){
+      var w = l[1][0];
+      html += '<p>· <b>' + l[0] + '</b>：' + (w ? '<b>' + w.n + '</b> ' + l[1][1] : l[1][1] + '。') + '</p>';
+    });
+    var a = wins[A.n], b = wins[B.n];
+    if (a > b) html += '<p>你勾的这几条里，<b>' + A.n + '</b> 占 ' + a + ' 条、' + B.n + ' 占 ' + b + ' 条。但这不是打分：占得多只说明它更贴你勾的那几条，代价那一栏还在上面，得一起看。</p>';
+    else if (b > a) html += '<p>你勾的这几条里，<b>' + B.n + '</b> 占 ' + b + ' 条、' + A.n + ' 占 ' + a + ' 条。同样，这不是打分——它只是更贴你勾的那几条。</p>';
+    else html += '<p>两边打平（各占 ' + a + ' 条）。打平的意思是：你勾的这几条没有把两个名字分开，得换一条更在意的，或者干脆按眼缘。</p>';
+    if (on.length === 3) html += '<p class="hint">三条同时勾，通常不可能都由一个名字赢——真到这一步，说明该由人来定哪条最不能让。</p>';
+    out.innerHTML = html;
+  }
+  boxes.forEach(function(b){ b.addEventListener('change', run); });
+})();
+</script></body></html>`;
+  }
+
 
   /* ---------- P29 家族投票：无后端，靠回传码 ---------- */
   function _b64(s) { return btoa(unescape(encodeURIComponent(s))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); }
@@ -1204,5 +1375,5 @@ ${diffLine(list, { dialect: dialect })}
     return { rows: rows, bad: bad };
   }
 
-  global.REPORT = { CSS, body, build, card, praiseFor, link, decode, pack, unpack, voteCode, voteParse, voteTally, SHARE_BASE, esc, whyBlock, probeTable, prevLine, histTable, whyShort, histGroups, fpKey, fpTxt, fpShort, diffLine, diffTxt, diffTxtAt, recBlock, cardWhy, contribs, PART_LB, credBlock };
+  global.REPORT = { CSS, body, build, card, praiseFor, link, decode, pack, unpack, voteCode, voteParse, voteTally, SHARE_BASE, esc, whyBlock, probeTable, prevLine, histTable, whyShort, histGroups, fpKey, fpTxt, fpShort, diffLine, diffTxt, diffTxtAt, recBlock, cardWhy, contribs, PART_LB, credBlock, family, famFacts };
 })(typeof window !== "undefined" ? window : globalThis);

@@ -50,7 +50,11 @@
     if (v >= 10000) return (v / 10000).toFixed(1) + " 万";
     return v < 0.1 ? "<0.1" : (v < 10 ? v.toFixed(1) : String(Math.round(v)));
   }
+  function isOne(s) {                                // P85：单字名（dupl 未校准；解包后 dupWhy 会丢，故兼看字数）
+    return !!(s && (s.dupWhy || String(s.given || "").length < 2));
+  }
   function ivOf(s, sur) {
+    if (isOne(s)) return null;                      // P85：单字名没有校准数据，别拿两字模型去凑
     if (s && s.iv) return s.iv;
     if (typeof APP !== "undefined" && APP.ivOf) {
       const g = String((s && s.given) || "");
@@ -876,6 +880,10 @@ ${diffLine(list, { dialect: dialect })}
 <td class="mini">${ctx.dupMode === "sound" ? fmtDup(s.dupSound != null ? s.dupSound : s.dup) : (ivYr(s, ctx.surname) || fmtDup(s.dup))}</td><td class="sc">${s.total.toFixed(3)}</td></tr>`;
     });
     h += `</tbody></table></div>`;
+    // P85：单字名不估同名人数——把「为什么不给数」写在表下面，而不是留一行「—」让人猜
+    if (list.length && isOne(list[0])) {
+      h += `<div class="note" style="margin-top:8px">单字名这一份<b>不估同名人数</b>：全国姓名报告给的是两字名的人数，我们没有校准过单字名的分布，拿两字模型套上去就是编数。所以「同名」一栏写「未校准」——这不是省事，是不想让一个假数字混进你们的判断。想按重名筛，请用两字名。</div>`;
+    }
     // P27 候选横评：一页并排看完，给家人一起挑
     const xvRow = s => {
       const cs = [...s.given].map(c => MAP[c] || { c: c, w: "" });
@@ -1163,7 +1171,7 @@ ${diffLine(list, { dialect: dialect })}
     var t = (s.tones || []).join("-");
     var cl = (s.cl && s.cl.length);
     if (t) bits.push("调型 " + t + (cl ? "（有连读提示，家长已知）" : "，读起来不拗口"));
-    var lvl = (typeof APP !== "undefined" && APP.dupLevel)
+    var lvl = (typeof APP !== "undefined" && APP.dupLevel && !isOne(s))
       ? APP.dupLevel(s.dupChar != null ? s.dupChar : s.dup) : "";
     if (lvl) {
       var heavy = ["偏多", "多", "爆款"].indexOf(lvl) >= 0;
@@ -1262,7 +1270,7 @@ ${diffLine(list, { dialect: dialect })}
     <div class="row" style="margin-top:3mm">
       <span>调型 ${esc((s.tones || []).join("-"))}</span>
       <span>顺口 <b>${p.phonetic == null ? "—" : p.phonetic.toFixed(2)}</b></span>
-      <span>同名 ${esc(ivYr(s, ctx.surname) || (fmtDup(s.dupChar != null ? s.dupChar : s.dup) + " 人/年"))}（${esc(global.APP ? APP.dupLevel(s.dupChar != null ? s.dupChar : s.dup) : "")}）</span>
+      <span>${isOne(s) ? "同名 未校准（单字名）" : "同名 " + esc(ivYr(s, ctx.surname) || (fmtDup(s.dupChar != null ? s.dupChar : s.dup) + " 人/年")) + "（" + esc(global.APP ? APP.dupLevel(s.dupChar != null ? s.dupChar : s.dup) : "") + "）"}</span>
       ${(s.cl || (s.clash && s.clash.items && s.clash.items.length)) ? `<span>连读 ${s.cl && s.cl.some(t => t.indexOf("同音") >= 0) ? "黏连（已提示，不建议）" : "略像"}</span>` : ""}
     </div>
     ${cardWhy(s, ctx) ? `<div class="row" style="margin-top:2.4mm"><span style="font-size:9pt;color:#4c5566">为什么是它：<b>${esc(cardWhy(s, ctx))}</b>。</span></div>` : ""}
@@ -1296,9 +1304,9 @@ ${diffLine(list, { dialect: dialect })}
     var st = chars.reduce(function (a, c) { return a + (c.cn || 0); }, 0);
     var rare = chars.filter(function (c) { return c.l !== "S"; }).map(function (c) { return c.c; });
     var hit = chars.filter(function (c) { return fav.indexOf(c.w) >= 0; });
-    var dupV = (s.dupChar != null ? s.dupChar : s.dup);
+    var dupV = isOne(s) ? null : (s.dupChar != null ? s.dupChar : s.dup);
     var clash = !!(s.clash && s.clash.items && s.clash.items.length);
-    var dupTxt = (global.APP && APP.dupLevel) ? APP.dupLevel(dupV) : "";
+    var dupTxt = (global.APP && APP.dupLevel && dupV != null) ? APP.dupLevel(dupV) : "";
     var cost = "";
     if ((s.cantHit || []).length) cost = "说到粤语，「" + (s.cantHit || []).join("、") + "」会撞音，讲粤语的家人会觉得别扭。";
     else if (rare.length) cost = "「" + rare.join("、") + "」不算人人认得的字：有人会念错、有人打不出来。";
@@ -1317,7 +1325,8 @@ ${diffLine(list, { dialect: dialect })}
       rare: rare,
       elHit: hit.length, elAll: chars.length,
       elTxt: chars.map(function (c) { return c.c + " " + (c.w || "无定向"); }).join("、"),
-      dupV: dupV == null ? null : dupV, dupTxt: dupTxt, dupIv: ivYr(s, ctx.surname) || "",
+      dupV: dupV == null ? null : dupV, dupTxt: dupTxt,
+      dupIv: isOne(s) ? "未校准（单字名）" : (ivYr(s, ctx.surname) || ""),
       mean: chars.map(function (c) { return c.c + "：" + plainGloss(c.b); }).join("；"),
       cost: cost
     };
@@ -1381,7 +1390,7 @@ ${diffLine(list, { dialect: dialect })}
       return '<div class="who"><div class="h"><span class="nm">' + esc(f.n) + "</span>" +
         '<span class="py">' + esc(f.py) + "</span></div>" +
         '<div class="li"><b>写法</b>' + esc("共 " + f.st + " 画（" + f.per + "）" + (f.rare.length ? "；其中「" + f.rare.join("、") + "」不是人人认得" : "；都是常用字")) + "</div>" +
-        '<div class="li"><b>读法</b>' + esc((f.tones ? "声调 " + f.tones + "；" : "") + (f.cant ? "粤拼 " + f.cant + "；" : "") + (f.dupIv ? "同名约 " + f.dupIv : "")) + "</div>" +
+        '<div class="li"><b>读法</b>' + esc((f.tones ? "声调 " + f.tones + "；" : "") + (f.cant ? "粤拼 " + f.cant + "；" : "") + (f.dupIv ? (f.dupIv.indexOf("未校准") === 0 ? "同名" + f.dupIv : "同名约 " + f.dupIv) : "")) + "</div>" +
         '<div class="li"><b>本义</b>' + esc(f.mean) + "</div>" +
         '<div class="cost"><b>要接受的一点</b>' + esc(f.cost) + "</div></div>";
     }).join("");

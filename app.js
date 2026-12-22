@@ -212,7 +212,8 @@
       天格: comp ? s1 + s2 : s2 + 1,
       人格: s2 + (g[0] || 0),
       地格: g.length >= 2 ? g[0] + g[1] : (g[0] || 0) + 1,
-      外格: comp ? g[g.length - 1] + s1 : g[g.length - 1] + 1,
+      // P85：单名的外格按传统口径（单姓单名＝2、复姓单名＝姓首+1）；双名仍是「末字+1／末字+姓首」
+      外格: g.length >= 2 ? (comp ? g[g.length - 1] + s1 : g[g.length - 1] + 1) : (comp ? s1 + 1 : 2),
       总格: (comp ? s1 + s2 : s2) + g.reduce((a, b) => a + b, 0),
     };
   }
@@ -296,16 +297,19 @@
     const st = ch => (MAP[ch] ? (MAP[ch][key] || 10) : 10);
     const s1 = comp ? st(surname[0]) : 0;
     const s2 = st(surname[comp ? 1 : 0]);
-    const g1 = a[key], g2 = b[key];
-    const w = { 天格: comp ? s1 + s2 : s2 + 1, 人格: s2 + g1, 地格: g1 + g2, 外格: comp ? g2 + s1 : g2 + 1 };
-    w.总格 = (comp ? s1 + s2 : s2) + g1 + g2;
+    const g1 = a[key], g2 = b ? b[key] : 0;
+    // P85：b 为 null 时是「姓＋1 字」的单字名——地格＝名＋1、外格按传统（单姓 2／复姓 姓首+1）
+    const w = b
+      ? { 天格: comp ? s1 + s2 : s2 + 1, 人格: s2 + g1, 地格: g1 + g2, 外格: comp ? g2 + s1 : g2 + 1 }
+      : { 天格: comp ? s1 + s2 : s2 + 1, 人格: s2 + g1, 地格: g1 + 1, 外格: comp ? s1 + 1 : 2 };
+    w.总格 = (comp ? s1 + s2 : s2) + g1 + (b ? g2 : 0);
     const sc = sancaiOf(w);
     const renWx = shuli(w.人格);
     const bonus = favored.includes(renWx) ? 0.15 : 0;
     const score = Math.max(0, Math.min(1, sc.score + bonus));   // 基础分；双路一致的那 0.10 由 scoreOne 加
     // P43：字形分统一到引擎口径（三才生克为主 + 人格落喜用 0.15 + 音义双路一致 0.10×一致率）。
     // 网页此前用的是另一套 0.55/0.25/0.2（还带「平均笔画贴近 11」），同一个名字两边字形分不同。
-    const dp = [a._dual, b._dual].filter(x => x != null && x >= 0);
+    const dp = [a._dual, b ? b._dual : null].filter(x => x != null && x >= 0);
     const dualR = dp.length ? Math.round(dp.reduce((x, y) => x + y, 0) / dp.length * 100) / 100 : 0;
     return { w, sancai: sc.sancai, sancaiScore: sc.score, score, renWx, dual: dualR };
   }
@@ -510,7 +514,10 @@
     ctx.need = ctx.favored.reduce((a, w) => a + Math.max(0.01, ctx.wmap[w] || 0), 0) || 1;
     const sBase = surnameBase(surname);
     ctx.gate = GATE;                                   // P46：门槛值随 ctx 走，scoreOne 用它判「整名走忌」
-    ctx.nSyl = sBase ? 3 : 2;
+    ctx.glen = (opt.len | 0) === 1 ? 1 : 2;            // P85：名字几个字
+    // 音韵数组的「位」：姓占 1 位（复姓在 SUR 里就是一个整体音），名每个字一位。
+    // 两字名＝3 位（与旧版 sBase?3:2 的后半一致）；单字名＝2 位。
+    ctx.nSyl = (sBase ? 1 : 0) + ctx.glen;
     ctx.ET = [0, 0, 0]; ctx.EI = ["", "", ""]; ctx.EF = ["", "", ""];
     if (sBase) {
       const sp = SUR[surname];
@@ -602,8 +609,145 @@
     
   }
 
+  /* ---------- 单字名打分（P85）：姓名只有「姓＋1 字」 ----------
+     与两字名同一把权重尺，但有两处必须不一样，不能照抄：
+     ① 搭配（两字连读）这一路对单字名没有意义——把它的权重按比例退给其它路，
+        而不是给满分（给满分等于凭空送 5 分）；
+     ② 同名人数不给数：官方榜只给两字名，单字名的分布我们没有校准数据，
+        硬套两字模型就是编数，所以这一项标「未查」，卡片与报告都写清楚。 */
+  function scoreOne1(surname, a, ctx) {
+    const elementRaw = rawWOf(a, ctx.wmap);
+    const element = Math.max(0, Math.min(1, (elementRaw + 1) / 2));
+    const belowGate = elementRaw < ELEMENT_GATE;
+    const sh = shapeOf(surname, a, null, ctx.mode, ctx.favored);
+    const o = ctx.nSyl - 1;
+    ctx.ET[o] = a._tone; ctx.EI[o] = a._ini; ctx.EF[o] = a._fin;
+    const eu = euphN(ctx.ET, ctx.EI, ctx.EF, ctx.nSyl, true);
+    const ph = Math.max(0, Math.min(1, eu.score));
+    const isFav = w => w && w !== "无定向" && (ctx.wmap[w] || 0) > 0;
+    const prim = ctx.favored && ctx.favored[0];
+    let coverage = 0;
+    if (prim && a.w === prim) coverage += 0.6;
+    if ((ctx.favored || []).some(w => w !== prim && isFav(w) && a.w === w)) coverage += 0.4;
+    coverage = Math.min(1, coverage);
+    const quality = 0.6 * a._q + (a.tf || 0.05);
+    const neutralShare = a.w === "无定向" ? 1 : 0;
+    const taste = a._tn, comfort = a._con;
+    const dualR = (ctx.useDual && a._dual >= 0) ? a._dual : 0;
+    const shapeFin = Math.min(1, sh.score + 0.10 * dualR);
+    const dial = Math.max(0, 1 - a._dpen);
+    const W = ctx.Wt;
+    const usable = 1 - (W.colloc || 0);                    // 去掉不适用的一路，其余按比例放大
+    const fix = v => (usable > 0 ? v / usable : v);
+    const rawTotal = W.element * element + W.coverage * coverage + W.phonetic * ph +
+      W.quality * quality + W.shape * shapeFin + W.rarity * comfort + W.taste * taste +
+      W.dialect * dial;
+    const total = fix(rawTotal + W.neutral * neutralShare);
+    return {
+      name: surname + a.c, given: a.c,
+      total: Math.round(total * 1000) / 1000,
+      totalCore: Math.round(total * 1000) / 1000,
+      gated: belowGate, belowGate: belowGate,
+      elementRaw: r2(elementRaw),
+      mismatch: belowGate ? "整名走忌（权重 " + r2(elementRaw) + " < " + ELEMENT_GATE + "），不推荐" : "",
+      clash: { level: "", items: [], why: "单字名只有姓与名一次相接，连读判断放在顺口那一路里" },
+      parts: { element: r2(element), elementRaw: r2(elementRaw), coverage: r2(coverage), phonetic: r2(ph),
+        quality: r2(quality), shape: r2(shapeFin), taste: r2(taste), rarity: r2(comfort), dialect: r2(dial),
+        dual: r2(dualR), dupPen: 0, neutral: r2(neutralShare), colloc: null,
+        collocHits: [], collocWhy: "单字名没有两字连读，这一路不适用（权重已按比例退给其它路）" },
+      wuge: sh.w, sancai: sh.sancai, renWx: sh.renWx, tones: [a._tone], tiers: a.l, glen: 1,
+      cant: [a._cs], cantHit: (a._dhit ? [a._dhit.kind + a._dhit.word] : []),
+      dualHit: [a._dual === 1 ? "同" : (a._dual === 0 ? "异" : "—")],
+      dup: null, dupChar: null, dupModel: null, dupSound: null, sIv: null, iv: null, anc: null, sage: null,
+      dupWhy: "单字名的同名人数没有校准数据（官方榜只有两字名），这一项按未查处理，不给数",
+      dupMult: provMult(surname, ctx.opt.prov),
+      euph: { score: r2(ph), pattern: eu.pattern, notes: eu.items.map(([t, d]) => (d > 0 ? "+" : "") + d.toFixed(2) + " " + t) },
+    };
+  }
+
+  /* ---------- 单字名生成（P85）：姓 + 1 字 ---------- */
+  function generateSingle(surname, prof, opt) {
+    opt = opt || {};
+    const gateMode = opt.gate === "strict" ? "strict" : (opt.gate === "off" ? "off" : "auto");
+    GATE = (opt.__relaxed || gateMode === "off") ? -1 : ELEMENT_GATE;
+    const mode = opt.mode || "kx", sex = opt.sex || "", tier = opt.tier || "s";
+    const wmap = normWeights(prof);
+    const wd = Math.max(0, Math.min(0.2, opt.dialect === undefined ? W_DEFAULT_DIALECT : opt.dialect));
+    const fem = new Set(DATA.fem), masc = new Set(DATA.masc);
+    let pool = DATA.chars.filter(c => {
+      if (tier === "s" && c.l !== "S") return false;
+      if (tier === "sa" && c.l === "B") return false;
+      return true;
+    });
+    pool = pool.filter(c => {
+      if (sex === "male" && fem.has(c.c)) return false;
+      if (sex === "female" && masc.has(c.c)) return false;
+      return true;
+    });
+    if (opt.avoid) pool = pool.filter(c => !opt.avoid.includes(c.c));
+    const warm = pool.filter(c => idealWarm(wmap, c));
+    const P = warm.length >= 12 ? warm : pool;
+    const sBase = surnameBase(surname);
+    const ctx = mkCtx(surname, prof, Object.assign({}, opt, { len: 1 }));
+    const out = [];
+    let blocked = 0, gateBlocked = 0;
+    for (const c of P) {
+      const bad = homophone(sBase + c._b);
+      if (bad) { blocked++; continue; }
+      if (rawWOf(c, wmap) < GATE) { gateBlocked++; continue; }
+      out.push(scoreOne1(surname, c, ctx));
+    }
+    out.sort((x, y) => y.total - x.total || x.given.localeCompare(y.given));
+    const picked = [], seen = {}, seenRad = {}, seenSem = {};
+    const radQ = opt.radQ == null ? 4 : opt.radQ, semQ = opt.semQ == null ? 3 : opt.semQ;
+    let quotaBlocked = 0;
+    for (const s of out) {
+      const ch = s.given, m = MAP[ch];
+      const rk = (m && m.r) || ("_" + ch), yk = (m && m.y) || ("_" + ch);
+      if ((seen[ch] || 0) + 1 > 2) { quotaBlocked++; continue; }                // 同一个字最多用两次
+      if (radQ && (seenRad[rk] || 0) + 1 > radQ) { quotaBlocked++; continue; }
+      if (semQ && (seenSem[yk] || 0) + 1 > semQ) { quotaBlocked++; continue; }
+      seen[ch] = (seen[ch] || 0) + 1;
+      if (radQ) seenRad[rk] = (seenRad[rk] || 0) + 1;
+      if (semQ) seenSem[yk] = (seenSem[yk] || 0) + 1;
+      picked.push(s);
+      if (picked.length >= (opt.top || 10)) break;
+    }
+    const want = opt.top || 10;
+    if (gateMode === "auto" && GATE > 0 && picked.length < want && !opt.__relaxed) {
+      const keep = GATE;
+      let alt = null;
+      try { alt = generateSingle(surname, prof, Object.assign({}, opt, { __relaxed: true })); }
+      finally { GATE = keep; }
+      if (alt.length > picked.length) {
+        alt.relaxedGate = keep; alt.relaxGain = alt.length - picked.length;
+        alt.gate = keep; alt.gateMode = gateMode;
+        alt.quota = { radQ: radQ, semQ: semQ }; alt.len = 1;
+        return alt;
+      }
+    }
+    picked.len = 1;
+    picked.topAsked = want;
+    picked.capped = picked.length < want;
+    picked.blockedCount = blocked;
+    picked.blockedSample = [];
+    picked.gate = GATE;
+    picked.gateMode = gateMode;
+    picked.gateRelaxed = (gateMode === "auto" && GATE < ELEMENT_GATE);
+    picked.relaxedIn = picked.filter(x => x.belowGate).length;
+    picked.quota = { radQ: radQ, semQ: semQ };
+    picked.poolSize = P.length;
+    picked.scanned = P.length;
+    picked.stat = { all: DATA.chars.length, tier: DATA.chars.filter(c => tier === "s" ? c.l === "S" : true).length,
+      sex: pool.length, avoid: pool.length, warm: warm.length, used: P.length, warmUsed: warm.length >= 12,
+      scanned: P.length, homoBlocked: blocked, gateBlocked: gateBlocked, cands: out.length, quotaBlocked: quotaBlocked,
+      outCount: out.length, picked: picked.length, want: want, gate: GATE, gateMode: gateMode };
+    return picked;
+  }
+
   function generate(surname, prof, opt) {
     opt = opt || {};
+    if ((opt.len | 0) === 1) return generateSingle(surname, prof, opt);   // P85：单字名走另一条
     // P46：门槛三态交给用户——严格剔除／自动放宽（默认）／完全不筛
     const gateMode = opt.gate === "strict" ? "strict" : (opt.gate === "off" ? "off" : "auto");
     GATE = (opt.__relaxed || gateMode === "off") ? -1 : ELEMENT_GATE;   // P49：__relaxed 进来的那一遍才真的不筛
@@ -880,6 +1024,6 @@
     return { want: want, rows: rows, current: { semQ: s0, radQ: r0, got: cur.length } };
   }
 
-  global.APP = { generate, scoreOne, mkCtx, quotaProbe, wuge, sancai: sancaiOf, shapeOf, toneOf, shuli, normWeights, MAP, CH, clash, colloc,
+  global.APP = { generate, generateSingle, scoreOne, scoreOne1, mkCtx, quotaProbe, wuge, sancai: sancaiOf, shapeOf, toneOf, shuli, normWeights, MAP, CH, clash, colloc,
     dupRisk, soundRisk, dupPen, dupLevel, fmtDup, provMult, famOf, euphN, anchorOf, soundAgeOf, ivOf, dupPenIv, soundRiskIv };
 })(typeof window !== "undefined" ? window : globalThis);

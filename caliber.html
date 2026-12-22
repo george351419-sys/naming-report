@@ -60,7 +60,7 @@ a:hover{text-decoration:underline}
 <h1>口径总表：每个分从哪来</h1>
 <div class="lead">
   这一页不是手写的。整页由 <code>naming/caliber.py</code> 的那张表直接生成，表里每个数字都钉在代码的常数上；
-  代码改了却没重跑生成，自检会失败。引擎 <b>1.66.0</b>　·　生成于 2026-12-22 15:31
+  代码改了却没重跑生成，自检会失败。引擎 <b>1.67.0</b>　·　生成于 2026-12-22 16:08
 </div>
 
 <div>
@@ -148,7 +148,28 @@ a:hover{text-decoration:underline}
     <b>那 2 个「口径差异」摆明说：</b>本表是切韵音位口径，把轻唇四母（非敷奉微）并入重唇（帮滂並明）；汉典按《廣韻》分列。两种都归唇音、五行同为羽，所以这一条不影响音韵五行，只是口径不同。<br>
     <b>其余软处：</b>① 抽样 12 字占名池 1.0%，12 个里错 0 个只说明<b>这批字</b>没错，置信上界约 78%（12 个全对，
     真实错误率低于 22% 都可能一个字没抽到）；② 汉典是二手汇编；③ 中古一字多读时本表只保留一个声母（如「堰」漢典列影母三次），
-    多读声母不同的字会被判成一致或不一致都带着运气；④ 音韵路在总分里的权重 0.12（八项归一后的一项，不是加分项），错了影响有限但不为零。
+    多读声母不同的字会被判成一致或不一致都带着运气；④ 音韵路在总分里的权重 0.11（名义 0.12，扣掉方言份额后实际这么多），错了影响有限但不为零。
+  </p>
+</div>
+
+<div class="card">
+  <h2>双值声母：15 个字逐个问过汉典</h2>
+  <p style="font-size:12.5px;color:#3a4253;line-height:1.9;margin:2px 0 10px">
+    名池里有一批字的声母是<b>两个</b>（<code>匣/見</code> 这种），还有 2 个字声母是空的。随机抽样抽不到它们，
+    所以定种子 <code>76</code> 专抽 15 行，逐字去汉典「中古音」栏看它到底列了几个读：
+    <b>真多读 13 行、口径差异（轻唇归重唇） 2 行</b>，其中真不一致 0 行。
+  </p>
+  <table class="cov ckc"><colgroup><col style="width:8%"><col style="width:14%"><col style="width:18%"><col style="width:24%"><col style="width:36%"></colgroup>
+    <thead><tr><th>字</th><th>本表声母</th><th>汉典</th><th>结论</th><th>本表五音／五行</th></tr></thead>
+    <tbody><tr><td class="k">港</td><td class="v">匣/見</td><td class="v">見/匣</td><td class="">真多读</td><td>角·牙／木</td></tr><tr><td class="k">睛</td><td class="v">清/精</td><td class="v">精/清</td><td class="">真多读</td><td>商·齿／金</td></tr><tr><td class="k">滩</td><td class="v">曉/泥/透</td><td class="v">透/曉/泥</td><td class="">真多读</td><td>徵·舌／火</td></tr><tr class="multi"><td class="k">方</td><td class="v">並/幫</td><td class="v">奉/非</td><td class="m">口径差异（轻唇归重唇）</td><td>羽·唇／水</td></tr><tr><td class="k">池</td><td class="v">定/澄</td><td class="v">澄/定</td><td class="">真多读</td><td>徵·舌／火</td></tr><tr><td class="k">俞</td><td class="v">以/徹</td><td class="v">以/徹</td><td class="">真多读</td><td>宫·喉／土</td></tr><tr><td class="k">炯</td><td class="v">匣/見</td><td class="v">匣/見</td><td class="">真多读</td><td>角·牙／木</td></tr><tr><td class="k">柱</td><td class="v">澄/知</td><td class="v">澄/知</td><td class="">真多读</td><td>徵·舌／火</td></tr><tr><td class="k">橙</td><td class="v">澄/端</td><td class="v">澄/端</td><td class="">真多读</td><td>徵·舌／火</td></tr><tr><td class="k">璟</td><td class="v">影/見</td><td class="v">影/見</td><td class="">真多读</td><td>角·牙／木</td></tr><tr><td class="k">索</td><td class="v">心/生</td><td class="v">心/生</td><td class="">真多读</td><td>商·齿／金</td></tr><tr><td class="k">枕</td><td class="v">澄/章</td><td class="v">澄/章</td><td class="">真多读</td><td>商·齿／金</td></tr><tr><td class="k">划</td><td class="v">匣/見</td><td class="v">匣/見</td><td class="">真多读</td><td>宫·喉／土</td></tr><tr><td class="k">活</td><td class="v">匣/見</td><td class="v">見/匣</td><td class="">真多读</td><td>宫·喉／土</td></tr><tr class="multi"><td class="k">菲</td><td class="v">並/滂</td><td class="v">敷/奉</td><td class="m">口径差异（轻唇归重唇）</td><td>羽·唇／水</td></tr></tbody>
+  </table>
+  <p style="font-size:12px;color:#5b6572;line-height:1.85;margin:10px 0 2px">
+    <b>结论：双值不是错，是「这个字真有两个读」。</b>上一轮担心的「录错」，这 15 行里<b>一条都没有</b>。
+    但双值有代价：8 行里两个读分属不同五音（如「港」匣母=宫土、見母=角木），我们把五行<b>按主读取</b>——
+    只有当名字实际读的是另一读时才错，而「这个名字读哪个音」机器没有上下文可判。
+    <br><b>影响上限（算的，不是估的）：</b>音韵五行只经两条路进总分——字义/音韵双路旁证（五格侧 +0.10×同值比，权重 0.07）
+    与同五音堆叠（音韵子分 −0.05，权重 0.11）。三字名里一个字翻转最多动 <b>0.0022 ＋ 0.0057 ＝ 0.0079</b>；
+    两个字同时翻才到 0.0158。这比 0.003 的误差带大一点，远小于「换个名字」的量级。
   </p>
 </div>
 

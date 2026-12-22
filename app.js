@@ -353,6 +353,44 @@
     if (Math.abs(x - Q_DEFAULT) < 1e-9) return `默认值 ${f(Q_DEFAULT)}，是我给的常识值（不是算出来的）。同名为默认的 1.00 倍。往右最多 ${f(Q_HI)}（<b>有出处</b>），往左最少 ${f(Q_LO)}（<b>无出处</b>）。`;
     return `同名人数是默认 ${f(Q_DEFAULT)} 的 <b>${(x / Q_DEFAULT).toFixed(2)} 倍</b>。右端 ${f(Q_HI)} <b>有出处</b>（2021 年榜无单字名反推），左端 ${f(Q_LO)} <b>无出处</b>（常识值）。`;
   }
+  /* ---- P92 方言权重的「后果刻度」 ----
+     为什么改：P91 证明这个旋钮唯一可解释的后果就是「撞忌讳音的名字掉几名」，而且可测。
+     所以滑杆旁边不再显示一个 0.05 这样的裸数，而是显示它会让名字掉几名。
+     数据来自 data.js 的 meta.dialSens（= work/p91/dial_sens.js 的实测留档，32 盘 757 候选），
+     五个采样点之间线性插值；两端之外不外推（滑杆本来也到不了）。 */
+  const DSENS = (typeof DATA !== "undefined" && DATA.dialSens) || null;
+  function dialEff(wd) {
+    if (!DSENS || !DSENS.wds || !DSENS.wds.length) return null;
+    const xs = DSENS.wds, k = x => x.toFixed(2);
+    const ys = xs.map(x => (DSENS.agg[k(x)] || {}));
+    const x = Number(wd);
+    if (!isFinite(x)) return null;
+    if (x <= xs[0]) return { dropAvg: ys[0].dropAvg, dropMax: ys[0].dropMax, edge: "lo" };
+    const last = xs.length - 1;
+    if (x >= xs[last]) return { dropAvg: ys[last].dropAvg, dropMax: ys[last].dropMax, edge: "hi" };
+    for (let i = 1; i <= last; i++) {
+      if (x <= xs[i]) {
+        const t = (x - xs[i - 1]) / (xs[i] - xs[i - 1]);
+        return { dropAvg: ys[i - 1].dropAvg + t * (ys[i].dropAvg - ys[i - 1].dropAvg),
+                 dropMax: Math.round(ys[i - 1].dropMax + t * (ys[i].dropMax - ys[i - 1].dropMax)) };
+      }
+    }
+    return null;
+  }
+  /* 滑杆旁那句话：先说「掉几名」，再说这个数是怎么来的、以及它有多窄。
+     数字全由 DSENS 生成，不手写——换个实测结果，这句话跟着变。 */
+  function dialNoteText(v) {
+    const f = x => Number(x).toFixed(2);
+    const cand = DSENS ? DSENS.candAll : 0, hit = DSENS ? DSENS.candWithHit : 0;
+    const e = dialEff(v);
+    if (!e) return "方言项不参与打分：撞音不扣分。";
+    if (Number(v) < 1e-9) return `<b>0＝关：</b>撞忌讳音不扣分。要开就往右拖。`;
+    const tail = hit ? `实测 ${cand} 个候选里只有 ${hit} 个撞音，所以你多半感觉不到它。` : "";
+    const pts = (50 * Number(v)).toFixed(1);   // 0.5 × 权重 × 100（百分制），不是 0—1 尺度
+    return `撞忌讳音的名字平均掉 <b>${e.dropAvg.toFixed(1)} 名</b>（最深 ${e.dropMax} 名）；` +
+      `权重 ${f(v)} ＝撞一次扣 <b>${pts} 分</b>（百分制）。${tail}`;
+  }
+
   // 省级姓氏集中度（只影响同名估算，不影响打分）：省榜姓按省/国占比放大，其余姓按剩余份额统一缩放
   const PROV = (typeof DATA !== "undefined" && DATA.prov) || {};
   const PROV_OTHER = (typeof DATA !== "undefined" && DATA.provOther) || {};
@@ -1082,5 +1120,6 @@
   global.APP = { generate, generateSingle, scoreOne, scoreOne1, mkCtx, quotaProbe, wuge, sancai: sancaiOf, shapeOf, toneOf, shuli, normWeights, MAP, CH, clash, colloc,
     dupRisk, soundRisk, dupPen, dupLevel, fmtDup, provMult, famOf, euphN, anchorOf, soundAgeOf, ivOf, dupPenIv, soundRiskIv,
     singleIv, Q_BAND, Q_LO, Q_HI, Q_DEFAULT, setSingleQ, getSingleQ, qNoteText,
+    dialEff, dialNoteText, DSENS, W_MAX_DIALECT,
     get Q_SINGLE() { return Q_SINGLE; } };
 })(typeof window !== "undefined" ? window : globalThis);

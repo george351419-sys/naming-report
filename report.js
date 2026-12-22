@@ -107,6 +107,28 @@
   }
 
   /* P38 口径总表：与页面共用 DATA.caliber 这一份数据，不手写第二份 */
+  /* P70 来源标记：四种标签，一个数字挂了什么标，就读作什么可信度 */
+  const SRC_DEF = {
+    core: ["core", "bazi_core 精算", "四柱、旺衰、格局、调候、喜用、置信都是 bazi_core 在浏览器里原样跑出来的（WebAssembly 里跑同一份 Python，与命令行同源同值）。算法是确定的；但结论本身可能是启发式——看报告开头第一条。"],
+    stat: ["stat", "本项目统计表", "名池 1,223 字的人工标注：康熙/简体笔画、字义五行、义类、声调粤拼、常用度分层，加上官方榜单换算。表是人标的，会有个别错条；而且换口径会变（同一个字康熙 11 画、简体 8 画）。"],
+    est:  ["est", "估算", "同名/年、同音/年、分年代区间。误差约 ±2—3 倍，只做量级提醒，不进总分。它是「大概这个量级」，不是「多少人」。"],
+    cal:  ["calc", "算出来的分", "总分与各分项，由上面三类数据按公开权重加权得来（权重在「口径总表」里全列着）。换权重就变，不是名字本身的属性。"]
+  };
+  function srcTag(k) {
+    const d = SRC_DEF[k] || ["", "", ""];
+    const tip = d[1] + "：" + d[2];
+    return '<sup class="src s-' + k + '" title="' + esc(tip) + '" data-t="' + esc(tip) + '">' + esc(d[0]) + "</sup>";
+  }
+  function srcTable() {
+    const rows = ["core", "stat", "est", "cal"].map(function (k) {
+      const d = SRC_DEF[k];
+      return "<tr><td>" + srcTag(k) + "</td><td><b>" + esc(d[1]) + "</b></td><td>" + esc(d[2]) + "</td></tr>";
+    }).join("");
+    return '<h2>每个数字是谁说的</h2>' +
+      '<div class="card mini" style="padding:4px 6px"><table class="srctab">' +
+      "<thead><tr><th>标记</th><th>哪一类</th><th>含义与它的软处</th></tr></thead><tbody>" + rows + "</tbody></table></div>" +
+      '<div class="mini" style="margin:-4px 0 4px">没有第五种。报告里没有一个数字来自「专家经验」或「感觉」：要么是 bazi_core 算的，要么是查表查的，要么是估的区间，要么是按权重加权算出来的分。四类混在一起看，就会把估算当成事实——这就是标它的原因。</div>';
+  }
   function calTable() {
     const C = (typeof DATA !== "undefined" && DATA.caliber) || [];
     if (!C.length) return "";
@@ -149,6 +171,17 @@ h1{font-size:24px;margin:0 0 4px}
 .chip.mid{background:#fdf3e3;color:#8a5410;border-color:#f0e0c4}
 .chip.bad{background:#fdecea;color:#a12a1d;border-color:#f3cfca}
 .cred .cv{font-size:12.5px;color:#2a3341;line-height:1.7}
+/* P70 来源标记：每个数字后面挂一个小标签，说明它是谁算的 */
+.src{display:inline-block;font:600 8.5px/1.4 ui-sans-serif,system-ui;padding:0 3px;border-radius:3px;vertical-align:2px;margin-left:3px;letter-spacing:.04em;cursor:help;border:1px solid transparent;white-space:nowrap}
+.src.s-core{background:#e9f0fc;color:#2c5aa8;border-color:#cddcf5}
+.src.s-stat{background:#e9f3eb;color:#3b7550;border-color:#cee4d4}
+.src.s-est{background:#fdf3e1;color:#8f5c12;border-color:#f1dfb6}
+.src.s-cal{background:#f2ecfa;color:#5c4390;border-color:#ded3f1}
+.srctab{width:100%;border-collapse:collapse;font-size:12px}
+.srctab th,.srctab td{border-bottom:1px solid #e8ecf2;padding:7px 9px;vertical-align:top;line-height:1.7}
+.srctab th{font-weight:600;color:#3a4353;background:#f7f9fc;text-align:left;white-space:nowrap}
+.srctab td:first-child{white-space:nowrap}
+@media print{.srctab tr{page-break-inside:avoid}}
 /* P62 报告顶部推荐语：给家人第一眼看的那三句 */
 .rec{border:1px solid #cfd9ee;background:linear-gradient(180deg,#f5f8ff,#fff);border-radius:12px;padding:16px 18px;margin:0 0 18px;page-break-inside:avoid;break-inside:avoid}
 .rec .top{font-size:12px;letter-spacing:.18em;color:var(--brand);margin-bottom:6px}
@@ -388,7 +421,7 @@ th{color:var(--sub);font-weight:600;font-size:12px}
     var lvl = (typeof APP !== "undefined" && APP.dupLevel)
       ? APP.dupLevel(a.dupChar != null ? a.dupChar : a.dup) : "";
     var fav = (ctx.prof && ctx.prof.favored || []).join("、") || "—";
-    var s2 = "两字落 " + wxs + "，喜用是 " + fav + "，五行契合 <b>" + (p.element == null ? "—" : p.element.toFixed(2)) + "</b>"
+    var s2 = "两字落 " + wxs + "，喜用是 " + fav + "，五行契合 <b>" + (p.element == null ? "—" : p.element.toFixed(2)) + "</b>" + srcTag("cal")
       + "（原始权重 " + (p.elementRaw == null ? (p.element == null ? "—" : (Math.round((p.element * 2 - 1) * 100) / 100)) : p.elementRaw) + "）；调型 <b>" + (toneTxt || "—") + "</b>、" + clTxt
       + "；同名 <b>" + dupTxt + "</b>" + (lvl ? "（" + lvl + "）" : "") + "。";
     // 真话：这里是「按当前口径分最高」，不是「最好的名字」；门槛/补位/并列都要摆在明面上
@@ -726,9 +759,9 @@ th{color:var(--sub);font-weight:600;font-size:12px}
     <span>日主 <b>${esc(prof.dayGan)}${esc(prof.dayWx)}</b></span>
     <span>旺衰 <b>${esc(prof.tag)}</b></span>
     <span>格局 <b>${esc(prof.geju)}</b></span>
-    <span>喜用 <b>${esc((prof.favored || []).join("、"))}</b></span>
+    <span>喜用 <b>${esc((prof.favored || []).join("、"))}</b>${srcTag("core")}</span>
     <span>慎用 <b>${esc(((prof.caution || []).concat(prof.disliked || [])).join("、"))}</b></span>
-    <span>置信 <b>${(prof.confidence || 0).toFixed(2)}</b>（${esc(prof.status || "")}）</span>
+    <span>置信 <b>${(prof.confidence || 0).toFixed(2)}</b>（${esc(prof.status || "")}）${srcTag("core")}</span>
   </div>
   ${(prof.tiaohou || []).length ? `<div class="mini">调候用神：${esc(prof.tiaohou.join("、"))}</div>` : ""}
   ${ctx.gen ? `<div class="mini">家族辈分字：<b>${esc(ctx.gen)}</b>（${ctx.genPos === 1 ? "第 1 字" : ctx.genPos === 2 ? "第 2 字" : "不指定位置"}）——按家长指定固定，其余字照常按喜用与顺口度排序。</div>` : ""}
@@ -744,18 +777,18 @@ th{color:var(--sub);font-weight:600;font-size:12px}
 ${row("五格", s => `<span class="mini">${s.wuge.天格}/${s.wuge.人格}/${s.wuge.地格}/${s.wuge.外格}/${s.wuge.总格}</span>`)}
 ${row("三才", s => esc(s.sancai))}
 ${row("调型", s => `<span class="mini">${s.tones.join("-")}</span>`)}
-${row("同名/年", s => `<span class="mini">${fmtDup(s.dupChar != null ? s.dupChar : s.dup)}</span>`)}
+${row("同名/年" + srcTag("est"), s => `<span class="mini">${fmtDup(s.dupChar != null ? s.dupChar : s.dup)}</span>`)}
 ${row("同名区间", function (s) { return '<span class="mini">' + ivYr(s, ctx.surname) + '</span>'; })}
 ${row("分年代口径", function (s) { return '<span class="mini">' + ancTxt(s, ctx.surname) + '</span>'; })}
 ${row("同音分年代", function (s) { const t = sageTxt(s); return '<span class="mini">' + (t || "无全龄同音字") + '</span>'; })}
 ${row("同音/年", s => `<span class="mini">${fmtDup(s.dupSound != null ? s.dupSound : s.dup)}</span>`)}
 ${row("同音区间", function (s) { var v = sivOf(s, ctx.surname); return '<span class="mini">' + (v ? fmtW(v.lo) + '—' + fmtW(v.hi) : '—') + '</span>'; })}
-${row("五行契合", s => (s.parts.element || 0).toFixed(2))}
+${row("五行契合" + srcTag("cal"), s => (s.parts.element || 0).toFixed(2))}
 ${row("喜用覆盖", s => (s.parts.coverage || 0).toFixed(2))}
 ${row("顺口", s => (s.parts.phonetic || 0).toFixed(2))}
 ${row("雅度", s => `${((s.parts.taste || 0) * 4 + 1).toFixed(1)}/5`)}
 ${row("字质·字形", s => `${(s.parts.quality || 0).toFixed(2)}·${(s.parts.shape || 0).toFixed(2)}`)}
-${row("粤拼", s => `<span class="mini">${[...s.given].map((c, k) => esc((s.cant || [])[k] || "—")).join(" ")}</span>`)}
+${row("粤拼" + srcTag("stat"), s => `<span class="mini">${[...s.given].map((c, k) => esc((s.cant || [])[k] || "—")).join(" ")}</span>`)}
 ${row("忌音", s => (s.cantHit || []).length ? `<span style="color:#a2540a">${esc(s.cantHit.join("、"))}</span>` : '<span class="mini">无</span>')}
 </tbody></table></div>`;
     }
@@ -765,7 +798,8 @@ ${row("忌音", s => (s.cantHit || []).length ? `<span style="color:#a2540a">${e
 ${prevLine(ctx, list)}
 ${diffLine(list, { dialect: dialect })}
 <div class="mini" style="margin-bottom:6px">${wLine(dialect, ctx.dupW, dual, ctx.quota ? Object.assign({}, ctx.quota, { want: list.topAsked || list.length, got: list.length }) : null)}</div>
-<div class="tw"><table class="cand"><thead><tr><th>#</th><th>姓名</th><th>五格（天/人/地/外/总）</th><th>三才</th><th>调型</th><th>${ctx.dupMode === "sound" ? "同音/年" : "同名/年（区间）"}</th><th>分</th></tr></thead><tbody>`;
+<div class="mini" style="margin:-2px 0 8px;color:#8b95a6">数字后面的 core／stat／est／calc 是来源标记（谁算的），逐条解释在下面「每个数字是谁说的」。</div>
+<div class="tw"><table class="cand"><thead><tr><th>#</th><th>姓名</th><th>五格（天/人/地/外/总）${srcTag("stat")}</th><th>三才</th><th>调型</th><th>${ctx.dupMode === "sound" ? "同音/年" : "同名/年（区间）"}${srcTag("est")}</th><th>分${srcTag("cal")}</th></tr></thead><tbody>`;
     list.forEach((s, i) => {
       const w = s.wuge;
       h += `<tr><td>${i + 1}</td><td><b>${esc(s.name)}</b></td>
@@ -843,6 +877,9 @@ ${diffLine(list, { dialect: dialect })}
     // P38 口径总表（独立一节，放在分数说明之前）
     h += calTable();
 
+    // P70：每个数字是谁说的
+    h += srcTable();
+
     // 口径说明
     h += `<h2>${ctx.compare && list.length > 1 ? "五" : "四"}、这些分数怎么来的</h2><div class="card mini">
   <div><b>1. 喜用不是估算。</b>四柱、旺衰、格局、调候、喜用由 <code>bazi_core</code> 在浏览器里原样计算（调候／格局／旺衰三派仲裁，含从格识别），与命令行同源同值。</div>
@@ -854,6 +891,7 @@ ${diffLine(list, { dialect: dialect })}
   <div><b>7. 证据档位。</b>A 说文本义明确／B 通行字书本义明确／C 仅常用义可推／D 弃权（无定向）。D 档不参与五行契合的分子，只按 0.15 的中性值存在。</div>
   <div><b>8. 姓名连读只提示、不进分。</b>姓与名首字同音节（陈辰 chén chén、李丽 lǐ lì）、同声母同调、或全名三字同调，只在候选表打「连读」标、在详情说一句。不给权重有三个理由：顺口度里本来就有「同音节 −0.25」；粤语 陈 can4／辰 san4 根本不同音；叠字小名本身合法。与谐音踩雷分开——踩雷整名剔除，连读照常排名。</div>
   <div><b>9. 常用度（稀缺舒适）主口径是《通用规范汉字表》。</b>一级（常用，3,500）／二级（次常用，3,000）／三级（姓氏地名科技，1,605）／表外，一级内部再用 Unihan <code>kFrequency</code> 细分。<b>为什么换</b>：旧口径只有语料字频一张表，1.8 万名之后被截断（字频记 0、稀缺度记 1.0），瑶／璐／璎／祎／芊／芮这些雅字全被当成「极生僻」，重名风险与舒适度两路同时偏；现在字频只留作报告里的辅助列，不参与打分。这一项只判「别人认不认得、打不打得出」，<b>不</b>对「太常见」扣分——满街感是第 6 条那一层的事，两处不重复罚同一件事。</div>
+  <div><b>10. 每个数字都标了是谁说的。</b>报告里凡是关键数字后面都挂一个小标签：<b>core</b>＝bazi_core 算的、<b>stat</b>＝本项目统计表查的、<b>est</b>＝估算区间、<b>calc</b>＝按权重加权算出来的分。上面那张「每个数字是谁说的」表把这四类的软处逐条写了。<b>为什么要标</b>：不标的时候，「置信 0.85」「同名 0.2 人/年」「五行契合 0.95」看起来是同一种东西，其实一个是算法结论、一个是 ±2—3 倍的量级、一个是加权后的分——混着看就会把估算当事实。</div>
 </div>`;
 
     h += `<div class="foot">由「起名助手 · 精算版」生成　·　${stamp}　·　字库 1,223 字（S/A/B 三层）　·　引擎 ${esc(prof.version || "")}　·　辩证参考，最终由家长决定</div>`;

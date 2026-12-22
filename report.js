@@ -1220,7 +1220,14 @@ ${diffLine(list, { dialect: dialect })}
   .praise .p{font-size:13pt;line-height:1.9;letter-spacing:.04em;text-align:center;color:#14181f}
   .praise .note{font-size:7.8pt;color:#9aa4b4;text-align:center;margin-top:2.4mm;letter-spacing:.04em}
   .foot{margin-top:7mm;padding-top:0;font-size:7.8pt;color:#9aa4b4;line-height:1.6;text-align:center;letter-spacing:.03em}
-  @media print{body{background:#fff}.bar{display:none}.sheet{margin:0;box-shadow:none;min-height:auto}}
+  /* P83：定稿卡承诺「A4 一页」，实测未压缩时整卡 300.3mm（差 3mm 就顶到第二页），故打印态收紧。 */
+  @media print{body{background:#fff}.bar{display:none}.sheet{margin:0;box-shadow:none;min-height:auto;padding:12mm 14mm 10mm}
+    .hero{margin:8mm 0 0}.nm{font-size:54pt}.py{margin-top:3mm}.meta{margin-top:2.4mm}
+    .sec{margin-top:7.5mm}.st{margin-bottom:2.4mm}.four div{padding:2.4mm 0}
+    .row{line-height:1.65}.chbox{padding:6mm}.chbox .ch{font-size:31pt}.chbox .cb{margin-top:2.4mm;max-height:20mm}
+    table.wg th,table.wg td{padding:2.4mm 0}
+    .praise{padding-top:4mm}.praise .p{font-size:12pt;line-height:1.75}
+    .foot{margin-top:5mm}}
   @page{size:A4;margin:0}
 </style></head><body>
 <div class="bar"><button onclick="window.print()">打印 / 存为 PDF</button></div>
@@ -1353,7 +1360,7 @@ ${diffLine(list, { dialect: dialect })}
       out.push("方言这一条只对粤语成立：" + coverTxt());
     }
     return '<div class="wrong"><div class="wt">如果这几条判断错了，会错在哪</div>' +
-      out.map(function (x) { return "<p>" + x + "</p>"; }).join("") +
+      '<div class="ws">' + out.map(function (x) { return "<p>" + x + "</p>"; }).join("") + "</div>" +
       '<div class="wn">这三条不是免责声明：它们按「最可能出错」排，第一条最要紧。</div></div>';
   }
 
@@ -1411,13 +1418,31 @@ ${diffLine(list, { dialect: dialect })}
   #out .hint{color:#8b95a6;font-size:9.5pt}
   .wrong{margin-top:6mm;border-top:1px dashed #d8dee9;padding-top:4mm}
   .wrong .wt{font-size:9.5pt;color:#7a4a12;letter-spacing:.1em;margin-bottom:2.5mm}
-  .wrong p{font-size:9pt;line-height:1.85;color:#3a4252;margin-bottom:2mm}
+  .wrong .ws{column-gap:6mm}
+  .wrong p{font-size:9pt;line-height:1.85;color:#3a4252;margin-bottom:2mm;break-inside:avoid}
   .wrong p b{color:#8a5410}
   .wrong .wn{font-size:8pt;color:#9aa4b4;margin-top:2mm}
   .credline{margin-top:5mm;border-top:1px dashed #d8dee9;padding-top:3mm;font-size:7.6pt;line-height:1.7;color:#7a869a}
   .credline .cl-src{margin-top:1.6mm;color:#9aa4b4}
   .foot{margin-top:8mm;border-top:1px solid #d8dee9;padding-top:3mm;font-size:7.8pt;color:#9aa4b4;line-height:1.7;letter-spacing:.03em}
-  @media print{body{background:#fff}.bar{display:none}.sheet{margin:0;box-shadow:none;min-height:auto}}
+  /* P83：打印必须真的落在一张 A4 内。实测未压缩时整页高 431mm（1.45 页），故打印态单独收紧字号与留白，
+     并把「反向三条」排成两栏——不是删内容，是把同一段话排得更密。 */
+  @media print{body{background:#fff}.bar{display:none}.sheet{width:210mm;margin:0;box-shadow:none;min-height:auto;padding:8mm 11mm 5mm}
+    .top{padding-bottom:2.2mm}.top .k{font-size:8.6pt}.top .d{font-size:8.2pt}
+    .intro{margin:2.6mm 0 2mm;font-size:8.4pt;line-height:1.45}
+    .two{gap:4mm}.who{padding:3mm 3.6mm 2.8mm}.who .h{padding-bottom:1.8mm;margin-bottom:1.8mm}
+    .who .nm{font-size:20.5pt}.who .py{font-size:8.4pt;margin-top:1mm}
+    .who .li{font-size:8.2pt;line-height:1.52;margin-top:1mm}
+    .who .cost{margin-top:2mm;font-size:8pt;line-height:1.45;padding:1.6mm 2mm}
+    .mini-note{font-size:6.7pt;line-height:1.35;margin-top:1.2mm}
+    .pick{margin-top:2.6mm;padding-top:2.2mm}.pick .st{display:inline-block;font-size:8.8pt;margin:0 4mm 0 0;vertical-align:middle}
+    .boxes{display:inline-flex;gap:3mm;vertical-align:middle;flex-wrap:nowrap}.boxes label{font-size:8.6pt;padding:1.4mm 2.6mm}
+    #out{margin-top:2mm;min-height:5mm;font-size:8.2pt;line-height:1.5}
+    .wrong{margin-top:3.4mm;padding-top:2.6mm}.wrong .wt{font-size:8.6pt;margin-bottom:1.8mm}
+    .wrong .ws{column-count:2;column-gap:5mm}.wrong p{font-size:7.6pt;line-height:1.45;margin-bottom:1mm}
+    .wrong .wn{font-size:7pt;margin-top:1.4mm}
+    .credline{margin-top:2.2mm;padding-top:1.6mm;font-size:6.9pt;line-height:1.4;column-count:2;column-gap:5mm}
+     .foot{margin-top:2.6mm;padding-top:1.8mm;font-size:7pt;line-height:1.45}}
   @media (max-width:820px){.sheet{width:auto;min-height:0;margin:10px;padding:8mm}.two{flex-direction:column}.who .nm{font-size:26pt}}
   @page{size:A4;margin:0}
 </style></head><body>

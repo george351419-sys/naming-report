@@ -323,6 +323,10 @@
   const SUR_SHARE = (typeof DATA !== "undefined" && DATA.surShare) || {};
   const BIRTHS = (typeof DATA !== "undefined" && DATA.births) || 9000000;
   const DUP_BOOST_K = 10000, DUP_BOOST_CAP = 45;
+  /* P86：单字名 = q·U，q 是「单字名占全部名字的比例」——官方没有这个数，它是假设。
+     与 naming/duplication.py 的 Q_SINGLE／Q_BAND 同源（由 data.js 的 meta.qSingle 带过来）。 */
+  const QCFG = (typeof DATA !== "undefined" && DATA.qSingle) || { q: 0.06, band: [0.03, 0.15] };
+  const Q_SINGLE = QCFG.q, Q_BAND = QCFG.band || [0.03, 0.15];
   // 省级姓氏集中度（只影响同名估算，不影响打分）：省榜姓按省/国占比放大，其余姓按剩余份额统一缩放
   const PROV = (typeof DATA !== "undefined" && DATA.prov) || {};
   const PROV_OTHER = (typeof DATA !== "undefined" && DATA.provOther) || {};
@@ -407,7 +411,8 @@
     const f1 = famOf(g1), f2 = g2 ? famOf(g2) : famOf(g1);
     let p = 0;
     if (!g2) {
-      for (const a of f1) p += 0.5 * a[1] * a[1] * pairBoost(a[1], a[1]);
+      // P86：单字名的同音口径也跟着换成 q·ΣU（旧式 0.5·U² 已废，见 name_prob 的说明）
+      for (const a of f1) p += Q_SINGLE * a[1];
     } else {
       for (const a of f1) for (const b of f2) {
         p += a[1] * b[1] * pairBoost(a[1], b[1]);
@@ -449,13 +454,31 @@
     const S2 = f2.reduce((a, x) => a + x[1], 0);
     const M1 = missMass(SYL[g1]), M2 = g2 ? missMass(SYL[g2]) : M1;
     let pHi;
-    if (!g2) pHi = (lo / (BIRTHS * ss || 1)) + 0.5 * (2 * S1 * M1 + M1 * M1);
+    if (!g2) pHi = (lo / (BIRTHS * ss || 1)) + Q_SINGLE * M1;   // P86：q·(S+M)
     else pHi = (lo / (BIRTHS * ss || 1)) + S1 * M2 + S2 * M1 + M1 * M2;
     const hi = BIRTHS * ss * pHi;
     return { lo: lo, hi: hi, ratio: lo > 0 ? hi / lo : 1,
              per: [g1, g2].filter(Boolean).map(c => ({ ch: c, syl: SYL[c] || "",
                pool: (HOMO[SYL[c]] || [1]).length, all: SYL_ALL[SYL[c]] || (HOMO[SYL[c]] || [1]).length,
                miss: missMass(SYL[c]) })) };
+  }
+
+  /* ---- P86 单字名同名区间：q（假设）× U（有证据的部分）× 缺字上界 ---- */
+  function singleIv(surname, ch, prov) {
+    const ss = (SUR_SHARE[surname] != null ? SUR_SHARE[surname] : 0.0003) * provMult(surname, prov);
+    const u = uOf(ch), syl = SYL[ch] || "", miss = missMass(syl);
+    const per = BIRTHS * ss * Q_SINGLE * u;
+    const perHi = BIRTHS * ss * Q_SINGLE * (u + miss);
+    const anc = anchorOf(surname, ch, "", prov);
+    const all = (anc && anc.kind === "aa" && anc.total) ? [anc.total * IV_AA[0], anc.total * IV_AA[1]] : null;
+    return {
+      kind: "single", q: Q_SINGLE, q_band: Q_BAND, u: u, syl: syl, miss: miss,
+      per: per, per_hi: perHi,
+      year: [per * IV_Y_LO, perHi * IV_Y_HI],          // 含「池外同音字」上界
+      year_core: [per * IV_Y_LO, per * IV_Y_HI],       // 只算表里有证据的同音字
+      all: all, all_basis: all ? "全龄实测×姓分摊" : null,
+      anc: anc ? anc.kind : null,
+    };
   }
 
   function provMult(surname, prov) {
@@ -470,7 +493,8 @@
     const u1 = uOf(g1);
     const u2 = uOf(g2);
     const b = Math.min(1 + DUP_BOOST_K * Math.min(u1, u2), DUP_BOOST_CAP);
-    const p = g2 ? u1 * u2 * b : 0.5 * u1 * u1 * b;
+    // P86：单字名不乘 boost——boost 标定的是「父母把两个字凑一起」的偏好，单字名没有配对这件事。
+    const p = g2 ? u1 * u2 * b : Q_SINGLE * u1;
     return BIRTHS * ss * p;
   }
   /* P21 爆款软惩罚：E=5/年 起扣，E=200/年 扣满，扣到 weight 为止（默认 0.03，0＝关） */
@@ -637,29 +661,34 @@
     const shapeFin = Math.min(1, sh.score + 0.10 * dualR);
     const dial = Math.max(0, 1 - a._dpen);
     const W = ctx.Wt;
+    const dIv = singleIv(surname, a.c, ctx.opt.prov);
+    // P86：单字名也有同名了，就按同一条曲线扣（口径与两字名一致：用「不含缺字上界」的 core 区间）
+    const dPen = dupPenIv(dIv.year_core[0], dIv.year_core[1], ctx.opt.dupW || 0);
     const usable = 1 - (W.colloc || 0);                    // 去掉不适用的一路，其余按比例放大
     const fix = v => (usable > 0 ? v / usable : v);
     const rawTotal = W.element * element + W.coverage * coverage + W.phonetic * ph +
       W.quality * quality + W.shape * shapeFin + W.rarity * comfort + W.taste * taste +
       W.dialect * dial;
-    const total = fix(rawTotal + W.neutral * neutralShare);
+    const total = fix(rawTotal + W.neutral * neutralShare) - dPen;
     return {
       name: surname + a.c, given: a.c,
       total: Math.round(total * 1000) / 1000,
-      totalCore: Math.round(total * 1000) / 1000,
+      totalCore: Math.round((total + dPen) * 1000) / 1000,   // 不含降权的口径分
       gated: belowGate, belowGate: belowGate,
       elementRaw: r2(elementRaw),
       mismatch: belowGate ? "整名走忌（权重 " + r2(elementRaw) + " < " + ELEMENT_GATE + "），不推荐" : "",
       clash: { level: "", items: [], why: "单字名只有姓与名一次相接，连读判断放在顺口那一路里" },
       parts: { element: r2(element), elementRaw: r2(elementRaw), coverage: r2(coverage), phonetic: r2(ph),
         quality: r2(quality), shape: r2(shapeFin), taste: r2(taste), rarity: r2(comfort), dialect: r2(dial),
-        dual: r2(dualR), dupPen: 0, neutral: r2(neutralShare), colloc: null,
+        dual: r2(dualR), dupPen: dPen, neutral: r2(neutralShare), colloc: null,
         collocHits: [], collocWhy: "单字名没有两字连读，这一路不适用（权重已按比例退给其它路）" },
       wuge: sh.w, sancai: sh.sancai, renWx: sh.renWx, tones: [a._tone], tiers: a.l, glen: 1,
       cant: [a._cs], cantHit: (a._dhit ? [a._dhit.kind + a._dhit.word] : []),
       dualHit: [a._dual === 1 ? "同" : (a._dual === 0 ? "异" : "—")],
-      dup: null, dupChar: null, dupModel: null, dupSound: null, sIv: null, iv: null, anc: null, sage: null,
-      dupWhy: "单字名的同名人数没有校准数据（官方榜只有两字名），这一项按未查处理，不给数",
+      dup: dIv.per, dupChar: dIv.per, dupModel: dIv.per, dupSound: null,
+      sIv: null, iv: dIv, anc: null, sage: null,
+      dupWhy: "单字名按「q·U」估：q＝单字名占全部名字的比例（假设 0.06，非官方数），U＝该字用字占比；" +
+        "区间下界只算表里有证据的同音字，上界把池外同音字按 0.08% 全补进来。",
       dupMult: provMult(surname, ctx.opt.prov),
       euph: { score: r2(ph), pattern: eu.pattern, notes: eu.items.map(([t, d]) => (d > 0 ? "+" : "") + d.toFixed(2) + " " + t) },
     };
@@ -1025,5 +1054,6 @@
   }
 
   global.APP = { generate, generateSingle, scoreOne, scoreOne1, mkCtx, quotaProbe, wuge, sancai: sancaiOf, shapeOf, toneOf, shuli, normWeights, MAP, CH, clash, colloc,
-    dupRisk, soundRisk, dupPen, dupLevel, fmtDup, provMult, famOf, euphN, anchorOf, soundAgeOf, ivOf, dupPenIv, soundRiskIv };
+    dupRisk, soundRisk, dupPen, dupLevel, fmtDup, provMult, famOf, euphN, anchorOf, soundAgeOf, ivOf, dupPenIv, soundRiskIv,
+    singleIv, Q_SINGLE, Q_BAND };
 })(typeof window !== "undefined" ? window : globalThis);

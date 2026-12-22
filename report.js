@@ -54,7 +54,14 @@
     return !!(s && (s.dupWhy || String(s.given || "").length < 2));
   }
   function ivOf(s, sur) {
-    if (isOne(s)) return null;                      // P85：单字名没有校准数据，别拿两字模型去凑
+    // P86：单字名不再是「不给数」，而是「q·U 假设口径」——区间宽，但每一项都能指着说清。
+    // 分享码解包会丢掉 iv，所以这里必须能现算一份，不能只靠 s.iv。
+    if (isOne(s)) {
+      if (s && s.iv && s.iv.kind === "single") return s.iv;
+      const g = String((s && s.given) || "");
+      if (typeof APP !== "undefined" && APP.singleIv && g.length === 1) return APP.singleIv(sur || "", g, "");
+      return null;
+    }
     if (s && s.iv) return s.iv;
     if (typeof APP !== "undefined" && APP.ivOf) {
       const g = String((s && s.given) || "");
@@ -882,7 +889,10 @@ ${diffLine(list, { dialect: dialect })}
     h += `</tbody></table></div>`;
     // P85：单字名不估同名人数——把「为什么不给数」写在表下面，而不是留一行「—」让人猜
     if (list.length && isOne(list[0])) {
-      h += `<div class="note" style="margin-top:8px">单字名这一份<b>不估同名人数</b>：全国姓名报告给的是两字名的人数，我们没有校准过单字名的分布，拿两字模型套上去就是编数。所以「同名」一栏写「未校准」——这不是省事，是不想让一个假数字混进你们的判断。想按重名筛，请用两字名。</div>`;
+      const iv0 = ivOf(list[0], ctx.surname) || {};
+      const cc = iv0.year_core || iv0.year || [0, 0];
+      const ww = iv0.year || cc;
+      h += `<div class="note" style="margin-top:8px">单字名的「同名」按 <b>E = 出生数 × 姓占比 × q × U</b> 估：U 是该字用字占比（与两字名同一张表），<b>q 是「新生儿里取单字名的比例」——官方没有公布这个数，我们按 ${(iv0.q || 0.06).toFixed(2)} 当假设</b>。表里这一栏是「只算有证据的同音字」：<b>${fmtW(cc[0])}—${fmtW(cc[1])} 人/年</b>；若把名池外同音字按 0.08% 全补进来，上界会到 <b>${fmtW(ww[1])} 人/年</b>——这条宽出来的部分不是估计，是「我们不知道还有多少同音字」的代价。<br>q 的影响是<b>等比</b>的：q 从 0.06 换到 0.15，这一栏所有人数一起 ×2.5；换到 0.03，一起 ×0.5。这是假设，不是数据——所以单字名的同名只用来比「谁更重」，别拿它当人数报表。</div>`;
     }
     // P27 候选横评：一页并排看完，给家人一起挑
     const xvRow = s => {
@@ -1171,7 +1181,7 @@ ${diffLine(list, { dialect: dialect })}
     var t = (s.tones || []).join("-");
     var cl = (s.cl && s.cl.length);
     if (t) bits.push("调型 " + t + (cl ? "（有连读提示，家长已知）" : "，读起来不拗口"));
-    var lvl = (typeof APP !== "undefined" && APP.dupLevel && !isOne(s))
+    var lvl = (typeof APP !== "undefined" && APP.dupLevel)
       ? APP.dupLevel(s.dupChar != null ? s.dupChar : s.dup) : "";
     if (lvl) {
       var heavy = ["偏多", "多", "爆款"].indexOf(lvl) >= 0;
@@ -1270,7 +1280,7 @@ ${diffLine(list, { dialect: dialect })}
     <div class="row" style="margin-top:3mm">
       <span>调型 ${esc((s.tones || []).join("-"))}</span>
       <span>顺口 <b>${p.phonetic == null ? "—" : p.phonetic.toFixed(2)}</b></span>
-      <span>${isOne(s) ? "同名 未校准（单字名）" : "同名 " + esc(ivYr(s, ctx.surname) || (fmtDup(s.dupChar != null ? s.dupChar : s.dup) + " 人/年")) + "（" + esc(global.APP ? APP.dupLevel(s.dupChar != null ? s.dupChar : s.dup) : "") + "）"}</span>
+      <span>${isOne(s) ? oneDupTxt(s, ctx) : "同名 " + esc(ivYr(s, ctx.surname) || (fmtDup(s.dupChar != null ? s.dupChar : s.dup) + " 人/年")) + "（" + esc(global.APP ? APP.dupLevel(s.dupChar != null ? s.dupChar : s.dup) : "") + "）"}</span>
       ${(s.cl || (s.clash && s.clash.items && s.clash.items.length)) ? `<span>连读 ${s.cl && s.cl.some(t => t.indexOf("同音") >= 0) ? "黏连（已提示，不建议）" : "略像"}</span>` : ""}
     </div>
     ${cardWhy(s, ctx) ? `<div class="row" style="margin-top:2.4mm"><span style="font-size:9pt;color:#4c5566">为什么是它：<b>${esc(cardWhy(s, ctx))}</b>。</span></div>` : ""}
@@ -1297,6 +1307,15 @@ ${diffLine(list, { dialect: dialect })}
     return t || "（字库未收释义）";
   }
 
+  /* P86：单字名的同名短说法——定稿卡/一页纸要能印在一页上，长解释放报告里 */
+  function oneDupTxt(s, ctx, long) {
+    const v = ivOf(s, ctx && ctx.surname);
+    if (!v) return "同名 未校准（单字名）";
+    const cc = v.year_core || v.year || [0, 0];
+    const base = "同名 " + fmtW(cc[0]) + "—" + fmtW(cc[1]) + " 人/年（单字名·假设口径）";
+    return long ? base : "同名 " + fmtW(cc[0]) + "—" + fmtW(cc[1]) + " 人/年";
+  }
+
   function famFacts(s, ctx) {
     var M = (global.APP && global.APP.MAP) || {};
     var chars = [...s.given].map(function (c) { return M[c] || { c: c, p: "", w: "", b: "", cn: 0, l: "?" }; });
@@ -1304,7 +1323,8 @@ ${diffLine(list, { dialect: dialect })}
     var st = chars.reduce(function (a, c) { return a + (c.cn || 0); }, 0);
     var rare = chars.filter(function (c) { return c.l !== "S"; }).map(function (c) { return c.c; });
     var hit = chars.filter(function (c) { return fav.indexOf(c.w) >= 0; });
-    var dupV = isOne(s) ? null : (s.dupChar != null ? s.dupChar : s.dup);
+    // P86：单字名也有同名点值了，代价里该说就说——不能因为「是估的」就假装不重名
+    var dupV = (s.dupChar != null ? s.dupChar : s.dup);
     var clash = !!(s.clash && s.clash.items && s.clash.items.length);
     var dupTxt = (global.APP && APP.dupLevel && dupV != null) ? APP.dupLevel(dupV) : "";
     var cost = "";
@@ -1326,7 +1346,7 @@ ${diffLine(list, { dialect: dialect })}
       elHit: hit.length, elAll: chars.length,
       elTxt: chars.map(function (c) { return c.c + " " + (c.w || "无定向"); }).join("、"),
       dupV: dupV == null ? null : dupV, dupTxt: dupTxt,
-      dupIv: isOne(s) ? "未校准（单字名）" : (ivYr(s, ctx.surname) || ""),
+      dupIv: isOne(s) ? oneDupTxt(s, ctx, true) : (ivYr(s, ctx.surname) || ""),
       mean: chars.map(function (c) { return c.c + "：" + plainGloss(c.b); }).join("；"),
       cost: cost
     };
@@ -1390,7 +1410,7 @@ ${diffLine(list, { dialect: dialect })}
       return '<div class="who"><div class="h"><span class="nm">' + esc(f.n) + "</span>" +
         '<span class="py">' + esc(f.py) + "</span></div>" +
         '<div class="li"><b>写法</b>' + esc("共 " + f.st + " 画（" + f.per + "）" + (f.rare.length ? "；其中「" + f.rare.join("、") + "」不是人人认得" : "；都是常用字")) + "</div>" +
-        '<div class="li"><b>读法</b>' + esc((f.tones ? "声调 " + f.tones + "；" : "") + (f.cant ? "粤拼 " + f.cant + "；" : "") + (f.dupIv ? (f.dupIv.indexOf("未校准") === 0 ? "同名" + f.dupIv : "同名约 " + f.dupIv) : "")) + "</div>" +
+        '<div class="li"><b>读法</b>' + esc((f.tones ? "声调 " + f.tones + "；" : "") + (f.cant ? "粤拼 " + f.cant + "；" : "") + (f.dupIv ? (f.dupIv.indexOf("同名") === 0 ? f.dupIv : (f.dupIv.indexOf("未校准") === 0 ? "同名" + f.dupIv : "同名约 " + f.dupIv)) : "")) + "</div>" +
         '<div class="li"><b>本义</b>' + esc(f.mean) + "</div>" +
         '<div class="cost"><b>要接受的一点</b>' + esc(f.cost) + "</div></div>";
     }).join("");
@@ -1467,6 +1487,8 @@ ${diffLine(list, { dialect: dialect })}
   </div>
   <div class="two">${card}</div>
   <div class="mini-note">「本义」一栏取字库的考据义（多本《说文》），不是白话词典；拿不准就按你们平时的用法念，别硬信这一行。</div>
+  ${F.some(function (f) { return String((f && f.given) || "").length < 2; })
+    ? '<div class="mini-note">单字名的「同名」是估的：出生数 × 姓占比 × q × U，q＝这一代取单字名的比例（我们按 6% 假设，官方没有这个数）。q 换一倍，人数同倍变——所以它只能用来比「谁更重」，不是人数报表。</div>' : ""}
   <div class="pick">
     <div class="st">你们最在意哪三条？勾上，下面会给一段话</div>
     <div class="boxes">

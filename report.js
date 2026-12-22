@@ -147,8 +147,10 @@
    * 为什么塞进产物：卡片留在站点上，用户要自己去找；一页纸发给家人时那条链根本点不开。
    * 可解释性必须跟着产物走——导出的 HTML 里就得有这几行字。
    * 所有数字取 DATA.meta.cover（导出时现算），本文件里不写字面量。 */
-  function credLines() {
-    var c = (global.DATA && DATA.meta && DATA.meta.cover) || null;
+  function credLines(ctx) {
+    /* P81：链接里带了生成当时的「口径快照」（ctx.cred）就用它——后面版本改了核对结论，
+       不该把历史链接里的数字一起改掉；老链接（P81 之前发出的）没有快照，回落到当前 data.js。 */
+    var c = (ctx && ctx.cred) || (global.DATA && DATA.meta && DATA.meta.cover) || null;
     if (!c) return [];
     var pool = c.poolN || c.cantN, L = [];
     var ck = c.chk || {}, yk = c.yChk || {}, cr = c.cred || {};
@@ -169,10 +171,16 @@
     return L;
   }
 
-  function credCard() {
-    var L = credLines();
+  function credCard(ctx) {
+    var L = credLines(ctx);
     if (!L.length) return "";
+    var snap = !!(ctx && ctx.cred);
+    var cur = (global.DATA && DATA.meta && DATA.meta.verb) || (global.DATA && DATA.meta && DATA.meta.ver) || "";
+    var note = snap
+      ? "这一份是链接里带的口径快照（生成时 " + esc((ctx.cred.v) || cur) + "），不是打开时现算的——后面版本改了结论，这份也不会跟着变。"
+      : "这一份按当前版本的口径现算（老链接没带快照，只能如此）。";
     return '<h2>字段可信度：哪些能当真、哪些其实没查</h2><div class="card mini">' +
+      '<div style="color:#5b6572;margin-bottom:6px">' + note + "</div>" +
       L.map(function (t) { return "<div>" + esc(t) + "</div>"; }).join("") +
       '<div style="margin-top:8px">逐字段的覆盖／核对／影响三列，见字段可信度卡：' +
       '<a href="' + CRED_URL + '">' + CRED_URL.replace(/^https?:\/\//, "") + "</a></div>" +
@@ -954,7 +962,7 @@ ${diffLine(list, { dialect: dialect })}
   <div><b>10. 每个数字都标了是谁说的。</b>报告里凡是关键数字后面都挂一个小标签：<b>core</b>＝bazi_core 算的、<b>stat</b>＝本项目统计表查的、<b>est</b>＝估算区间、<b>calc</b>＝按权重加权算出来的分。上面那张「每个数字是谁说的」表把这四类的软处逐条写了。<b>为什么要标</b>：不标的时候，「置信 0.85」「同名 0.2 人/年」「五行契合 0.95」看起来是同一种东西，其实一个是算法结论、一个是 ±2—3 倍的量级、一个是加权后的分——混着看就会把估算当事实。</div>
 </div>`;
 
-    h += credCard();
+    h += credCard(ctx);
 
     h += `<div class="foot">由「起名助手 · 精算版」生成　·　${stamp}　·　字库 1,223 字（S/A/B 三层）　·　引擎 ${esc(prof.version || "")}　·　辩证参考，最终由家长决定</div>`;
     return h;
@@ -1006,6 +1014,8 @@ ${diffLine(list, { dialect: dialect })}
         pr.confidence || 0, pr.status || ""],
       bl: [ctx.list.blockedCount || 0, (ctx.list.blockedSample || []).map(x => [x.name, x.word])],
       cp: [ctx.list.capped ? 1 : 0, ctx.list.topAsked || 0],
+      // P81：口径快照随链接走（数字而已，约 +60 字节）。老链接没有这一项，unpack 后 cred=null，回落当前 data.js
+      c: credSnap(ctx),
       ch: chars, l: list
     };
   }
@@ -1032,11 +1042,33 @@ ${diffLine(list, { dialect: dialect })}
     list.blockedCount = p.bl[0];
     if (p.cp) { list.capped = !!p.cp[0]; list.topAsked = p.cp[1]; }
     list.blockedSample = (p.bl[1] || []).map(a => ({ name: a[0], word: a[1] }));
+    var cred = p.c ? credFromSnap(p.c) : null;
     return { surname: p.s, birth: p.b, sex: p.x, mode: p.m, tier: p.t, dialect: p.dl, dual: !!p.du, prov: p.pv || "", dupMode: p.dm || "char", dupW: p.dw || 0,
+             cred: cred,
              gen: p.gx ? p.gx[0] : "", genPos: p.gx ? p.gx[1] : 0,
              compare: !!p.cq, gate: p.gt || "auto",
              quota: (p.rq != null || p.sq != null) ? { radQ: p.rq, semQ: p.sq } : null,
              prof, list, MAP };
+  }
+
+  /* P81 口径快照：只装「核对结论」用的数字，不装文案。
+     顺序固定，长度固定；解码时不认识的尾巴一律忽略（向前兼容）。 */
+  function credSnap(ctx) {
+    var c = (ctx && ctx.cred) || (global.DATA && DATA.meta && DATA.meta.cover) || null;
+    if (!c) return null;
+    var ck = c.chk || {}, yk = c.yChk || {}, cr = c.cred || {};
+    var ver = (global.DATA && DATA.meta && (DATA.meta.engine || DATA.meta.ver)) || "";
+    return [c.cantN || 0, Math.round((c.cantPct || 0) * 10), c.poolN || c.cantN || 0,
+            ck.n || 0, ck.ok || 0, yk.n || 0, yk.ok || 0, yk.diff || 0,
+            cr.dualN || 0, cr.dualBad || 0, Math.round((cr.impact || 0) * 1e6), ver];
+  }
+  function credFromSnap(a) {
+    if (!a || !a.length) return null;
+    var z = function (i) { return a[i] == null ? 0 : a[i]; };
+    return { cantN: z(0), cantPct: z(1) / 10, poolN: z(2), cantSrc: "unihan",
+             chk: { n: z(3), ok: z(4) }, yChk: { n: z(5), ok: z(6), diff: z(7) },
+             cred: { dualN: z(8), dualBad: z(9), impact: z(10) / 1e6 },
+             none: ["闽南语", "吴语", "客家话"], v: a[11] || "" };
   }
 
   function b64url(u8) {
@@ -1407,7 +1439,7 @@ ${diffLine(list, { dialect: dialect })}
     <div id="out"><p class="hint">还没勾：那就先按眼缘，念三遍，看哪个顺嘴。</p></div>
   </div>
   ${famWrong(F, ctx)}
-  <div class="credline">${credLines().map(function(t){return "<div>"+esc(t)+"</div>";}).join("")}
+  <div class="credline">${credLines(ctx).map(function(t){return "<div>"+esc(t)+"</div>";}).join("")}
     <div class="cl-src">逐字段明细（覆盖／核对／影响三列）：${CRED_URL.replace(/^https?:\/\//, "")}　·　上面这段是文字，离线打开也在</div>
   </div>
   <div class="foot">引擎 ${esc((ctx.prof && ctx.prof.version) || "")}　·　这一页不参与打分：它只把你们勾的那几条摊开对照　·　名字最后是你们起的，不是它选的　·　可打印成 A4 一页</div>
@@ -1495,5 +1527,5 @@ ${diffLine(list, { dialect: dialect })}
     return { rows: rows, bad: bad };
   }
 
-  global.REPORT = { CSS, body, build, card, praiseFor, link, decode, pack, unpack, voteCode, voteParse, voteTally, SHARE_BASE, esc, whyBlock, probeTable, prevLine, histTable, whyShort, histGroups, fpKey, fpTxt, fpShort, diffLine, diffTxt, diffTxtAt, recBlock, cardWhy, contribs, PART_LB, credBlock, family, famFacts, coverTxt, credLines, credCard };
+  global.REPORT = { CSS, body, build, card, praiseFor, link, decode, pack, unpack, voteCode, voteParse, voteTally, SHARE_BASE, esc, whyBlock, probeTable, prevLine, histTable, whyShort, histGroups, fpKey, fpTxt, fpShort, diffLine, diffTxt, diffTxtAt, recBlock, cardWhy, contribs, PART_LB, credBlock, family, famFacts, coverTxt, credLines, credCard, credSnap, credFromSnap };
 })(typeof window !== "undefined" ? window : globalThis);

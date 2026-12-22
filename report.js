@@ -1146,6 +1146,10 @@ ${diffLine(list, { dialect: dialect })}
    * 注意：卡是送家人的，页脚第 20 条定过「卡里不放分数排名与雷点」。
    * 所以这里不是把报告里那条带分数的「差一条」抄过来，而是换成<b>不带总分、不带名次、不做横向比较</b>的
    * 三句可核对的事实（五行落位／调型是否拗口／同名量级）。数字留在报告里，卡上只留「看得懂的话」。 */
+  function pageVer() {
+    return (global.DATA && DATA.meta && (DATA.meta.engine || DATA.meta.ver)) || "";
+  }
+
   function cardWhy(s, ctx) {
     var MAP = (global.APP && global.APP.MAP) || {};
     var chars = String((s && s.given) || "").split("").map(function (c) { return MAP[c] || { c: c }; });
@@ -1221,7 +1225,7 @@ ${diffLine(list, { dialect: dialect })}
   .praise .note{font-size:7.8pt;color:#9aa4b4;text-align:center;margin-top:2.4mm;letter-spacing:.04em}
   .foot{margin-top:7mm;padding-top:0;font-size:7.8pt;color:#9aa4b4;line-height:1.6;text-align:center;letter-spacing:.03em}
   /* P83：定稿卡承诺「A4 一页」，实测未压缩时整卡 300.3mm（差 3mm 就顶到第二页），故打印态收紧。 */
-  @media print{body{background:#fff}.bar{display:none}.sheet{margin:0;box-shadow:none;min-height:auto;padding:12mm 14mm 10mm}
+  @media print{body{background:#fff}.bar{display:none}.sheet{margin:0;box-shadow:none;min-height:290mm;padding:12mm 14mm 10mm}
     .hero{margin:8mm 0 0}.nm{font-size:54pt}.py{margin-top:3mm}.meta{margin-top:2.4mm}
     .sec{margin-top:7.5mm}.st{margin-bottom:2.4mm}.four div{padding:2.4mm 0}
     .row{line-height:1.65}.chbox{padding:6mm}.chbox .ch{font-size:31pt}.chbox .cb{margin-top:2.4mm;max-height:20mm}
@@ -1267,7 +1271,7 @@ ${diffLine(list, { dialect: dialect })}
     <div class="p">赠${pron}：${esc(pr)}</div>
     <div class="note">赠言依「${esc(given)}」二字字义自动拼句，可按下笔时的心里话自行改写</div>
   </div>
-  <div class="foot">引擎 ${esc(prof.version || "")}　·　字库 1,223 字　·　辩证参考，最终由家长决定　·　本卡为 A4 一页，打印后可直接存档</div>
+  <div class="foot">盘 ${esc(prof.version || "")}　·　本页 ${esc(pageVer())}　·　字库 1,223 字　·　辩证参考，最终由家长决定　·　本卡为 A4 一页，打印后可直接存档</div>
 </div></body></html>`;
   }
 
@@ -1443,7 +1447,7 @@ ${diffLine(list, { dialect: dialect })}
     .wrong .wn{font-size:7pt;margin-top:1.4mm}
     .credline{margin-top:2.2mm;padding-top:1.6mm;font-size:6.9pt;line-height:1.4;column-count:2;column-gap:5mm}
      .foot{margin-top:2.6mm;padding-top:1.8mm;font-size:7pt;line-height:1.45}}
-  @media (max-width:820px){.sheet{width:auto;min-height:0;margin:10px;padding:8mm}.two{flex-direction:column}.who .nm{font-size:26pt}}
+  @media screen and (max-width:820px){.sheet{width:auto;min-height:0;margin:10px;padding:8mm}.two{flex-direction:column}.who .nm{font-size:26pt}}
   @page{size:A4;margin:0}
 </style></head><body>
 <div class="bar"><button onclick="window.print()">打印 / 存为 PDF</button></div>
@@ -1467,7 +1471,7 @@ ${diffLine(list, { dialect: dialect })}
   <div class="credline">${credLines(ctx).map(function(t){return "<div>"+esc(t)+"</div>";}).join("")}
     <div class="cl-src">逐字段明细（覆盖／核对／影响三列）：${CRED_URL.replace(/^https?:\/\//, "")}　·　上面这段是文字，离线打开也在</div>
   </div>
-  <div class="foot">引擎 ${esc((ctx.prof && ctx.prof.version) || "")}　·　这一页不参与打分：它只把你们勾的那几条摊开对照　·　名字最后是你们起的，不是它选的　·　可打印成 A4 一页</div>
+  <div class="foot">盘 ${esc((ctx.prof && ctx.prof.version) || "")}　·　本页 ${esc(pageVer())}　·　这一页不参与打分：它只把你们勾的那几条摊开对照　·　名字最后是你们起的，不是它选的　·　可打印成 A4 一页</div>
 </div>
 <script>
 (function(){

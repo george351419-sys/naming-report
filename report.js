@@ -1206,6 +1206,7 @@ ${diffLine(list, { dialect: dialect })}
       py: [((global.DATA && DATA.surnamePy) || {})[ctx.surname] || ""].concat(chars.map(function (c) { return c.p || ""; })).filter(Boolean).join(" "),
       tones: (s.tones || []).join("-"),
       cant: (s.cant || []).filter(Boolean).join(" "),
+      cantHit: (s.cantHit || []).slice(),
       st: st,
       per: chars.map(function (c) { return c.c + (c.cn || 0); }).join("、"),
       rare: rare,
@@ -1215,6 +1216,50 @@ ${diffLine(list, { dialect: dialect })}
       mean: chars.map(function (c) { return c.c + "：" + plainGloss(c.b); }).join("；"),
       cost: cost
     };
+  }
+
+  // P72：这一页最可能错的三处。不是免责声明，是按「错的概率」排的三条反向陈述。
+  var SHICHEN = ["子", "丑", "寅", "卯", "辰", "巳", "午", "未", "申", "酉", "戌", "亥"];
+  function famWrong(F, ctx) {
+    var out = [];
+    // ① 出生时间：离时辰交界还有多久。挪过界，时柱变，喜用可能跟着变。
+    var bt = String(ctx.birth || "").match(/(\d{1,2})\s*[:：]\s*(\d{2})/);
+    if (bt) {
+      var t = (+bt[1]) * 60 + (+bt[2]);
+      var idx = Math.floor(((t + 60) % 1440) / 120);
+      var cur = SHICHEN[idx];
+      var best = 9999, next = "";
+      for (var k = 0; k < 12; k++) {
+        var b = ((k * 2 + 1) * 60) % 1440;             // 1、3、5…23 点这些交界
+        var d = Math.abs(t - b); if (d > 720) d = 1440 - d;
+        if (d < best) { best = d; next = SHICHEN[Math.floor(((b + 60) % 1440) / 120)]; }
+      }
+      if (best > 30) {
+        out.push("若出生时间记错半小时以内，结论基本不变：现在是" + cur + "时，离最近交界还有 " + best + " 分钟，半小时内挪不出这个时辰，四柱不动。");
+      } else {
+        out.push("<b>若出生时间差十几分钟，结论可能翻</b>：现在是" + cur + "时，离交界只剩 " + best + " 分钟——再往后一点就进" + next + "时，时柱会变，喜用可能跟着变，「合五行」那一条要重算。");
+      }
+      out.push("若按真太阳时算（出生地经度校正），时刻会前后移动，西部最多差近 1 小时——相当于上面这条风险的放大版。这一页按输入的时刻直接算，没做经度校正。");
+    } else {
+      out.push("出生时间没填到分钟，时辰交界这一层没法判——四条柱里时柱最不稳，喜用要打折看。");
+    }
+    // ② 「别生僻」不等于「笔画少」
+    var rareA = F[0].rare, rareB = F[1].rare;
+    if (rareA.length || rareB.length) {
+      out.push("若你真正在意的是「别生僻」，该看的是<b>非 S 层字数</b>（" + F[0].n + " " + rareA.length + " 个" + (rareA.length ? "：" + rareA.join("、") : "") + "；" + F[1].n + " " + rareB.length + " 个" + (rareB.length ? "：" + rareB.join("、") : "") + "），不是笔画总数——笔画多的字也可能人人认得，反过来笔画少也可能是生僻字。这两个数在这一页被放在同一行，容易被读成一件事。");
+    } else {
+      out.push("若你真正在意的是「别生僻」，这一条对这两个名字<b>没有区分度</b>：两边都是精挑 S 层的字，都是常用字。想拉开差距得换「不重名」那条看。");
+    }
+    // ③ 方言优先级
+    var cantA = (F[0].cantHit || []), cantB = (F[1].cantHit || []);
+    if (cantA.length || cantB.length) {
+      out.push("若家里长辈讲粤语，<b>撞音比这一页其他任何一条都重要</b>：本次 " + (cantA.length ? F[0].n + " 撞「" + cantA.join("、") + "」" : F[0].n + " 无撞音") + "、" + (cantB.length ? F[1].n + " 撞「" + cantB.join("、") + "」" : F[1].n + " 无撞音") + "——有撞音的那个应该直接出局，不管笔画和五行。");
+    } else {
+      out.push("若家里长辈讲粤语，本次没有撞音（" + F[0].n + " " + (F[0].cant || "—") + "／" + F[1].n + " " + (F[1].cant || "—") + "），所以这一条不改变结论。但普通话的同音族（子涵／梓涵）不在这一页，要看报告第 6 条。");
+    }
+    return '<div class="wrong"><div class="wt">如果这几条判断错了，会错在哪</div>' +
+      out.map(function (x) { return "<p>" + x + "</p>"; }).join("") +
+      '<div class="wn">这三条不是免责声明：它们按「最可能出错」排，第一条最要紧。</div></div>';
   }
 
   function family(ctx, ids) {
@@ -1269,6 +1314,11 @@ ${diffLine(list, { dialect: dialect })}
   #out{margin-top:5mm;font-size:10pt;line-height:1.95;color:#20242c;min-height:20mm}
   #out p{margin-bottom:2mm}
   #out .hint{color:#8b95a6;font-size:9.5pt}
+  .wrong{margin-top:6mm;border-top:1px dashed #d8dee9;padding-top:4mm}
+  .wrong .wt{font-size:9.5pt;color:#7a4a12;letter-spacing:.1em;margin-bottom:2.5mm}
+  .wrong p{font-size:9pt;line-height:1.85;color:#3a4252;margin-bottom:2mm}
+  .wrong p b{color:#8a5410}
+  .wrong .wn{font-size:8pt;color:#9aa4b4;margin-top:2mm}
   .foot{margin-top:8mm;border-top:1px solid #d8dee9;padding-top:3mm;font-size:7.8pt;color:#9aa4b4;line-height:1.7;letter-spacing:.03em}
   @media print{body{background:#fff}.bar{display:none}.sheet{margin:0;box-shadow:none;min-height:auto}}
   @media (max-width:820px){.sheet{width:auto;min-height:0;margin:10px;padding:8mm}.two{flex-direction:column}.who .nm{font-size:26pt}}
@@ -1291,6 +1341,7 @@ ${diffLine(list, { dialect: dialect })}
     </div>
     <div id="out"><p class="hint">还没勾：那就先按眼缘，念三遍，看哪个顺嘴。</p></div>
   </div>
+  ${famWrong(F, ctx)}
   <div class="foot">引擎 ${esc((ctx.prof && ctx.prof.version) || "")}　·　这一页不参与打分：它只把你们勾的那几条摊开对照　·　名字最后是你们起的，不是它选的　·　可打印成 A4 一页</div>
 </div>
 <script>
@@ -1333,7 +1384,8 @@ ${diffLine(list, { dialect: dialect })}
     if (a > b) html += '<p>你勾的这几条里，<b>' + A.n + '</b> 占 ' + a + ' 条、' + B.n + ' 占 ' + b + ' 条。但这不是打分：占得多只说明它更贴你勾的那几条，代价那一栏还在上面，得一起看。</p>';
     else if (b > a) html += '<p>你勾的这几条里，<b>' + B.n + '</b> 占 ' + b + ' 条、' + A.n + ' 占 ' + a + ' 条。同样，这不是打分——它只是更贴你勾的那几条。</p>';
     else html += '<p>两边打平（各占 ' + a + ' 条）。打平的意思是：你勾的这几条没有把两个名字分开，得换一条更在意的，或者干脆按眼缘。</p>';
-    if (on.length === 3) html += '<p class="hint">三条同时勾，通常不可能都由一个名字赢——真到这一步，说明该由人来定哪条最不能让。</p>';
+    // 只有「各有胜负」时才提醒「三条不可能都赢」；2:0 时那句话是假的，别乱说
+    if (on.length === 3 && a > 0 && b > 0) html += '<p class="hint">三条同时勾，通常不可能都由一个名字赢——真到这一步，说明该由人来定哪条最不能让。</p>';
     out.innerHTML = html;
   }
   boxes.forEach(function(b){ b.addEventListener('change', run); });

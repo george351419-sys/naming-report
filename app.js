@@ -340,6 +340,16 @@
     return Q_SINGLE;
   }
   function getSingleQ() { return Q_SINGLE; }
+  /* P89：滑杆手边那句话——把「哪端有出处」放在拖动的位置，而不是只写在报告第 2 页。
+     文案由常数生成，不手写数字：改了 Q_LO／Q_HI／Q_DEFAULT，三句一起跟着变。 */
+  function qNoteText(v) {
+    const f = x => x.toFixed(2);
+    const x = Number(v);
+    if (Math.abs(x - Q_HI) < 1e-9) return `<b>这是上界 ${f(Q_HI)}，有出处。</b>2021 年新生儿女/男 top10 共 20 个名字，里面一个单字名都没有；榜按人数排，所以 q 必须小于 9.1%（男）／10.5%（女）。<b>再往右就与官方数据冲突</b>，所以滑不动。`;
+    if (Math.abs(x - Q_LO) < 1e-9) return `<b>这是下界 ${f(Q_LO)}，没有出处。</b>它只是常识值：单字名若都用冷字，人数永远低于榜单门槛，再大的 q 也不与数据冲突。<b>再往左就是纯猜</b>。`;
+    if (Math.abs(x - Q_DEFAULT) < 1e-9) return `默认值 ${f(Q_DEFAULT)}，是我给的常识值（不是算出来的）。同名为默认的 1.00 倍。往右最多 ${f(Q_HI)}（<b>有出处</b>），往左最少 ${f(Q_LO)}（<b>无出处</b>）。`;
+    return `同名人数是默认 ${f(Q_DEFAULT)} 的 <b>${(x / Q_DEFAULT).toFixed(2)} 倍</b>。右端 ${f(Q_HI)} <b>有出处</b>（2021 年榜无单字名反推），左端 ${f(Q_LO)} <b>无出处</b>（常识值）。`;
+  }
   // 省级姓氏集中度（只影响同名估算，不影响打分）：省榜姓按省/国占比放大，其余姓按剩余份额统一缩放
   const PROV = (typeof DATA !== "undefined" && DATA.prov) || {};
   const PROV_OTHER = (typeof DATA !== "undefined" && DATA.provOther) || {};
@@ -1068,6 +1078,6 @@
 
   global.APP = { generate, generateSingle, scoreOne, scoreOne1, mkCtx, quotaProbe, wuge, sancai: sancaiOf, shapeOf, toneOf, shuli, normWeights, MAP, CH, clash, colloc,
     dupRisk, soundRisk, dupPen, dupLevel, fmtDup, provMult, famOf, euphN, anchorOf, soundAgeOf, ivOf, dupPenIv, soundRiskIv,
-    singleIv, Q_BAND, Q_LO, Q_HI, Q_DEFAULT, setSingleQ, getSingleQ,
+    singleIv, Q_BAND, Q_LO, Q_HI, Q_DEFAULT, setSingleQ, getSingleQ, qNoteText,
     get Q_SINGLE() { return Q_SINGLE; } };
 })(typeof window !== "undefined" ? window : globalThis);

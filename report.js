@@ -893,9 +893,14 @@ ${diffLine(list, { dialect: dialect })}
       const cc = iv0.year_core || iv0.year || [0, 0];
       const ww = iv0.year || cc;
       const qb = (typeof APP !== "undefined" && APP.Q_BAND) || [0.03, 0.11];
-      h += `<div class="note" style="margin-top:8px">单字名的「同名」按 <b>E = 出生数 × 姓占比 × q × U</b> 估：U 是该字用字占比（与两字名同一张表），<b>q 是「新生儿里取单字名的比例」——官方没有直接公布，我们按 ${(iv0.q || 0.06).toFixed(2)} 当点值</b>。表里这一栏是「只算有证据的同音字」：<b>${fmtW(cc[0])}—${fmtW(cc[1])} 人/年</b>；若把名池外同音字按 0.08% 全补进来，上界会到 <b>${fmtW(ww[1])} 人/年</b>——这条宽出来的部分不是估计，是「我们不知道还有多少同音字」的代价。<br>
+      const qDef = (typeof APP !== "undefined" && APP.Q_DEFAULT) || 0.06;
+      const qNow = iv0.q || qDef;
+      const qWho = Math.abs(qNow - qDef) < 1e-9
+        ? `我们按默认 ${qNow.toFixed(2)} 当点值`
+        : `你把 q 调到了 <b>${qNow.toFixed(2)}</b>（默认 ${qDef.toFixed(2)}）`;
+      h += `<div class="note" style="margin-top:8px">单字名的「同名」按 <b>E = 出生数 × 姓占比 × q × U</b> 估：U 是该字用字占比（与两字名同一张表），<b>q 是「新生儿里取单字名的比例」——官方没有直接公布，${qWho}</b>。表里这一栏是「只算有证据的同音字」：<b>${fmtW(cc[0])}—${fmtW(cc[1])} 人/年</b>；若把名池外同音字按 0.08% 全补进来，上界会到 <b>${fmtW(ww[1])} 人/年</b>——这条宽出来的部分不是估计，是「我们不知道还有多少同音字」的代价。<br>
 <b>q 的上界 ${qb[1].toFixed(2)} 有出处，下界 ${qb[0].toFixed(2)} 没有</b>：2021 年报告公布了新生儿女/男 top10 共 20 个名字及其人数，<b>里面一个单字名都没有</b>；榜是按人数排的，所以任何单字名都低于该性别第 10 名门槛——拿门槛除以「出生数 × 最热字用字占比」，算得 q 必须小于 9.1%（男）／10.5%（女），取宽的一侧写 ${qb[1].toFixed(2)}。反过来，单字名若都用冷字，人数低于门槛就永远不登榜，<b>再大的 q 也不与数据冲突</b>，所以下界只能留常识值 ${qb[0].toFixed(2)}。<br>
-q 的影响是<b>等比</b>的：q 从 ${(iv0.q || 0.06).toFixed(2)} 换到 ${qb[1].toFixed(2)}，这一栏一起 ×${(qb[1] / (iv0.q || 0.06)).toFixed(1)}；换到 ${qb[0].toFixed(2)}，一起 ×${(qb[0] / (iv0.q || 0.06)).toFixed(1)}。所以单字名的同名只用来比「谁更重」，别拿它当人数报表。</div>`;
+q 的影响是<b>等比</b>的：现在这一栏按 ${qNow.toFixed(2)} 算；换成上界 ${qb[1].toFixed(2)} 一起 ×${(qb[1] / qNow).toFixed(1)}，换成下界 ${qb[0].toFixed(2)} 一起 ×${(qb[0] / qNow).toFixed(1)}。想直接看那两端的数，回表单把「单字名同名假设」滑到最左／最右重新生成一次（滑杆只能在 ${qb[0].toFixed(2)}—${qb[1].toFixed(2)} 之间动：再往右就与 2021 年榜冲突，再往左没有任何依据）。所以单字名的同名只用来比「谁更重」，别拿它当人数报表。</div>`;
     }
     // P27 候选横评：一页并排看完，给家人一起挑
     const xvRow = s => {
@@ -1028,6 +1033,7 @@ q 的影响是<b>等比</b>的：q 从 ${(iv0.q || 0.06).toFixed(2)} 换到 ${qb
       v: 1, s: ctx.surname, b: ctx.birth, x: ctx.sex, m: ctx.mode, t: ctx.tier,
       dl: ctx.dialect, dw: ctx.dupW || 0, du: ctx.dual ? 1 : 0, cq: ctx.compare ? 1 : 0, pv: ctx.prov || "", dm: ctx.dupMode || "char",
       gt: ctx.gate || "auto",
+      q1: ctx.singleQ == null ? null : Math.round(ctx.singleQ * 1000) / 1000,   // P88：q 随码走，否则分享页会按默认 0.06 重算
       rq: ctx.quota ? ctx.quota.radQ : null, sq: ctx.quota ? ctx.quota.semQ : null,   // P51：名额约束随码走
       gx: ctx.gen ? [ctx.gen, ctx.genPos || 0] : null,
       pr: [pr.bazi, pr.version || "", pr.dayGan || "", pr.dayWx || "", pr.tag || "", pr.geju || "",
@@ -1068,6 +1074,7 @@ q 的影响是<b>等比</b>的：q 从 ${(iv0.q || 0.06).toFixed(2)} 换到 ${qb
              cred: cred,
              gen: p.gx ? p.gx[0] : "", genPos: p.gx ? p.gx[1] : 0,
              compare: !!p.cq, gate: p.gt || "auto",
+             singleQ: p.q1 == null ? null : p.q1,
              quota: (p.rq != null || p.sq != null) ? { radQ: p.rq, semQ: p.sq } : null,
              prof, list, MAP };
   }
@@ -1491,7 +1498,7 @@ q 的影响是<b>等比</b>的：q 从 ${(iv0.q || 0.06).toFixed(2)} 换到 ${qb
   <div class="two">${card}</div>
   <div class="mini-note">「本义」一栏取字库的考据义（多本《说文》），不是白话词典；拿不准就按你们平时的用法念，别硬信这一行。</div>
   ${F.some(function (f) { return String((f && f.given) || "").length < 2; })
-    ? '<div class="mini-note">单字名的「同名」是估的：出生数 × 姓占比 × q × U，q＝这一代取单字名的比例（点值 6%；上界 11% 由 2021 年榜「top10 无一个单字名」反推，下界 3% 无出处）。q 换一倍，人数同倍变——所以它只能用来比「谁更重」，不是人数报表。</div>' : ""}
+    ? `<div class="mini-note">单字名的「同名」是估的：出生数 × 姓占比 × q × U，q＝这一代取单字名的比例（这次用 ${((ctx.singleQ != null ? ctx.singleQ : ((typeof APP !== "undefined" && APP.Q_DEFAULT) || 0.06))).toFixed(2)}；上界 ${((typeof APP !== "undefined" && APP.Q_HI) || 0.11).toFixed(2)} 由 2021 年榜「top10 无一个单字名」反推，下界 ${((typeof APP !== "undefined" && APP.Q_LO) || 0.03).toFixed(2)} 无出处，表单里可调）。q 换一倍，人数同倍变——所以它只能用来比「谁更重」，不是人数报表。</div>` : ""}
   <div class="pick">
     <div class="st">你们最在意哪三条？勾上，下面会给一段话</div>
     <div class="boxes">

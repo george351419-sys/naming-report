@@ -325,8 +325,21 @@
   const DUP_BOOST_K = 10000, DUP_BOOST_CAP = 45;
   /* P86：单字名 = q·U，q 是「单字名占全部名字的比例」——官方没有这个数，它是假设。
      与 naming/duplication.py 的 Q_SINGLE／Q_BAND 同源（由 data.js 的 meta.qSingle 带过来）。 */
-  const QCFG = (typeof DATA !== "undefined" && DATA.qSingle) || { q: 0.06, band: [0.03, 0.15] };
-  const Q_SINGLE = QCFG.q, Q_BAND = QCFG.band || [0.03, 0.15];
+  const QCFG = (typeof DATA !== "undefined" && DATA.qSingle) || { q: 0.06, band: [0.03, 0.11] };
+  /* P88：q 从常数变成滑杆。范围只许落在 [Q_LO, Q_HI]——上界是 2021 年榜反推出来的（见页脚 79），
+     下界是常识值。滑杆只能在这个带里动，界面不给「填一个自己喜欢的数」的自由，
+     因为超出带就与官方数据冲突（上界）或没有依据（下界）。 */
+  const Q_BAND = QCFG.band || [0.03, 0.11];
+  const Q_LO = Q_BAND[0], Q_HI = Q_BAND[1];
+  const Q_DEFAULT = QCFG.q;
+  let Q_SINGLE = QCFG.q;
+  function setSingleQ(v) {
+    const x = Number(v);
+    if (!isFinite(x)) return Q_SINGLE;
+    Q_SINGLE = Math.min(Q_HI, Math.max(Q_LO, x));
+    return Q_SINGLE;
+  }
+  function getSingleQ() { return Q_SINGLE; }
   // 省级姓氏集中度（只影响同名估算，不影响打分）：省榜姓按省/国占比放大，其余姓按剩余份额统一缩放
   const PROV = (typeof DATA !== "undefined" && DATA.prov) || {};
   const PROV_OTHER = (typeof DATA !== "undefined" && DATA.provOther) || {};
@@ -687,7 +700,7 @@
       dualHit: [a._dual === 1 ? "同" : (a._dual === 0 ? "异" : "—")],
       dup: dIv.per, dupChar: dIv.per, dupModel: dIv.per, dupSound: null,
       sIv: null, iv: dIv, anc: null, sage: null,
-      dupWhy: "单字名按「q·U」估：q＝单字名占全部名字的比例（假设 0.06，非官方数），U＝该字用字占比；" +
+      dupWhy: "单字名按「q·U」估：q＝单字名占全部名字的比例（默认 0.06；上界 0.11 由官方榜反推、下界 0.03 无出处，可在表单里调），U＝该字用字占比；" +
         "区间下界只算表里有证据的同音字，上界把池外同音字按 0.08% 全补进来。",
       dupMult: provMult(surname, ctx.opt.prov),
       euph: { score: r2(ph), pattern: eu.pattern, notes: eu.items.map(([t, d]) => (d > 0 ? "+" : "") + d.toFixed(2) + " " + t) },
@@ -1055,5 +1068,6 @@
 
   global.APP = { generate, generateSingle, scoreOne, scoreOne1, mkCtx, quotaProbe, wuge, sancai: sancaiOf, shapeOf, toneOf, shuli, normWeights, MAP, CH, clash, colloc,
     dupRisk, soundRisk, dupPen, dupLevel, fmtDup, provMult, famOf, euphN, anchorOf, soundAgeOf, ivOf, dupPenIv, soundRiskIv,
-    singleIv, Q_SINGLE, Q_BAND };
+    singleIv, Q_BAND, Q_LO, Q_HI, Q_DEFAULT, setSingleQ, getSingleQ,
+    get Q_SINGLE() { return Q_SINGLE; } };
 })(typeof window !== "undefined" ? window : globalThis);

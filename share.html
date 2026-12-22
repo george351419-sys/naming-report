@@ -74,9 +74,9 @@ body.hasbar{padding-bottom:150px}
     <div class="row"><button id="vcopy">复制回传码</button></div>
   </div>
 </div>
-<script src="data.js?v=1.78.0"></script>
-<script src="app.js?v=1.78.0"></script>
-<script src="report.js?v=1.78.0"></script>
+<script src="data.js?v=1.79.0"></script>
+<script src="app.js?v=1.79.0"></script>
+<script src="report.js?v=1.79.0"></script>
 <script>
 (function () {
   var out = document.getElementById('out');
@@ -99,6 +99,9 @@ body.hasbar{padding-bottom:150px}
   (async function () {
     try {
       CTX = await REPORT.decode(location.hash || location.search);
+      // P88：q 跟着链接走——解包后先把引擎的 q 拨回链接里的那个值，再渲染，
+      // 否则「现算」的同名区间会按默认 0.06 出数，和原页面差一截。
+      if (CTX && CTX.singleQ != null && window.APP && APP.setSingleQ) APP.setSingleQ(CTX.singleQ);
     } catch (e) {
       out.innerHTML = '<div class="empty"><h1>这个链接没有报告数据</h1>'
         + '<p>报告链接需要带上 <code>#r=…</code> 这一段，通常是从「起名助手 · 精算版」里点「复制分享链接」得到的完整地址。</p>'

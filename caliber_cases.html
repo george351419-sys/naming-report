@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>反例集 · 这份报告什么时候不该当真｜起名助手 · 精算版</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f6f7f9;color:#1d2430;
+     font:15px/1.65 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:1040px;margin:0 auto;padding:32px 20px 72px}
+h1{font-size:23px;margin:0 0 6px;letter-spacing:.3px}
+.lead{color:#5b6572;font-size:13.5px;margin-bottom:22px}
+.pill{display:inline-block;padding:2px 9px;margin:0 6px 6px 0;border-radius:11px;
+      background:#eef1f6;color:#46505f;font-size:12px}
+.pill.ok{background:#e7f6ec;color:#1f7a3f}
+.pill.warn{background:#fdeee0;color:#9a5313}
+.card{background:#fff;border:1px solid #e6e9ef;border-radius:10px;padding:18px 18px 6px;margin:0 0 18px}
+.card h2{font-size:16px;margin:0 0 12px;font-weight:600}
+table{width:100%;border-collapse:collapse;font-size:12.8px;table-layout:fixed}
+col.c1{width:13%}col.c2{width:6.5%}col.c3{width:11.5%}
+col.c4{width:16.5%}col.c5{width:18%}col.c6{width:12%}col.c7{width:22.5%}
+td,th{word-break:break-word}
+th,td{text-align:left;padding:8px 9px;border-bottom:1px solid #eef0f4;vertical-align:top}
+th{background:#fafbfc;color:#59626f;font-weight:600;white-space:nowrap}
+td.k{font-weight:600;white-space:nowrap}
+td.k small{display:block;font-weight:400;color:#8b95a6;font-size:11.5px}
+.use{font-variant-numeric:tabular-nums}
+.w0{color:#98a1b0}
+tr.zero td{background:#fcfcfd}
+.bars{display:flex;flex-direction:column;gap:7px;margin:4px 0 14px}
+.bar{display:flex;align-items:center;gap:10px;font-size:12.5px}
+.bar b{width:92px;flex:none;font-weight:600}
+.track{flex:1 1 auto;min-width:60px;height:13px;background:#eef1f6;border-radius:3px;overflow:hidden}
+.track i{display:block;height:13px;background:#3b6ef0;border-radius:3px;opacity:.85}
+.track i.dl{background:#d08a2a}
+.bar s{text-decoration:none;color:#59626f;font-variant-numeric:tabular-nums;white-space:nowrap;
+       flex:none;width:158px;text-align:right}
+.note{background:#fffbe8;border:1px solid #f2e4b3;border-radius:8px;padding:12px 14px;
+      font-size:13px;color:#5b4a12;margin:0 0 18px}
+.note b{color:#3f3306}
+ul.chk{margin:6px 0 12px;padding-left:20px;font-size:13px;color:#46505f}
+ul.chk li{margin:3px 0}
+code{background:#f1f3f7;border-radius:4px;padding:1px 5px;font-size:12.5px}
+footer{color:#8b95a6;font-size:12px;line-height:1.8;margin-top:26px}
+a{color:#3b6ef0;text-decoration:none}
+a:hover{text-decoration:underline}
+ 
+.case{background:#fff;border:1px solid #e6e9ef;border-radius:10px;padding:18px 18px 14px;margin:0 0 16px}
+.ct{font-size:16.5px;font-weight:600;margin:0 0 10px;line-height:1.5}
+.num{display:inline-block;min-width:24px;height:24px;line-height:24px;text-align:center;border-radius:6px;
+     background:#133c9a;color:#fff;font-size:13px;margin-right:9px;vertical-align:2px}
+table.mini-t{width:100%;border-collapse:collapse;font-size:13px;margin:2px 0 6px}
+table.mini-t td{padding:7px 9px;border-bottom:1px solid #eef0f4;vertical-align:top}
+/* 第 6 例的标签是「默认（部首 ≤4／义类 ≤3）」这种长句，第一版用 nowrap + 96px 会压到下一列上 */
+td.k{font-weight:600;white-space:normal;width:37%;padding-right:14px}
+td.v{font-variant-numeric:tabular-nums;width:auto}
+td.n{color:#5b6572}
+.lab{font-size:12px;color:#133c9a;font-weight:600;letter-spacing:.04em;margin:12px 0 3px}
+.case p{margin:0 0 4px;font-size:13.5px;line-height:1.75;color:#2a3341}
+.case p.read{color:#1d2430;background:#f5f8ff;border-left:3px solid #133c9a;padding:8px 11px;border-radius:0 6px 6px 0}
+.calref{font-size:12px;color:#8b95a6;margin-top:10px}
+</style></head><body><div class="wrap">
+
+<h1>反例集：什么时候这份报告不该当真</h1>
+<div class="lead">
+  口径页讲的是「每个分怎么算」，这一页讲「它什么时候会算错」。六个情况全部用引擎<b>现算</b>的真实数字，
+  不是举例说明。引擎 <b>1.58.0</b>　·　生成于 2026-12-22 10:11
+</div>
+
+<div class="note">
+  <b>先说清这一页的立场：</b>一个工具说自己「在什么情况下不可靠」，比说自己「有多准」更值得信。
+  下面六条，每一条都可能让报告给出的排序不值得照抄——我把它们写在最前面，而不是藏在页脚。
+</div>
+
+
+<div class="case">
+  <div class="ct"><span class="num">1</span>老名字会被「同龄口径」严重低估</div>
+  <table class="mini-t"><tbody><tr><td class="k">王秀英</td><td class="v">全龄同姓（王）约 155,344 人</td><td class="n">同龄口径 2.2 人/年　·　全国双字名第 1</td></tr><tr><td class="k">张伟</td><td class="v">全龄同姓（张）约 218,333 人</td><td class="n">同龄口径 1.1 人/年　·　全国单字名第 1</td></tr></tbody></table>
+  <p class="lab">为什么是这样</p><p>「同龄口径」只数 2020 年前后出生的孩子，老名字那一代人早生完了；全龄口径数的是各年龄段加总。两者单位都不同：一个是人/年，一个是人（总量）。</p>
+  <p class="lab">如果你家是这种情况，怎么看这份报告</p><p class="read">如果你家在意的名字属于上一代（建国、秀英、伟、芳这种），报告里「同名／年」那一列会偏低，不要当成「这名字没人用」；请改看「全国同名（全龄）」那一行。系统不会把两者相加，也不会换算。</p>
+  <p class="calref">对应口径表：dup_char / dup_all 两行</p>
+</div>
+<div class="case">
+  <div class="ct"><span class="num">2</span>同音区间有多宽，取决于那个音在名池里收得全不全</div>
+  <table class="mini-t"><tbody><tr><td class="k">子涵</td><td class="v">上界／下界 = ×1.05</td><td class="n">音节 zi／han 在池内各有 6／6 字</td></tr><tr><td class="k">仁馥</td><td class="v">上界／下界 = ×34.06</td><td class="n">音节 ren／fu 在池内只有 1／11 字</td></tr></tbody></table>
+  <p class="lab">为什么是这样</p><p>同音人数 = 名池里同音节所有字的用字占比求和，再加「池外还可能有字」的那一份。池内收得越全，池外可能漏的越少，区间就越窄；收得少，上界只能放宽到规则上限。</p>
+  <p class="lab">如果你家是这种情况，怎么看这份报告</p><p class="read">看到「同音 12.8—67.2 人/年」这种宽口径，意思不是「估计 67」，而是「最多可能 67」。子涵这种常见音区间窄、可信；仁馥这种冷音区间宽、只够判断「很少」这一个量级。</p>
+  <p class="calref">对应口径表：dup_sound 一行</p>
+</div>
+<div class="case">
+  <div class="ct"><span class="num">3</span>同一名字换一套笔画口径，五格数整组变成另一套</div>
+  <table class="mini-t"><tbody><tr><td class="k">天格</td><td class="v">17 → 8</td><td class="n">姓＋1</td></tr><tr><td class="k">人格</td><td class="v">29 → 19</td><td class="n">姓＋名1</td></tr><tr><td class="k">地格</td><td class="v">17 → 16</td><td class="n">名1＋名2</td></tr><tr><td class="k">外格</td><td class="v">5 → 5</td><td class="n">名末＋1（本例两口径恰好都是 5）</td></tr><tr><td class="k">总格</td><td class="v">33 → 23</td><td class="n">三字笔画合计</td></tr></tbody></table>
+  <p class="lab">为什么是这样</p><p>五格 = 姓与名的笔画相加。康熙笔画数的是繁体字形笔画，现代简体数的是今天写的字形笔画；两者对同一个字常常差 1—3 画。民间的 81 数表只吃笔画，所以它会给出两套不同的结论。</p>
+  <p class="lab">如果你家是这种情况，怎么看这份报告</p><p class="read">如果你看到某个网站在说「这个名字五格大凶／大吉」，第一句该问：他用的是哪套笔画？换一套，结论就可能反过来——这正是本系统<b>不输出吉凶、也不因吉数加分</b>的原因（五格与数理在口径表里权重恒 0，只作说明）。</p>
+  <p class="calref">对应口径表：wuge 一行（权重 0）</p>
+</div>
+<div class="case">
+  <div class="ct"><span class="num">4</span>粤语这一项只扣分，而且只在粤语区该开</div>
+  <table class="mini-t"><tbody><tr><td class="k">李思书</td><td class="v">方言分 0.5</td><td class="n">书（syu1）≈輸·同音</td></tr><tr><td class="k">李思诗</td><td class="v">方言分 0.7</td><td class="n">思诗 粤拼同为 si1</td></tr></tbody></table>
+  <p class="lab">为什么是这样</p><p>粤语读音下，「书」（syu1）与「输」同音、「诗」与「思」同音节，读起来会被起外号。这一项按权重（默认 0.05）从八项里让出预算，且只扣不加——没撞音就是满分 1，不会因为「粤语好听」加分。</p>
+  <p class="lab">如果你家是这种情况，怎么看这份报告</p><p class="read">家里说粤语、孩子在粤／港／澳长大，把权重调到 0.10—0.15 有意义；普通话环境调到 0，这一项就完全不参与——没有「不填就吃亏」的问题，因为它是减法。</p>
+  <p class="calref">对应口径表：dialect 一行</p>
+</div>
+<div class="case">
+  <div class="ct"><span class="num">5</span>差 0.001 分不是「略好」，是并列</div>
+  <table class="mini-t"><tbody><tr><td class="k">李琳菡</td><td class="v">综合分 0.9557</td><td class="n">第 1 名</td></tr><tr><td class="k">李柔玉</td><td class="v">综合分 0.9547</td><td class="n">第 2 名，差 0.0010</td></tr></tbody></table>
+  <p class="lab">为什么是这样</p><p>同一个名字的同名区间，换 Python 引擎算还是换浏览器里那套 JS 算，结果最多差 0.268%（实测）；换算成分数就是千分之几。差 0.001 这种量级，落在模型自己的误差里。</p>
+  <p class="lab">如果你家是这种情况，怎么看这份报告</p><p class="read">前两名差在 0.003 以内时，别按名次选。这一版报告会说「实际等于并列」，你可以按读音、按字义、按家里人的偏好定，而不是按那 0.001。</p>
+  <p class="calref">对应口径表：dup_char 一行 + 报告「差一条」的容差说明</p>
+</div>
+<div class="case">
+  <div class="ct"><span class="num">6</span>把配额放宽，买不到更好的名字，只换掉几个</div>
+  <table class="mini-t"><tbody><tr><td class="k">默认（部首 ≤4／义类 ≤3）</td><td class="v">前 10 名</td><td class="n">陈蕾瑶、陈蕾莹、陈芷琳、陈玥仁、陈昱仁 …</td></tr><tr><td class="k">放宽（部首 ≤5／义类 ≤5）</td><td class="v">前 10 名</td><td class="n">陈蕾瑶、陈蕾莹、陈芷琳、陈玥仁、陈菡琳 …</td></tr></tbody></table>
+  <p class="lab">为什么是这样</p><p>配额不是「门槛」，是「同一个部首／义类最多进几个」。放宽它不会让被拦下的名字变好，只会让原来排在后面的同部首名字挤进来。同一副命盘实测：前 10 名里 8 个重合，换掉的是 陈昱仁、陈信柔，进来的是 陈菡琳、陈玉仁。</p>
+  <p class="lab">如果你家是这种情况，怎么看这份报告</p><p class="read">「为什么没有我喜欢的那个字」十有八九不是门槛问题，是那个字本身在这一盘里分不够，或者和已有的字撞了部首／义类配额。放宽只能换来「更挤」，换不来「更好」。</p>
+  <p class="calref">对应口径表：配额不进口径表（它是筛子，不是分项）；报告里有「每道闸拦掉多少」</p>
+</div>
+
+<div class="case" style="border-color:#f2e4b3;background:#fffbe8">
+  <div class="ct"><span class="num" style="background:#9a5313">✓</span>这六条的共同点</div>
+  <p>它们都不是「代码有 bug」，而是<b>模型的分辨率边界</b>：老名字的量级、同音族的完整度、
+  笔画口径的选择、方言是否适用、分数差是否小于误差、配额是筛子不是门槛。
+  代码可以越写越准，但这六条永远存在——所以报告里每一处都写了边界，而不是只给一个排名。</p>
+</div>
+
+<footer>
+  <a href="./">← 回说明页</a>　·　<a href="caliber.html">口径页：每个分怎么算 →</a>　·　<a href="share.html">看一份示例报告</a><br>
+  页面由 <code>work/p68/mkcases.py</code> 生成，数字当场算；改引擎不重跑本脚本，测试会失败。<br>
+  区间两端口径误差来源：work/p44/compare_iv.js（24 例金标，Python ↔ 前端 JS 两侧对同一批名字的区间）。<br>
+  这一页不含任何出生信息，也不需要 JS——可以打印、存 PDF、直接发给家人。
+</footer>
+</div></body></html>

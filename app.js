@@ -353,6 +353,23 @@
     if (Math.abs(x - Q_DEFAULT) < 1e-9) return `默认值 ${f(Q_DEFAULT)}，是我给的常识值（不是算出来的）。同名为默认的 1.00 倍。往右最多 ${f(Q_HI)}（<b>有出处</b>），往左最少 ${f(Q_LO)}（<b>无出处</b>）。`;
     return `同名人数是默认 ${f(Q_DEFAULT)} 的 <b>${(x / Q_DEFAULT).toFixed(2)} 倍</b>。右端 ${f(Q_HI)} <b>有出处</b>（2021 年榜无单字名反推），左端 ${f(Q_LO)} <b>无出处</b>（常识值）。`;
   }
+  /* ---- P93 姓氏在粤语里的雷（只提示，不进分） ----
+     为什么只提示：方言项查的是「名里的字」有没有撞忌讳音节，查不出「吴＋广德＝唔讲得」这种
+     姓名连读的意思——那是语义，规则判不了。所以这里只交代「你的姓有这一层、已知的坑长什么样、
+     这一层本工具查不出」，把判断交给用户自己的耳朵。未收录不等于安全。 */
+  const SURCANT = (typeof DATA !== "undefined" && DATA.surCant) || {};
+  function surCantNote(surname, short) {
+    const r = SURCANT[(surname || "").trim()];
+    if (!r) return "";
+    if (short) return `姓「${r["姓"]}」＝粤语「${r["同音字"]}」（${r["读成"]}）。这一层是「姓＋名」连读的意思，` +
+      `<b>本工具查不出</b>，请自己用粤语念一遍（详见报告）。`;
+    const eg = r["例句"] ? `已知的坑：${r["例句"]}。` : "";
+    return `姓「${r["姓"]}」粤语读 <b>${r["粤拼"]}</b>，与「${r["同音字"]}」（${r["读成"]}）同音。${eg}` +
+      `这一层是「姓＋名」连读的意思，<b>本工具的方言项只查名里的字，查不出它</b>，请自己用粤语连读一遍。` +
+      `<span style="color:#8b95a6">（有据可查的姓氏雷区共 ${(typeof DATA !== "undefined" && DATA.surCantRows) || 0} 个：` +
+      `${Object.keys(SURCANT).join("、")}；不在表里不等于安全。）</span>`;
+  }
+
   /* ---- P92 方言权重的「后果刻度」 ----
      为什么改：P91 证明这个旋钮唯一可解释的后果就是「撞忌讳音的名字掉几名」，而且可测。
      所以滑杆旁边不再显示一个 0.05 这样的裸数，而是显示它会让名字掉几名。
@@ -1120,6 +1137,6 @@
   global.APP = { generate, generateSingle, scoreOne, scoreOne1, mkCtx, quotaProbe, wuge, sancai: sancaiOf, shapeOf, toneOf, shuli, normWeights, MAP, CH, clash, colloc,
     dupRisk, soundRisk, dupPen, dupLevel, fmtDup, provMult, famOf, euphN, anchorOf, soundAgeOf, ivOf, dupPenIv, soundRiskIv,
     singleIv, Q_BAND, Q_LO, Q_HI, Q_DEFAULT, setSingleQ, getSingleQ, qNoteText,
-    dialEff, dialNoteText, DSENS, W_MAX_DIALECT,
+    dialEff, dialNoteText, DSENS, W_MAX_DIALECT, SURCANT, surCantNote,
     get Q_SINGLE() { return Q_SINGLE; } };
 })(typeof window !== "undefined" ? window : globalThis);

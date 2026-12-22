@@ -60,14 +60,13 @@ a:hover{text-decoration:underline}
 .cr th,.cr td{border-bottom:1px solid #e8ecf2;padding:9px 10px;text-align:left;vertical-align:top;line-height:1.75}
 .cr th{background:#f7f9fc;color:#3a4353;font-size:12px;font-weight:600}
 .cr .f{width:16%;font-weight:600;color:#1b2433}
-.cr .c{width:15%}
-.cr td:nth-child(3){width:24%}
+.cr .c{width:13%}
 .cr .ok{color:#1c7c54}.cr .warn{color:#8a5410}.cr .no{color:#7a3b3b}
 .cr small{color:#8b95a6}
 .verdict{font-size:13px;line-height:2;background:#f7f9fc;border-left:3px solid #7a93c4;padding:11px 14px;margin:14px 0 4px}
 </style></head><body><div class="wrap">
 <header>
-  <div class="ver">引擎 <b>1.70.0</b>　·　生成于 2026-12-22 17:02　·　这一页所有数字都是当场算的，不是抄的</div>
+  <div class="ver">引擎 <b>1.70.0</b>　·　生成于 2026-12-22 17:16　·　这一页所有数字都是当场算的，不是抄的</div>
   <h1>字段可信度卡</h1>
   <p class="sub">每个字段只回答三件事：<b>覆盖了多少</b>、<b>对过没有</b>、<b>错了影响多大</b>。
   分不清这三件事，就是「假精确」。</p>
@@ -75,7 +74,7 @@ a:hover{text-decoration:underline}
 
 <div class="card">
   <h2>一、核过的字段（有外部对照）</h2>
-  <table class="cr"><colgroup><col class="f"><col class="c"><col class="c"><col style="width:22%"><col style="width:19%"><col style="width:28%"></colgroup>
+  <table class="cr"><colgroup><col style="width:15%"><col style="width:13%"><col style="width:27%"><col style="width:17%"><col style="width:28%"></colgroup>
     <thead><tr><th>字段</th><th>覆盖</th><th>外部核对</th><th>异常</th><th>错了影响多大</th></tr></thead>
     <tbody><tr><td class="f">粤拼（方言撞音）<br><small>hans-dict</small></td><td>1,223／1,223 字（100.0%）</td><td class="ok">抽 30 字，去汉典「广东话」栏比：一致 30（一致率 100.0%），不一致 0</td><td>4 字是多音字、只命中其一（宽口径）</td><td>只作用于方言项：权重 0.05、且是减法，不影响五行与字义</td></tr><tr><td class="f">中古声母<br><small>hans-dict</small></td><td>1,223／1,223 字（100.0%）</td><td class="ok">抽 12 字比：完全一致 10／12（83.3%），口径差 2</td><td>口径差＝轻唇四母并入重唇，五行同为羽</td><td>经音韵五行间接进总分，与下一行共享上限</td></tr><tr><td class="f">双值／空声母<br><small>hans-dict</small></td><td>名池内 88 个可疑字</td><td class="ok">全查（不抽样）：真多读 76、单读（另一读无据） 3、口径差异（轻唇归重唇） 4、我方缺 1、汉典无此栏 4</td><td>真不一致 0；单读 3 个的第二读查不到，但同五音类</td><td>双值字里第二读会换五行的，影响上限合计 0.0079</td></tr><tr><td class="f">音韵五行<br><small>derived</small></td><td>1,223／1,223 字（100.0%）</td><td class="ok">由「声母→五音→五行」推出，不是独立抽样</td><td>P78 补齐珮、暐；缺口 0</td><td>权重 0.114（名义 0.12，扣方言份额后）</td></tr></tbody>
   </table>

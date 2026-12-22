@@ -28,6 +28,11 @@
   .foot{font-size:12px;color:#8b95a6;line-height:1.8;margin-top:22px;border-top:1px solid var(--line);padding-top:14px}
   a{color:var(--brand)}
 </style>
+<script>
+/* P80：P65 之后站点根换成了这张说明页，于是 P65 之前发出去的 root#r=… 分享链接
+   全变成了「打开看到说明页」——家人以为链接坏了。这里在解析页面之前把人送到只读页。 */
+if (/^#r=/.test(location.hash)) location.replace("share.html" + location.hash);
+</script>
 </head>
 <body>
 <div class="wrap">

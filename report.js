@@ -123,10 +123,16 @@
   function coverTxt() {
     var c = (global.DATA && DATA.meta && DATA.meta.cover) || null;
     if (!c) return "";
+    var pool = c.poolN || c.cantN;
     var none = (c.none || []).join("、");
-    return "粤语覆盖名池 " + c.cantN.toLocaleString() + "／" + c.cantN.toLocaleString() + " 字（" + c.cantPct +
-      "%），语料来自 " + (c.cantSrc === "unihan" ? "Unihan 字表" : c.cantSrc) + "的粤拼字段，不是方言词典；" +
-      (none ? none + "覆盖 0%——" : "") +
+    var ck = c.chk || null;
+    var t = "粤语覆盖名池 " + c.cantN.toLocaleString() + "／" + pool.toLocaleString() + " 字（" + c.cantPct +
+      "%），语料来自 " + (c.cantSrc === "unihan" ? "Unihan 字表" : c.cantSrc) + "的粤拼字段，不是方言词典；";
+    if (ck && ck.rate != null) {
+      t += "有值不等于对，所以我们定种子 " + ck.seed + " 抽 " + ck.n + " 字，逐个去汉典对读音：" + ck.ok +
+        " 字一致（一致率 " + ck.rate + "%，其中 " + ck.multi + " 字是多音字、只命中其中之一）；";
+    }
+    return t + (none ? none + "覆盖 0%——" : "") +
       "讲" + (none ? "这几种话" : "其他方言") + "的家庭，这一项等于没查，不是没查出问题。";
   }
 

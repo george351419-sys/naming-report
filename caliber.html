@@ -9,6 +9,11 @@
 .cov .cc1{width:15%}.cov .cc2{width:20%}.cov .cc3{width:20%}
 .cov .k{font-weight:600;color:#1b2433}
 .cov tr.zero td{color:#6b7688}
+.cov tr.multi td{background:#fcfaf4}
+.ckc{font-size:12px}
+.ckc td{padding:5px 9px}
+.ckc .v{color:#1b2433}
+.ckc .m{color:#8a5410}
 
 *{box-sizing:border-box}
 body{margin:0;background:#f6f7f9;color:#1d2430;
@@ -55,7 +60,7 @@ a:hover{text-decoration:underline}
 <h1>口径总表：每个分从哪来</h1>
 <div class="lead">
   这一页不是手写的。整页由 <code>naming/caliber.py</code> 的那张表直接生成，表里每个数字都钉在代码的常数上；
-  代码改了却没重跑生成，自检会失败。引擎 <b>1.64.0</b>　·　生成于 2026-12-22 14:21
+  代码改了却没重跑生成，自检会失败。引擎 <b>1.65.0</b>　·　生成于 2026-12-22 14:46
 </div>
 
 <div>
@@ -106,6 +111,25 @@ a:hover{text-decoration:underline}
   <p style="font-size:12.5px;color:#8a5410;background:#fdf8ef;border-left:3px solid #e0b978;padding:9px 12px;margin:12px 0 2px">
     <b>结论：</b>讲粤语的家庭，这条提示可以当真；讲闽南语、吴语、客家话的家庭，这条<b>等于没有</b>——不是「没查出问题」，
     是「根本没查」。页面里凡是涉及方言的判断，都只对粤语成立。
+  </p>
+
+  <h3 style="font-size:14px;margin:20px 0 6px">这张粤拼表本身准不准：抽 30 字去汉典对了一遍</h3>
+  <p style="font-size:12.5px;color:#3a4253;line-height:1.9;margin:2px 0 10px">
+    上面的 100% 只说明「每个字都有值」，不说明「值是对的」。所以我们定种子 <code>74</code>，
+    从名池里随机抽 30 个字（不是挑好对的字），逐个去汉典的「广东话」栏取读音比对：
+    <b>一致 30／30 字（一致率 100.0%）</b>，不一致 0 字，取不到 0 字。
+  </p>
+  <table class="cov ckc"><colgroup><col style="width:10%"><col style="width:22%"><col style="width:30%"><col style="width:38%"></colgroup>
+    <thead><tr><th>字</th><th>本工具粤拼</th><th>汉典「广东话」</th><th>结论</th></tr></thead>
+    <tbody><tr class="multi"><td class="k">豹</td><td class="v">paau3</td><td class="v">baau3 paau3</td><td class="m">一致（多音之一）</td></tr><tr><td class="k">容</td><td class="v">jung4</td><td class="v">jung4</td><td class="">一致</td></tr><tr><td class="k">澜</td><td class="v">laan4</td><td class="v">laan4</td><td class="">一致</td></tr><tr><td class="k">尾</td><td class="v">mei5</td><td class="v">mei5</td><td class="">一致</td></tr><tr><td class="k">溯</td><td class="v">sou3</td><td class="v">sou3</td><td class="">一致</td></tr><tr><td class="k">懋</td><td class="v">mau6</td><td class="v">mau6</td><td class="">一致</td></tr><tr><td class="k">曹</td><td class="v">cou4</td><td class="v">cou4</td><td class="">一致</td></tr><tr class="multi"><td class="k">琤</td><td class="v">zang1</td><td class="v">saang1 zaang1 zang1</td><td class="m">一致（多音之一）</td></tr><tr><td class="k">就</td><td class="v">zau6</td><td class="v">zau6</td><td class="">一致</td></tr><tr><td class="k">编</td><td class="v">pin1</td><td class="v">pin1</td><td class="">一致</td></tr><tr><td class="k">芒</td><td class="v">mong4</td><td class="v">mong4</td><td class="">一致</td></tr><tr><td class="k">轩</td><td class="v">hin1</td><td class="v">hin1</td><td class="">一致</td></tr><tr><td class="k">河</td><td class="v">ho4</td><td class="v">ho4</td><td class="">一致</td></tr><tr><td class="k">耀</td><td class="v">jiu6</td><td class="v">jiu6</td><td class="">一致</td></tr><tr><td class="k">恂</td><td class="v">seon1</td><td class="v">seon1</td><td class="">一致</td></tr><tr><td class="k">滨</td><td class="v">ban1</td><td class="v">ban1</td><td class="">一致</td></tr><tr><td class="k">沽</td><td class="v">gu1</td><td class="v">gu1</td><td class="">一致</td></tr><tr><td class="k">规</td><td class="v">kwai1</td><td class="v">kwai1</td><td class="">一致</td></tr><tr class="multi"><td class="k">且</td><td class="v">ce2</td><td class="v">ce2 zeoi1 zoeng1</td><td class="m">一致（多音之一）</td></tr><tr class="multi"><td class="k">豆</td><td class="v">dau6</td><td class="v">dau2 dau6</td><td class="m">一致（多音之一）</td></tr><tr><td class="k">凌</td><td class="v">ling4</td><td class="v">ling4</td><td class="">一致</td></tr><tr><td class="k">岫</td><td class="v">zau6</td><td class="v">zau6</td><td class="">一致</td></tr><tr><td class="k">杰</td><td class="v">git6</td><td class="v">git6</td><td class="">一致</td></tr><tr><td class="k">维</td><td class="v">wai4</td><td class="v">wai4</td><td class="">一致</td></tr><tr><td class="k">弘</td><td class="v">wang4</td><td class="v">wang4</td><td class="">一致</td></tr><tr><td class="k">粟</td><td class="v">suk1</td><td class="v">suk1</td><td class="">一致</td></tr><tr><td class="k">柔</td><td class="v">jau4</td><td class="v">jau4</td><td class="">一致</td></tr><tr><td class="k">永</td><td class="v">wing5</td><td class="v">wing5</td><td class="">一致</td></tr><tr><td class="k">森</td><td class="v">sam1</td><td class="v">sam1</td><td class="">一致</td></tr><tr><td class="k">继</td><td class="v">gai3</td><td class="v">gai3</td><td class="">一致</td></tr></tbody>
+  </table>
+  <p style="font-size:12px;color:#5b6572;line-height:1.85;margin:10px 0 2px">
+    <b>这条核对的软处，一并写明：</b>① 判定是「我方读音出现在汉典列出的读音里」，单音字等于全等，
+    <b>多音字只要命中其一就算过</b>——4 个字属于这种宽口径（表里浅黄底），换成「必须首读一致」会掉分；
+    ② 样本 30 字只占名池 2.5%，100% 是<b>这 30 个字</b>的结论，不是 1,223 个字的结论，
+    置信上界约 90%（30 个全对、真实错误率低于 10% 仍可能没抽到）；
+    ③ 汉典是二手汇编，它自己也会错、会漏收口语变调与异读；
+    ④ 只会影响「方言撞音」这一项（权重 0.05，且是减法），不影响五行与字义判断。
   </p>
 </div>
 

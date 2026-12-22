@@ -162,6 +162,23 @@
     return "<b>姓氏本身也有雷——</b>" + t;
   }
 
+  /* P94 把「方言没查的那一层」变成可数的（不再只是一句「这一层查不出」）。
+     数与文案都来自 APP.dialBlind / APP.blindText，报告里不手写个数。
+     放在候选表正上方：用户看名单时就该知道「这批名字有几个真踩在盲区上」。 */
+  function blindLine(list, ctx) {
+    if (!list || !list.length || !(typeof APP !== "undefined" && APP.blindText)) return "";
+    var wd = (ctx && ctx.dialect != null) ? ctx.dialect : 0.05;
+    var t = APP.blindText(list, (ctx && ctx.surname) || "", wd);
+    if (!t) return "";
+    var b = APP.dialBlind(list, (ctx && ctx.surname) || "", wd);
+    var tone = (wd > 0 && !b.inTable) ? "note" : "note";
+    var bar = wd > 0
+      ? "粤语实查 <b>" + b.checked + "</b>／<b>" + b.total + "</b> 字"
+      : "粤语实查 <b>0</b>／<b>" + b.total + "</b> 字（整项关闭）";
+    return '<div class="' + tone + '" style="margin-bottom:8px">' +
+      '<b>方言查了多少字：</b>' + bar + "。 " + t + "</div>";
+  }
+
   /* P80 字段可信度：把 P79 那张卡压成「离线也能读的四行」。
    * 为什么塞进产物：卡片留在站点上，用户要自己去找；一页纸发给家人时那条链根本点不开。
    * 可解释性必须跟着产物走——导出的 HTML 里就得有这几行字。
@@ -967,7 +984,12 @@ q 的影响是<b>等比</b>的：现在这一栏按 ${qNow.toFixed(2)} 算；${q
     <div>分年代（P33）：${ancTxt(s, ctx.surname)}</div>
     ${sageTxt(s) ? `<div>${sageTxt(s)}</div>` : ""}
     <div>五格（${modeTxt}）：天 ${s.wuge.天格}／人 ${s.wuge.人格}／地 ${s.wuge.地格}／外 ${s.wuge.外格}／总 ${s.wuge.总格}　·　三才 ${esc(s.sancai)}　·　人格数理 ${esc(s.renWx || "")}</div>
-    <div>粤拼：${chars.map((c, k) => `${esc(c.c)} ${esc((s.cant || [])[k] || c.j || "—")}`).join("｜")}${(s.cantHit || []).length ? `　<span style="color:#a2540a">忌讳命中：${esc(s.cantHit.join("、"))}</span>` : "　连读无撞音"}</div>
+    <div>粤拼：${chars.map((c, k) => `${esc(c.c)} ${esc((s.cant || [])[k] || c.j || "—")}`).join("｜")}${(s.cantHit || []).length ? `　<span style="color:#a2540a">忌讳命中：${esc(s.cantHit.join("、"))}</span>` : "　连读无撞音"}${(() => {
+      if (!(typeof APP !== "undefined" && APP.dialBlind)) return "";
+      const b = APP.dialBlind([s], ctx.surname || "", dialect);
+      if (!(dialect > 0)) return '　<span class="mini" style="color:#a2540a">方言项已关闭（权重 0），这名的字一个都没查</span>';
+      return `　<span class="mini" style="color:#8b95a6">姓${b.surLen > 1 ? "（" + b.surLen + " 字）" : ""}另有 ${b.unchecked} 字未查（「姓＋名」连读的意思）</span>`;
+    })()}</div>
     <div>音韵路：${chars.map((c, k) => `${esc(c.c)} 字义${esc(c.w)}·音韵${esc(c.y || "—")}(${esc((s.dualHit || [])[k] || "—")})`).join("｜")}</div>
   </div>
 </div>`;
@@ -993,7 +1015,11 @@ q 的影响是<b>等比</b>的：现在这一栏按 ${qNow.toFixed(2)} 算；${q
     h += `<h2>${ctx.compare && list.length > 1 ? "五" : "四"}、这些分数怎么来的</h2><div class="card mini">
   <div><b>1. 喜用不是估算。</b>四柱、旺衰、格局、调候、喜用由 <code>bazi_core</code> 在浏览器里原样计算（调候／格局／旺衰三派仲裁，含从格识别），与命令行同源同值。</div>
   <div><b>2. 81 数理吉凶不做判定、不计分。</b>同一名字换一套笔画口径，五格数就变、吉凶结论跟着翻，说明它不是名字的属性；本工具只把它当书写习惯的副产品。</div>
-  <div><b>3. 粤语方言只扣分、不加分。</b>同音忌讳 −0.5、异调近音 −0.3、名内粤拼重复 −0.3，用来避险，不用来选优。权重由用户调（本次 ${dialect.toFixed(2)}）。<br>${coverTxt()}${surTxt(ctx.surname) ? "<br>" + surTxt(ctx.surname) : ""}</div>
+  <div><b>3. 粤语方言只扣分、不加分。</b>同音忌讳 −0.5、异调近音 −0.3、名内粤拼重复 −0.3，用来避险，不用来选优。权重由用户调（本次 ${dialect.toFixed(2)}）。<br>${coverTxt()}${surTxt(ctx.surname) ? "<br>" + surTxt(ctx.surname) : ""}${(() => {
+      if (!(typeof APP !== "undefined" && APP.blindText)) return "";
+      const t = APP.blindText(list, ctx.surname || "", dialect, true);
+      return t ? "<br><b>这一批到底查了多少：</b>" + t : "";
+    })()}</div>
   <div><b>4. 音韵路只作旁证。</b>中古五音五行与字义五行同值才加 0.10×同值率；全库同值率仅 16.4%，所以绝不用它覆盖字义取值。</div>
   <div><b>5. 顺口度是算出来的，不是感觉。</b>只吃声母／韵母／声调：三音节平仄全交替 +0.16、全同 −0.20；相邻同调 −0.07、上声连读 −0.06（要变调）；字间双声／叠韵各 −0.09、同音节 −0.25；去声收尾 +0.06、上声收尾 −0.05；末字韵母开口（含 a/o/e）+0.08、细音 −0.03；全名鼻音连缀 −0.05。基线 0.60，每条加减都在「逐个看」里列出来。</div>
   <div><b>6. 同名人数只是量级。</b>「同名/年」＝同龄同名约几人（另有「同音族」＝听起来一样，子涵＝梓涵＝紫涵，按音节族求和、不分声调），用 2020 年公安部姓名报告的用字热度 + 百家姓人口占比估，误差约 ±2—3 倍；它只做提醒，不进总分。老名字（张伟、王芳这类）会被低估；「同音/年」按音节族求和，只算名池内的同音字，池外的同音字没算（偏低）。${prov ? `本次按 <b>${prov}</b> 省姓氏集中度调整过（省榜姓氏按省/国占比放大，榜外姓氏按剩余份额统一缩放），省级数据年份与口径见数据文件，量级参考。` : "默认全国口径。"}用字占比分三层：<b>官方字榜</b>（2020／2021 双年 50 字榜，2021 优先、只有 2020 上榜的名次 +10，共 54 字）→ <b>官方名字榜反推</b>（2020／2021 男女 top10 + 2020—2022 名字 top30，共 10 字，上界压在字榜榜尾以下）→ <b>其余按稀缺度估</b>并硬卡 0.08% 上界。全国公开的只有 top50 字榜与 top10／30 名字榜，没有 300+ 字榜，所以这里不铺假精度：查不到证据的字一律按「不会更热」处理。<br><b>分年代双口径（P33）：</b>新生儿榜只描述「这一代怎么起名」，管不到上一代，所以「张伟」「王芳」在旧模型里只有 0.1 人/年。现在把官方<b>全龄</b>数据并列成第二把尺：<b>表6／表8</b>（全国最多的 10 个单字名／双字名，附绝对人数：伟 323.6 万、秀英 216.9 万）直接给「全国同名总人数」；<b>表2</b>（全国姓名前 10）只有名次没有人数，只报「同档约 20—30 万人」；<b>表3</b>（全龄名字 50 字）只说明「整名都是老一代常用字、同龄口径会低估」。反过来，新生儿榜实测（2021 表2／表3：沐宸 22,958 人/年）直接替换模型值——<b>有实测就不用估</b>。两把尺单位不同（人/年 vs 人），本报告并列显示、各自标注口径，<b>不做加权合并</b>。<br><b>同音也分年代（P34）：</b>「同音/年」只在 1,223 字名池内求和，所以「秀英／秀兰」这种上一代的名字，同音会被算成很小；而这些字的读音（英 全龄第 1、秀 第 5、芳 第 20）恰恰是上一代超高频。本轮把全龄 50 字的同音节成员单独列出来，只做提示、<b>不乘系数</b>——两代人不共享同一张字表，硬凑一个中间口径只会两头都不真。<br><b>区间化（P35）：</b>把单点改成区间，但<b>两把尺各开各的、永不拼成一个数</b>。同龄尺（人/年）：走官方实测的（新生儿榜）误差只剩「姓与名独立」这一步，给 ×0.75—1.35；走模型的给 ×0.4—2.5（就是上面说的 ±2—3 倍）。全龄尺（人，不是每年）：官方人数本身是准的，偏低的是「按姓分摊」这一步，所以只向上开 ×1.0—1.35；只有名次没有人数时照抄官方档位 20—30 万人；只知是老一代常用字、没有名字级人数时<b>宁可不给上界</b>——缺数据不等于可以给个宽区间。所以你不会在这里看到「1.3 到 6 万」这种数：单位不同，加不起来。<br><b>同音也开区间（P37）：</b>「同音/年」的已知缺口是名池外的同音字没算（正文早说过「偏低」）。这一轮不再用系数拍，改成用 P32 已有的上界规则补出上界：<b>池外同音字一律按「无证据字的上界 0.08%」计入</b>，加在池内求和之上。于是区间宽度由「这个音节到底缺多少字」自动决定——han 族池内 6／全表 15（缺 9 字，区间 ×1.05），fu 族池内 11／全表 43（缺 32 字，区间 ×34）。上界是<b>规则允许的最大值</b>，不是「我们估计真有这么多」：池外字越多它越宽，这是「缺字」的代价，宁可宽也不假精确。顺带修掉一个前后端不一致的旧 bug：池外常用字（「一」）在浏览器里只拿到 0.0003 的兜底值，Python 侧却是 0.0068（官方字榜第 6 位），同音/年两边差了 20 倍以上；现在两端都先查字榜再兜底。</div>
@@ -1612,5 +1638,5 @@ q 的影响是<b>等比</b>的：现在这一栏按 ${qNow.toFixed(2)} 算；${q
     return { rows: rows, bad: bad };
   }
 
-  global.REPORT = { CSS, body, build, card, praiseFor, link, decode, pack, unpack, voteCode, voteParse, voteTally, SHARE_BASE, esc, whyBlock, probeTable, prevLine, histTable, whyShort, histGroups, fpKey, fpTxt, fpShort, diffLine, diffTxt, diffTxtAt, recBlock, cardWhy, contribs, PART_LB, credBlock, family, famFacts, coverTxt, credLines, credCard, credSnap, credFromSnap };
+  global.REPORT = { CSS, body, build, card, praiseFor, link, decode, pack, unpack, voteCode, voteParse, voteTally, SHARE_BASE, esc, whyBlock, probeTable, prevLine, histTable, whyShort, histGroups, fpKey, fpTxt, fpShort, diffLine, diffTxt, diffTxtAt, recBlock, cardWhy, contribs, PART_LB, credBlock, family, famFacts, coverTxt, credLines, credCard, credSnap, credFromSnap, blindLine };
 })(typeof window !== "undefined" ? window : globalThis);

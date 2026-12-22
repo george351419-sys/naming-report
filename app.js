@@ -370,6 +370,56 @@
       `${Object.keys(SURCANT).join("、")}；不在表里不等于安全。）</span>`;
   }
 
+  /* ---- P94 把「方言没查的那一层」变成可数的 ----
+     为什么：P93 只把「姓＋名连读查不出」写成一句固定文案，用户读完仍不知道「我这批名字」
+     有几个真踩在这层盲区上。P94 把它数出来：方言项实际查了几个字、几个字没查、
+     候选里几个名字本身已经撞音。数字全部现算——不写字面量，换个盘/换个权重自动跟着变。
+     口径（也是报告里那句话的依据）：
+       · 总字数 = 候选数 × 姓字数 + Σ 每名名字字数
+       · 实查 = 权重 > 0 ? Σ 名字字数 : 0（权重 0 时整项关闭，一个字都不查）
+       · 未查 = 总字数 − 实查。权重 > 0 时未查的恰好是「每名的姓」，那正是连读语义所在。 */
+  function dialBlind(list, surname, wd) {
+    const arr = Array.isArray(list) ? list : [];
+    const N = arr.length;
+    const surLen = [...((surname || "").trim())].length;
+    let nameChars = 0, hit = 0;
+    arr.forEach(s => {
+      nameChars += [...(s && s.given ? s.given : "")].length;
+      if (s && (s.cantHit || []).length) hit++;
+    });
+    const total = N * surLen + nameChars;
+    const checked = wd > 0 ? nameChars : 0;
+    return { N: N, surLen: surLen, nameChars: nameChars, total: total,
+             checked: checked, unchecked: total - checked, hit: hit,
+             inTable: !!SURCANT[(surname || "").trim()],
+             rows: (typeof DATA !== "undefined" && DATA.surCantRows) || 0 };
+  }
+  function blindText(list, surname, wd, terse) {
+    const b = dialBlind(list, surname, wd);
+    const sn = (surname || "").trim();
+    if (!b.N) return "";
+    if (!(wd > 0)) {
+      return `方言项已关闭（权重 0）：这 <b>${b.N}</b> 个候选共 <b>${b.total}</b> 个字，` +
+        `<b>一个都没查</b>——包括名里的字和姓。讲粤语的家庭，这一项此时等于没有。`;
+    }
+    /* terse：报告里紧跟在「姓氏本身也有雷」之后，那句已经讲过「只查名里的字、查不出」，
+       再重复一遍就成了绕人。所以报告版只报数。 */
+    let t = (terse ? "" : "方言项只查名里的字：") +
+      `这 <b>${b.N}</b> 个候选共查了 <b>${b.checked}</b> 个字，` +
+      `姓${b.surLen > 1 ? "（" + b.surLen + " 字）" : ""}另有 <b>${b.unchecked}</b> 个字没查` +
+      (terse ? "（就是上面说的连读那一层）。" : "——那是「姓＋名连读」的意思，规则判不了。");
+    t += b.hit > 0
+      ? `这 ${b.N} 个里 <b>${b.hit} 个名字本身已撞忌讳音</b>（已扣分，见候选表「忌音」），` +
+        `其余 ${b.N - b.hit} 个名字本身没问题。`
+      : `这 ${b.N} 个名字本身都没撞单个字的忌讳音。`;
+    t += b.inTable
+      ? `你的姓「${sn}」在 <b>${b.rows}</b> 个有据可查的雷区表内，所以这 <b>${b.N}</b> 个候选` +
+        `<b>全部</b>带着这一层未判风险（一个都没躲过去）。`
+      : `你的姓不在那 <b>${b.rows}</b> 个有据可查的雷区表内，但<b>不在表里不等于安全</b>——` +
+        `这 ${b.N} 个候选同样没人替你念过。`;
+    return t;
+  }
+
   /* ---- P92 方言权重的「后果刻度」 ----
      为什么改：P91 证明这个旋钮唯一可解释的后果就是「撞忌讳音的名字掉几名」，而且可测。
      所以滑杆旁边不再显示一个 0.05 这样的裸数，而是显示它会让名字掉几名。
@@ -1137,6 +1187,6 @@
   global.APP = { generate, generateSingle, scoreOne, scoreOne1, mkCtx, quotaProbe, wuge, sancai: sancaiOf, shapeOf, toneOf, shuli, normWeights, MAP, CH, clash, colloc,
     dupRisk, soundRisk, dupPen, dupLevel, fmtDup, provMult, famOf, euphN, anchorOf, soundAgeOf, ivOf, dupPenIv, soundRiskIv,
     singleIv, Q_BAND, Q_LO, Q_HI, Q_DEFAULT, setSingleQ, getSingleQ, qNoteText,
-    dialEff, dialNoteText, DSENS, W_MAX_DIALECT, SURCANT, surCantNote,
+    dialEff, dialNoteText, DSENS, W_MAX_DIALECT, SURCANT, surCantNote, dialBlind, blindText,
     get Q_SINGLE() { return Q_SINGLE; } };
 })(typeof window !== "undefined" ? window : globalThis);

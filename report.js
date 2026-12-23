@@ -1644,6 +1644,102 @@ q 的影响是<b>等比</b>的：现在这一栏按 ${qNow.toFixed(2)} 算；${q
       '<div class="wn">这三条不是免责声明：它们按「最可能出错」排，第一条最要紧。</div></div>';
   }
 
+  /* ---------- P105：比较卡（A5 一张，能截图发微信、也能打成纸） ----------
+     为什么要有：定稿卡解决「选定之后怎么给家人看」，可真正卡住的是「还没选定、
+     家里正在争」的那一段。那时没人看 0.956 和 0.955，他们争的是「菡要不要」。
+     所以这张卡只做一件事：把同一档里几个名字，在**机器故意不算**的维度上并排摊开，
+     并把「哪几行其实完全一样」也照实说出来——因为「三个一样」本身就是一个答案。 */
+  function tieCard(ctx, i) {
+    if (!APP.tieRows || !ctx || !ctx.list) return "";
+    const R = APP.tieRows(ctx.list, i, {
+      surname: ctx.surname || "",
+      cnCtx: (APP.mkCtx && ctx.prof) ? APP.mkCtx(ctx.surname || "", { favored: ctx.prof.favored, weights: ctx.prof.weights },
+        { mode: "cn", dialect: ctx.dialect, dupW: ctx.dupW || 0 }) : null,
+    });
+    if (R.n < 2) return "";
+    const MAXC = 4;
+    const shown = R.items.slice(0, MAXC);
+    const cut = R.n - shown.length;
+    const esc = esc5r;
+    const idxs = R.items.map((_, k) => k).slice(0, MAXC);
+    const diff = R.rows.filter(r => !r.same && r.label !== "总分").map(r => r.label);
+    const same = R.rows.filter(r => r.same).map(r => r.label);
+    const totalRow = R.rows.find(r => r.label === "总分");
+    const ver = (DATA.meta && DATA.meta.engine) || "";
+    const pyOf = s => (s.py && s.py.length) ? s.py
+      : [...(s.given || "")].map(c => ((APP.MAP || MAP)[c] || {}).p || "").filter(Boolean).join(" ");
+    const head = shown.map(s => `<th><div class="nm">${esc(s.name.replace(ctx.surname || "", ""))}</div>
+      <div class="py">${esc(pyOf(s))}</div></th>`).join("");
+    const bodyRows = R.rows.filter(r => r.label !== "总分" && (!r.same || r.label === "字义五行")).map(r =>
+      `<tr><th class="lb">${esc(r.label)}${r.noScore ? '<span class="ns">不进分</span>' : ""}` +
+      // 五行这一行被强行保留时，必须自己说明「为什么它出现在表里却被算作一样」
+      (r.same && r.label === "字义五行" ? '<span class="ns" style="color:#8b95a6">同组异序</span>' : "") + "</th>" +
+      idxs.map(k => `<td>${r.html[k] || r.short[k]}</td>`).join("") + "</tr>").join("");
+    return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>比较卡 ${esc(ctx.surname || "")}姓</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#eef0f4;font:12.5px/1.65 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:#20242c;
+  display:flex;justify-content:center;padding:10px 0}
+.sheet{background:#fff;width:148mm;min-height:210mm;padding:9mm 9mm 6mm;box-shadow:0 2px 14px rgba(20,30,60,.12)}
+.k{font-size:9px;letter-spacing:.32em;color:#8b95a6}
+h1{font-size:20px;line-height:1.35;margin:2.8mm 0 1.6mm;letter-spacing:.01em}
+.meta{font-size:10px;color:#6b7688}
+.intro{font-size:10.8px;line-height:1.75;margin:3.4mm 0 3mm;padding:2.4mm 3mm;background:#f5f8fe;border-left:2.5px solid #c5d3ee;color:#31405a}
+.intro b{color:#1b3a6b}
+table{width:100%;border-collapse:collapse;table-layout:fixed}
+th,td{padding:1.3mm 1.6mm;border-bottom:1px solid #eceff5;vertical-align:top;text-align:left;font-size:10px;line-height:1.5}
+thead th{background:#fafbfc;border-bottom:1.2px solid #dde3ec;padding-bottom:1.6mm}
+thead th .nm{font-size:14.5px;font-weight:700;letter-spacing:.04em}
+thead th .py{font-size:8.6px;color:#8b95a6;margin-top:.4mm}
+td b{font-size:11px}
+.lb{font-size:9.4px;color:#4a5568;font-weight:600;width:24mm;background:#fcfcfd}
+.ns{display:block;font-size:7.6px;font-weight:400;color:#c07a2a;letter-spacing:.04em}
+.mini{font-size:8.6px;color:#8b95a6}
+tr.tot td{font-variant-numeric:tabular-nums;font-size:11px}
+.totnote{font-size:8.4px;color:#9aa4b4;margin:.8mm 0 0}
+.say{margin-top:4mm;padding-top:2.8mm;border-top:1px dashed #d8dee9;font-size:10.8px;line-height:1.82}
+.say p{margin-bottom:1.8mm}
+.say b{color:#1b3a6b}
+.norec{margin-top:3.2mm;font-size:10.8px;color:#20242c}
+.norec b{letter-spacing:.02em}
+.foot{margin-top:3mm;padding-top:2mm;border-top:1px solid #eceff5;font-size:7.8px;line-height:1.6;color:#9aa4b4}
+.bar{padding:6px 0;text-align:center}
+.bar button{font:inherit;font-size:12px;padding:5px 14px;border:1px solid #c9d6ef;background:#fff;color:#1a4fa0;border-radius:6px;cursor:pointer}
+@media print{body{background:#fff;display:block;padding:0}.bar{display:none}.sheet{box-shadow:none;width:148mm;min-height:auto;padding:8mm 8mm 5mm}
+  h1{font-size:17.5px;margin:2mm 0 1.2mm}.intro{margin:2.4mm 0 2mm;font-size:10px}
+  th,td{padding:1mm 1.4mm;font-size:9.4px}td b{font-size:10.4px}.lb{width:23mm;font-size:9px}
+  .say{margin-top:2.4mm;font-size:9.8px}.foot{margin-top:2.2mm;font-size:7.4px}}
+@page{size:A5;margin:0}
+@media screen and (max-width:600px){.sheet{width:auto;min-height:0}.lb{width:21mm}}
+</style></head><body>
+<div class="bar"><button onclick="window.print()">打印 / 存为 PDF</button></div>
+<div class="sheet">
+  <div class="k">一 张 比 较 卡 · 不 排 名</div>
+  <h1>这 ${R.n} 个名字怎么挑</h1>
+  <div class="meta">${esc(ctx.surname || "")}姓　·　${esc(ctx.birth || "")}　·　第 ${R.rank} 名这一档　·　同档 ${R.n} 个</div>
+  <div class="intro">这几个名字<b>分数差不到 ${APP.TIE_BAND}</b>——机器分不出高下，所以这页不再比总分。
+    下面只摆机器<b>故意不算</b>的那几项：它们没有权重，也<b>不该有</b>。</div>
+  <table>
+    <thead><tr><th class="lb">比什么</th>${head}</tr></thead>
+    <tbody>
+      <tr class="tot"><th class="lb">分数<div class="mini">仅供参考</div></th>${idxs.map(k => `<td>${totalRow ? totalRow.short[k] : "—"}</td>`).join("")}</tr>
+      ${bodyRows}
+    </tbody>
+  </table>
+  <div class="totnote">分数这一行请直接跳过：同档内的先后没有意义。</div>
+  <div class="say">
+    <p><b>真正分出差别的</b>：${diff.length ? diff.join("、") : "没有——这几个名字在下面这些维度上全都一样，差别只在字形和读音的喜好"}。</p>
+    <p><b>完全一样的</b>：${same.length ? same.join("、") : "无"}${same.length ? "——这几行并排看是一模一样的，别在里面找区别。" : "。"}
+      <span class="mini">同名量级、连读、粤语、已知坑这四项<b>终生不进总分</b>，表里标「不进分」。</span></p>
+  </div>
+  <div class="norec"><b>这张纸没有推荐。</b>它只把差别摊开，选哪个是你们的事。</div>
+  ${cut > 0 ? `<div class="foot">这一档共 ${R.n} 个名字，卡上只排了前 ${MAXC} 个（顺序无意义）；其余在生成页里点「并列N·比一比」看。</div>` : ""}
+  <div class="foot">引擎 ${esc(ver)}　·　分差 &lt; ${APP.TIE_BAND} 视为同一档、共享名次　·　同名量级、连读、粤语、已知坑这四项终生不进总分　·　机器能给的到此为止。</div>
+</div></body></html>`;
+  }
+  const esc5r = x => String(x == null ? "" : x).replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
+
   function family(ctx, ids) {
     var list = (ctx && ctx.list) || [];
     var pickIds = (ids && ids.length >= 2) ? ids : [0, 1];
@@ -1834,5 +1930,5 @@ q 的影响是<b>等比</b>的：现在这一栏按 ${qNow.toFixed(2)} 算；${q
     return { rows: rows, bad: bad };
   }
 
-  global.REPORT = { CSS, body, build, card, praiseFor, link, decode, pack, unpack, voteCode, voteParse, voteTally, SHARE_BASE, esc, whyBlock, probeTable, prevLine, histTable, whyShort, histGroups, fpKey, fpTxt, fpShort, diffLine, diffTxt, diffTxtAt, recBlock, cardWhy, contribs, PART_LB, credBlock, family, famFacts, coverTxt, credLines, credCard, credSnap, credFromSnap, blindLine, tabooLine, xiyongBlock, wxBasis, WX_LU };
+  global.REPORT = { CSS, body, build, card, praiseFor, link, decode, pack, unpack, voteCode, voteParse, voteTally, SHARE_BASE, esc, whyBlock, probeTable, prevLine, histTable, whyShort, histGroups, fpKey, fpTxt, fpShort, diffLine, diffTxt, diffTxtAt, recBlock, cardWhy, contribs, PART_LB, credBlock, family, famFacts, tieCard, coverTxt, credLines, credCard, credSnap, credFromSnap, blindLine, tabooLine, xiyongBlock, wxBasis, WX_LU };
 })(typeof window !== "undefined" ? window : globalThis);

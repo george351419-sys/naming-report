@@ -321,32 +321,33 @@
      那决定权就该交给**总分故意不算**的那些维度：同名量级、粤语撞音、已知坑、
      顺口明细、字义依据强度、以及「换个笔画口径它还稳不稳」。
      这一步不加任何新算法、不产生新分数——只把已有字段按「档内两三个名字怎么挑」重新排。 */
-  function tieCompare(list, i, o) {
+  /* ---------- P104/P105：档内比较的数据层 ----------
+     一处算、两处用：宽表（生成页）与比较卡（A5 一张）必须同源。
+     否则「屏幕上说三个一样、纸卡上却有差别」这种自相矛盾一定会出现——
+     这也是 P105 把 P104 拆成 tieRows + 两个渲染器的唯一理由。 */
+  function tieRows(list, i, o) {
     o = o || {};
-    const _e = x => String(x == null ? "" : x).replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
     const ti = tieIndex(list);
     const rank = ti[i].rank;
     const idx = [];
     for (let k = 0; k < ti.length; k++) if (ti[k].rank === rank) idx.push(k);
     const items = idx.map(k => list[k]);
-    if (items.length < 2) return "";
     const sur = o.surname || "";
+    const R = { rank: rank, n: items.length, items: items, rows: [], same: 0, all: 0, cn: !!o.cnCtx };
+    if (items.length < 2) return R;
     const fmtD = iv => {                      // 档内比较用两位小数：这里要让人看见「宽窄」，不是看见「约」
       if (!iv) return "—";
       const y = iv.year || [0, 0];
       return (+y[0]).toFixed(2) + "—" + (+y[1]).toFixed(2);
     };
-    const stat = { same: 0, all: 0 };
-    /* 全档同值要标出来：三格一样还摆成三行，读者会自己脑补差别 */
     const strip = h => String(h).replace(/<[^>]*>/g, "").replace(/／/g, "|").trim();
-    const row = (label, note, fn) => {
-      const vals = items.map(fn);
-      const same = vals.every(v => strip(v) === strip(vals[0]));
-      stat.all++; if (same) stat.same++;
-      return `<tr><th style="text-align:left;font-weight:600;color:#6b7688;background:#fafbfc;white-space:nowrap">${label}` +
-        (same ? `<span class="mini" style="font-weight:400;color:#b3bcc9">（${items.length} 个一样）</span>` : "") +
-        (note ? `<div style="font-weight:400;font-size:11px;color:#8b95a6">${note}</div>` : "") + "</th>" +
-        vals.map(v => `<td>${v}</td>`).join("") + "</tr>";
+    const push = (label, note, noScore, fn, sfn, kfn) => {
+      const html = items.map(fn), short = items.map((s, k) => (sfn ? sfn(s, k) : strip(html[k])));
+      // same 默认按显示文本比；五行这种「同一组、只是顺序不同」的要自带 key，否则会被当成有差别
+      const keys = kfn ? items.map(kfn) : html.map(strip);
+      const same = keys.every(v => v === keys[0]);
+      R.all++; if (same) R.same++;
+      R.rows.push({ label: label, note: note, noScore: !!noScore, html: html, short: short, same: same });
     };
     /* 粤拼去声调后的韵尾：这是听觉上的收口，不是打分项 */
     const _tail = j => {
@@ -355,60 +356,105 @@
       const m = t.slice(-1);
       return /[aeiouy]$/.test(m) ? m : (t.slice(-1) || "");
     };
-    const head = `<tr><th style="text-align:left;background:#fafbfc;color:#6b7688">比什么</th>` +
-      items.map(s => `<th style="background:#fafbfc"><b style="font-size:14px">${_e(s.name)}</b></th>`).join("") + "</tr>";
+    R.tail = _tail;
 
-    const rows = [];
-    rows.push(row("总分", "同档内差 &lt;" + TIE_BAND + "，<b>无意义</b>", s => `<span style="font-variant-numeric:tabular-nums">${s.total.toFixed(3)}</span>`));
-    rows.push(row("字义五行", "打分地基；「无定向」＝判不了，不是判定了", s => {
+    push("总分", "同档内差 <" + TIE_BAND + "，<b>无意义</b>", false,
+      s => `<span style="font-variant-numeric:tabular-nums">${s.total.toFixed(3)}</span>`,
+      s => s.total.toFixed(3));
+    push("字义五行", "打分地基；同一组五行只是顺序不同，算<b>一样</b>（「无定向」＝判不了，不是判定了）", false, s => {
       const cs = [...(s.given || "")].map(c => MAP[c] || {});
-      return cs.map(c => c.w === "无定向" ? '<span style="color:#8b95a6">无定向</span>' : _e(c.w)).join("／");
-    }));
-    rows.push(row("喜用契合", "这一项已算进总分，摆出来是让人看见它有多接近", s => {
+      return cs.map(c => c.w === "无定向" ? '<span style="color:#8b95a6">无定向</span>' : esc5(c.w)).join("／");
+    }, s => [...(s.given || "")].map(c => (MAP[c] || {}).w || "—").join("/"),
+    s => [...(s.given || "")].map(c => (MAP[c] || {}).w || "—").sort().join("+"));
+    push("喜用契合", "这一项已算进总分，摆出来是让人看见它有多接近", false, s => {
       const p = s.parts || {};
       return `契合 <b>${(+p.element || 0).toFixed(2)}</b><br><span class="mini">覆盖 ${(+p.coverage || 0).toFixed(2)}</span>`;
-    }));
-    rows.push(row("同名/年", "<b>不参与打分</b>（每千人·两位小数，别处取一位；这里要看宽窄）", s => fmtD(ivOf(s, sur))));
-    rows.push(row("顺口", "已计入，但明细能看出是「哪一条在撑分」", s => {
+    }, s => {
+      const p = s.parts || {};
+      return (+p.element || 0).toFixed(2) + " · 覆盖 " + (+p.coverage || 0).toFixed(2);
+    });
+    push("同名/年", "<b>不参与打分</b>（每千人·两位小数，别处取一位；这里要看宽窄）", true,
+      s => fmtD(ivOf(s, sur)), s => fmtD(ivOf(s, sur)));
+    push("顺口", "已计入，但明细能看出是「哪一条在撑分」", false, s => {
       const eu = s.euph || {};
       const notes = (eu.notes || []).slice(0, 2).join("；");
-      return `<b>${(+eu.score || 0).toFixed(2)}</b><br><span class="mini">${_e(notes || "无特别加减")}</span>`;
-    }));
-    rows.push(row("连读", "<b>不参与打分</b>，只提示", s => (s.cl && s.cl.length) ? `<span style="color:#a2540a">${_e(s.cl.join("；"))}</span>` : '<span class="mini">无</span>'));
-    rows.push(row("粤语", "<b>不参与打分</b>（权重为 0 时整项不查）", s => {
+      return `<b>${(+eu.score || 0).toFixed(2)}</b><br><span class="mini">${esc5(notes || "无特别加减")}</span>`;
+    }, s => {
+      const eu = s.euph || {};
+      const n0 = (eu.notes || [])[0] || "无特别加减";
+      return (+eu.score || 0).toFixed(2) + "（" + n0.replace(/^[+−-][0-9.]+ ?/, "") + "）";
+    });
+    push("连读", "<b>不参与打分</b>，只提示", true,
+      s => (s.cl && s.cl.length) ? `<span style="color:#a2540a">${esc5(s.cl.join("；"))}</span>` : '<span class="mini">无</span>',
+      s => (s.cl && s.cl.length) ? s.cl.join("；") : "无");
+    push("粤语", "<b>不参与打分</b>（权重为 0 时整项不查）", true, s => {
       const c = (s.cant || []).join("／") || "—";
-      const hit = (s.cantHit || []).length ? `<br><span style="color:#a2540a">忌讳命中：${_e(s.cantHit.join("、"))}</span>` : "";
+      const hit = (s.cantHit || []).length ? `<br><span style="color:#a2540a">忌讳命中：${esc5(s.cantHit.join("、"))}</span>` : "";
       const cs = (s.cant || []).filter(Boolean);
       const same = cs.length === 2 && _tail(cs[0]) === _tail(cs[1])
         ? `<br><span class="mini" style="color:#3145a5">两字同收 -${_tail(cs[0])}</span>` : "";
-      return _e(c) + hit + same;
-    }));
-    rows.push(row("已知坑", "<b>不参与打分</b>（判不了就不假装判得了）", s => {
+      return esc5(c) + hit + same;
+    }, s => {
+      const c = (s.cant || []).join("/") || "—";
+      const cs = (s.cant || []).filter(Boolean);
+      const tail = (cs.length === 2 && _tail(cs[0]) === _tail(cs[1])) ? " · 同收 -" + _tail(cs[0]) : "";
+      const hit = (s.cantHit || []).length ? " · 忌音 " + s.cantHit.join("、") : "";
+      return c + tail + hit;
+    });
+    push("已知坑", "<b>不参与打分</b>（判不了就不假装判得了）", true, s => {
       const p = (typeof knownPit === "function") ? knownPit(sur, s.given || "") : "";
-      return p ? `<span style="color:#a2540a">${_e(p.word || p.key || "有")}</span>` : '<span class="mini">无记录</span>';
-    }));
-    rows.push(row("依据强度", "字义依据的置信档，A 到 D", s => {
+      return p ? `<span style="color:#a2540a">${esc5(p.word || p.key || "有")}</span>` : '<span class="mini">无记录</span>';
+    }, s => {
+      const p = (typeof knownPit === "function") ? knownPit(sur, s.given || "") : "";
+      return p ? (p.word || p.key || "有") : "无记录";
+    });
+    push("依据强度", "字义依据的置信档，A 到 D", false, s => {
       const cs = [...(s.given || "")].map(c => (MAP[c] || {}).g || "—");
-      return cs.map(g => `<span class="mini">${_e(g)}</span>`).join("／");
-    }));
+      return cs.map(g => `<span class="mini">${esc5(g)}</span>`).join("／");
+    }, s => [...(s.given || "")].map(c => (MAP[c] || {}).g || "—").join("/"));
     if (o.cnCtx && typeof scoreOne === "function") {
-      rows.push(row("换简体口径", "P102 实测：主榜一半名字换口径分数不变，但名次会动", s => {
+      const _cn = {};
+      items.forEach((s, k) => {
         const a = MAP[(s.given || "")[0]], b = MAP[(s.given || "")[1]];
-        if (!a || !b) return "—";
-        const r2 = scoreOne(sur, a, b, o.cnCtx);
+        _cn[k] = (a && b) ? scoreOne(sur, a, b, o.cnCtx) : null;
+      });
+      push("换简体口径", "P102 实测：主榜一半名字换口径分数不变，但名次会动", false, (s, k) => {
+        const r2 = _cn[k];
+        if (!r2) return "—";
         const dt = r2.total - s.total;
         const arrow = Math.abs(dt) < TIE_BAND ? '<span class="mini">不变</span>'
           : `<b style="color:${dt > 0 ? "#1a7f37" : "#a2540a"}">${dt > 0 ? "+" : ""}${dt.toFixed(3)}</b>`;
         return `<span style="font-variant-numeric:tabular-nums">${r2.total.toFixed(3)}</span> ${arrow}`;
-      }));
+      }, (s, k) => {
+        const r2 = _cn[k];
+        if (!r2) return "—";
+        const dt = r2.total - s.total;
+        return r2.total.toFixed(3) + "（" + (Math.abs(dt) < TIE_BAND ? "不变" : (dt > 0 ? "+" : "") + dt.toFixed(3)) + "）";
+      });
     }
+    return R;
+  }
+  const esc5 = x => String(x == null ? "" : x).replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
+
+  function tieCompare(list, i, o) {
+    o = o || {};
+    const R = tieRows(list, i, o);
+    if (R.n < 2) return "";
+    const items = R.items;
+    const head = `<tr><th style="text-align:left;background:#fafbfc;color:#6b7688">比什么</th>` +
+      items.map(s => `<th style="background:#fafbfc"><b style="font-size:14px">${esc5(s.name)}</b></th>`).join("") + "</tr>";
+    const rows = R.rows.map(r =>
+      `<tr><th style="text-align:left;font-weight:600;color:#6b7688;background:#fafbfc;white-space:nowrap">${r.label}` +
+      (r.same ? `<span class="mini" style="font-weight:400;color:#b3bcc9">（${R.n} 个一样）</span>` : "") +
+      (r.note ? `<div style="font-weight:400;font-size:11px;color:#8b95a6">${r.note}</div>` : "") + "</th>" +
+      r.html.map(v => `<td>${v}</td>`).join("") + "</tr>");
     return `<div class="tiebox" style="margin:8px 0 4px;border:1px solid #dfe6f2;border-radius:8px;overflow:hidden">` +
       `<div class="mini" style="padding:6px 10px;background:#f4f7fd;color:#3145a5">` +
-      `第 <b>${rank}</b> 名这一档共 <b>${items.length}</b> 个名字，总分差 &lt; ${TIE_BAND} 分不出高下——下面只摆<b>总分故意不算</b>的那些维度。</div>` +
+      `第 <b>${R.rank}</b> 名这一档共 <b>${R.n}</b> 个名字，总分差 &lt; ${TIE_BAND} 分不出高下——下面只摆<b>总分故意不算</b>的那些维度。</div>` +
       `<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12.5px">` +
       `<thead>${head}</thead><tbody>${rows.join("")}</tbody></table></div>` +
-      `<div class="mini" style="padding:6px 10px;color:#8b95a6">上面 <b>${stat.all}</b> 行里，` +
-      `<b>${stat.same}</b> 行全档同值（已标「${items.length} 个一样」）——这几个人在能解释的维度上基本等价，` +
+      `<div class="mini" style="padding:6px 10px;color:#8b95a6">上面 <b>${R.all}</b> 行里，` +
+      `<b>${R.same}</b> 行全档同值（已标「${R.n} 个一样」）——这几个人在能解释的维度上基本等价，` +
       `剩下的差别只在读音、方言收口和换口径后稳不稳。标「不参与打分」的几项，是这一档里唯一能真正分出差别的东西；` +
       `「总分」那一行请直接忽略。<b>最后决定还是你们的</b>——这些维度没有权重，也不该有。</div></div>`;
   }
@@ -1426,7 +1472,7 @@
   }
 
   global.APP = { generate, generateSingle, scoreOne, scoreOne1, mkCtx, quotaProbe, wuge, sancai: sancaiOf, shapeOf, toneOf, shuli, normWeights, MAP, CH, clash, colloc,
-    dupRisk, soundRisk, dupPen, dupLevel, fmtDup, provMult, famOf, euphN, tieIndex, tieNote, tieCompare, TIE_BAND, anchorOf, soundAgeOf, ivOf, dupPenIv, soundRiskIv,
+    dupRisk, soundRisk, dupPen, dupLevel, fmtDup, provMult, famOf, euphN, tieIndex, tieNote, tieCompare, tieRows, TIE_BAND, anchorOf, soundAgeOf, ivOf, dupPenIv, soundRiskIv,
     singleIv, Q_BAND, Q_LO, Q_HI, Q_DEFAULT, setSingleQ, getSingleQ, qNoteText,
     dialectHit, tabooReach, tabooDetail, dialEff, dialNoteText, DSENS, W_MAX_DIALECT, SURCANT, surCantNote, dialBlind, blindText,
     knownPit, pitCount,

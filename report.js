@@ -1679,17 +1679,19 @@ q 的影响是<b>等比</b>的：现在这一栏按 ${qNow.toFixed(2)} 算；${q
         if (m) dtAbs = Math.abs(parseFloat(m[1].replace("−", "-")));
         else if (t.indexOf("不变") >= 0) dtAbs = 0;
       }
-      const iv = ivOf(s, ctx.surname || "");
+      // 必须与卡上「同名/年」那一行同源（tieRows 用的是 APP.ivOf）；
+      // 用 REPORT 自己的 ivOf 会因为优先吃 s.iv 而给出另一套区间，导致纸上说「一样」、码里却「有差别」
+      const iv = (global.APP && global.APP.ivOfName) ? global.APP.ivOfName(s, ctx.surname || "") : ivOf(s, ctx.surname || "");
       const y = iv && iv.year ? iv.year : null;
       return {
         n: s.name.replace(ctx.surname || "", ""),
         // 「好写好认」按**简体笔画**（孩子日常写字看的就是它），与五格的康熙口径不是一回事
         st: [...(s.given || "")].reduce((a, c) => a + (+((MAPo[c] || {}).cn) || 0), 0),
         stK: [...(s.given || "")].reduce((a, c) => a + (+((MAPo[c] || {}).kx) || 0), 0),
-        ph: +(((s.euph || {}).score) || 0),
+        ph: Math.round((+(((s.euph || {}).score) || 0)) * 1000) / 1000,
         cant: (s.cantHit || []).length * 2 + (sameTail ? 1 : 0),   // 越小越好：忌音最重，同收次之
         cn: dtAbs,
-        dup: y ? (y[0] + y[1]) / 2 : null,
+        dup: y ? Math.round((y[0] + y[1]) / 2 * 1000) / 1000 : null,   // 三位小数就够：短码要短
         cl: (s.cl || []).length,
         pit: (typeof knownPit === "function" && knownPit(ctx.surname || "", s.given || "")) ? 1 : 0,
         g: Math.min.apply(null, gs.length ? gs.map(x => (GAD[x] == null ? 0 : GAD[x])) : [0]),
@@ -1706,7 +1708,9 @@ q 的影响是<b>等比</b>的：现在这一栏按 ${qNow.toFixed(2)} 算；${q
     };
     const pickBoxes = [];
     R.rows.forEach(r => {
-      if (r.same || r.label === "总分" || !HUMAN[r.label]) return;
+      // 只勾「参与打分」的行。同名/年（noScore）这类是给人看的参考数，
+      // 勾了也不会改任何东西——给出一个勾了没用的选项，比不给更糟。
+      if (r.same || r.noScore || r.label === "总分" || !HUMAN[r.label]) return;
       const t = { k_ph: "念着顺", k_cant: "粤语不撞耳", k_cn: "换个算法也稳", k_dup: "不重名",
         k_cl: "连读不别扭", k_pit: "没有已知的坑", k_g: "字义有据", k_el: "合五行" }[HUMAN[r.label]];
       pickBoxes.push({ k: HUMAN[r.label], t: t });
@@ -1770,6 +1774,7 @@ tr.tot td{font-variant-numeric:tabular-nums;font-size:11px}
   .say{margin-top:2mm;font-size:9.2px;line-height:1.62;padding-top:1.6mm}.say p{margin-bottom:.6mm}
   .norec{margin-top:1.8mm;font-size:9.4px}.foot{margin-top:1.8mm;padding-top:1.4mm;font-size:7px;line-height:1.45}
   .pick{margin-top:2mm;padding-top:1.6mm}.pick .st{font-size:8.4px;margin-bottom:1mm;display:inline}
+  #tieSend,#tieCodeBox{display:none!important}
   .boxes{gap:1.6mm;display:inline-flex;margin-left:2mm}.boxes label{font-size:8.2px;padding:.8mm 1.6mm}
   #out{font-size:8.2px;line-height:1.45;min-height:3mm;margin-top:1.2mm}
   /* 打印时结论并成一段：勾满态原来 4 条各占一行，实测会把 19 份卡顶到第 2 页 */
@@ -1803,127 +1808,51 @@ tr.tot td{font-variant-numeric:tabular-nums;font-size:11px}
     <div class="boxes">${pickBoxes.map(p => `<label><input type="checkbox" data-k="${p.k}">${esc(p.t)}</label>`).join("")}</div>
     <div class="mini" style="margin-top:1.2mm">只列这一档<b>真能分出差别</b>的几条——在这几个名字上，其余维度本来就一样，勾了也只会得到「分不出来」。</div>
     <div id="out"><p class="hint">还没勾：那就先念三遍，看哪个顺嘴。</p></div>
+    <div style="margin-top:2mm"><button id="tieSend" style="font:inherit;font-size:9.6px;padding:1.4mm 3mm;border:1px solid #c9d6ef;border-radius:5px;background:#fff;color:#1a4fa0;cursor:pointer">发给对方（生成短码）</button>
+      <span class="mini" style="margin-left:2mm">对方打开只读页贴进码，能看到同一段话、再勾一次对照</span></div>
+    <div id="tieCodeBox" style="display:none;margin-top:2mm">
+      <textarea id="tieCodeVal" readonly style="width:100%;height:15mm;font:8.6px ui-monospace,Menlo,monospace;border:1px solid #dfe6f2;border-radius:4px;padding:1.4mm;resize:none;color:#31405a"></textarea>
+      <div style="display:flex;gap:2mm;align-items:center;margin-top:1mm">
+        <button id="tieCodeCopy" style="font:inherit;font-size:9px;padding:1mm 2.6mm;border:1px solid #c9d6ef;border-radius:4px;background:#fff;color:#1a4fa0;cursor:pointer">复制</button>
+        <span class="mini" id="tieCodeHint"></span>
+      </div>
+    </div>
   </div>
   <div class="norec"><b>这张纸没有推荐。</b>它只把差别摊开，选哪个是你们的事。</div>
   ${cut > 0 ? `<div class="foot">这一档共 ${R.n} 个名字，卡上只排了前 ${MAXC} 个（顺序无意义）；其余在生成页里点「并列N·比一比」看。</div>` : ""}
   <div class="foot">引擎 ${esc(ver)}　·　分差 &lt; ${APP.TIE_BAND} 视为同一档、共享名次　·　同名量级、连读、粤语、已知坑这四项终生不进总分　·　机器能给的到此为止。</div>
 </div>
 <script>
+${APP.tieSrc()}
 (function(){
   var M = ${JSON.stringify(meta)};
-  var N = M.length, CN = ["", "", "两个", "三个", "四个", "五个"];
+  var CTX = ${JSON.stringify({ s: ctx.surname || "", d: ctx.birth || "", r: R.rank, n: R.n, v: ver })};
   var boxes = [].slice.call(document.querySelectorAll("input[data-k]"));
   var out = document.getElementById("out");
   if (!out) return;
-  var nm = function(v){ return "<b>" + v.n + "</b>"; };
-  var ns = function(arr){ return arr.map(nm).join("、"); };
-  /* 每个维度：谁是「最好」的、以及一句人话说清好在哪 */
-  var DIM = {
-    k_st: function(){
-      var mn = Math.min.apply(null, M.map(function(m){ return m.st; }));
-      var w = M.filter(function(m){ return m.st === mn; });
-      if (w.length === N) return null;
-      return [w, "简体笔画最少（" + mn + " 画；其余 " + M.filter(function(m){return m.st!==mn;}).map(function(m){return m.st;}).join("、") + " 画）。只数笔画，不含生僻字判断"];
-    },
-    k_ph: function(){
-      var mx = Math.max.apply(null, M.map(function(m){ return m.ph; }));
-      var w = M.filter(function(m){ return m.ph === mx; });
-      if (w.length === N) return null;
-      return [w, "最高 " + mx.toFixed(2) + "（其余 " + M.filter(function(m){return m.ph!==mx;}).map(function(m){return m.ph.toFixed(2);}).join("、") + "）"];
-    },
-    k_cant: function(){
-      var mn = Math.min.apply(null, M.map(function(m){ return m.cant; }));
-      if (mn === 2) return [null, "几个都有粤语忌讳命中，这一条分不出来（只能自己听）"];
-      var w = M.filter(function(m){ return m.cant === mn; });
-      if (w.length === N) return null;
-      return [w, mn === 0 ? "粤拼上最干净（没有忌音、也没有两字同收）" : "粤语上最不撞耳（另几个一个字有同收或忌音）"];
-    },
-    k_cn: function(){
-      var vals = M.map(function(m){ return m.cn == null ? 999 : m.cn; });
-      var mn = Math.min.apply(null, vals);
-      if (mn === 999) return [null, "这一档拿不到换口径的数，这一条不下结论"];
-      var w = M.filter(function(m, i){ return vals[i] === mn; });
-      if (w.length === N) return null;
-      return [w, mn === 0 ? "换成简体笔画那一套算法，分数一分不动（最稳）" : "换成简体笔画口径后动得最少（" + mn.toFixed(3) + "）"];
-    },
-    k_dup: function(){
-      var vs = M.filter(function(m){ return m.dup != null; });
-      if (vs.length < N) return [null, "同名量缺一侧数据，这一条不下结论"];
-      var mn = Math.min.apply(null, M.map(function(m){ return m.dup; }));
-      var w = M.filter(function(m){ return m.dup === mn; });
-      if (w.length === N) return null;
-      return [w, "同名最少（区间中点 " + mn.toFixed(2) + "，其余 " + M.filter(function(m){return m.dup!==mn;}).map(function(m){return m.dup.toFixed(2);}).join("、") + "）"];
-    },
-    k_cl: function(){
-      var mn = Math.min.apply(null, M.map(function(m){ return m.cl; }));
-      var w = M.filter(function(m){ return m.cl === mn; });
-      if (w.length === N) return null;
-      return [w, mn === 0 ? "没有连读上的别扭" : "连读提示最少"];
-    },
-    k_pit: function(){
-      var mn = Math.min.apply(null, M.map(function(m){ return m.pit; }));
-      var w = M.filter(function(m){ return m.pit === mn; });
-      if (w.length === N) return null;
-      return [w, mn === 0 ? "没有记录在案的坑" : "记录在案的坑最少"];
-    },
-    k_g: function(){
-      var mx = Math.max.apply(null, M.map(function(m){ return m.g; }));
-      var w = M.filter(function(m){ return m.g === mx; });
-      if (w.length === N) return null;
-      return [w, "字义依据最硬（" + ["D","C","B","A"][mx] + " 档）"];
-    },
-    k_el: function(){
-      var mx = Math.max.apply(null, M.map(function(m){ return m.el; }));
-      var w = M.filter(function(m){ return m.el === mx; });
-      if (w.length === N) return null;
-      return [w, "贴喜用最紧（" + mx.toFixed(2) + "）"];
-    }
-  };
-  var LB = { k_st: "好写好认", k_ph: "念着顺", k_cant: "粤语不撞耳", k_cn: "换个算法也稳",
-    k_dup: "不重名", k_cl: "连读不别扭", k_pit: "没有已知的坑", k_g: "字义有据", k_el: "合五行" };
-  function run(){
-    var on = boxes.filter(function(b){ return b.checked; }).map(function(b){ return b.getAttribute("data-k"); });
-    if (!on.length) { out.innerHTML = '<p class="hint">还没勾：那就先念三遍，看哪个顺嘴。</p>'; return; }
-    var win = {}, lines = "", ties = 0, picks = [];
-    M.forEach(function(m){ win[m.n] = 0; });
-    on.forEach(function(k){
-      if (!DIM[k]) return;
-      var r = DIM[k]();
-      if (!r) { lines += "<p>· <b>" + LB[k] + "</b>：" + CN[N] + "一样，这一条分不出来。</p>"; ties++; return; }
-      if (!r[0]) { lines += "<p>· <b>" + LB[k] + "</b>：" + r[1] + "。</p>"; ties++; return; }
-      r[0].forEach(function(m){ win[m.n]++; });
-      picks.push({ lb: LB[k], w: r[0].map(function(m){ return m.n; }) });
-      var rest = M.filter(function(m){ return r[0].indexOf(m) < 0; }).map(function(m){ return m.n; });
-      lines += "<p>· <b>" + LB[k] + "</b>：" + ns(r[0]) + (r[0].length > 1 ? " 并列" : "") + " —— " + r[1] +
-        (rest.length ? "；" + rest.join("、") + " 在这条上不占优" : "") + "。</p>";
-    });
-    var mx = Math.max.apply(null, M.map(function(m){ return win[m.n]; }));
-    var top = M.filter(function(m){ return win[m.n] === mx; }).map(function(m){ return m.n; });
-    var html = lines;
-    if (mx === 0) {
-      html += "<p>你勾的这几条，没有一条把名字分开——那就回到表里看那几行真差别，或者干脆按眼缘。</p>";
-    } else if (top.length === M.length) {
-      // 打平有两种：一种是谁都没赢（上面已处理），一种是**各有各的赢**——后者的信息量很大，
-      // 不能压成一句「打平」。要把「谁赢哪条」摆出来，否则等于把最有用的那句删了。
-      if (picks.length >= 2) {
-        html += "<p>没有哪个名字全占："
-          + picks.map(function(p){ return "「" + p.lb + "」" + p.w.join("、"); }).join("；")
-          + "。<b>这不是打平，是各有各的好</b>——挑哪个，就看这里面哪个是你们最不能失去的。</p>";
-      } else {
-        html += "<p>打平：" + CN[N] + "各占 " + mx + " 条。你勾的这几条没能把它们分开，得换一条更在意的。</p>";
-      }
-    } else if (top.length > 1) {
-      html += "<p>" + top.join("、") + " 各占 " + mx + " 条，其余少——<b>不是谁更好，是你勾的这几条它们更贴</b>。</p>";
-    } else {
-      html += "<p>你勾的这几条里，<b>" + top[0] + "</b> 占 " + mx + " 条、其余 "
-        + M.filter(function(m){ return m.n !== top[0]; }).map(function(m){ return m.n + " 占 " + win[m.n] + " 条"; }).join("、")
-        + "。</p>";
-    }
-    if (ties > 0) html += '<p class="hint">标了「分不出来」的那几条，是这一档里本来就没有差别——别在那儿找区别。</p>';
-    html += '<p class="hint"><b>占得多，不等于更好。</b>这只是把你勾的几条摊开；表里那几行的代价还在，得一起看。选哪个还是你们的事。</p>';
-    out.innerHTML = html;
-  }
+  function on() { return boxes.filter(function(b){ return b.checked; }).map(function(b){ return b.getAttribute("data-k"); }); }
+  function run(){ out.innerHTML = tieSay(M, on()); }
   boxes.forEach(function(b){ b.addEventListener("change", run); });
+  var send = document.getElementById("tieSend");
+  if (!send) return;
+  send.onclick = function(){
+    var k = on();
+    if (!k.length) { alert("先勾至少一条，再发出去——一条都没勾，对方那边算出来的只是一句「还没勾」。"); return; }
+    var code = tieCode({ s: CTX.s, d: CTX.d, r: CTX.r, n: CTX.n, t: M, k: k, v: CTX.v });
+    var box = document.getElementById("tieCodeBox");
+    box.style.display = "block";
+    document.getElementById("tieCodeVal").value = code;
+    document.getElementById("tieCodeHint").textContent =
+      "这串码里只有这几个名字的几项数值，和你们勾的 " + k.length + " 条；没有分数、没有报告。对方打开只读页贴进去，就能看到同一段话。";
+  };
+  var copy = document.getElementById("tieCodeCopy");
+  if (copy) copy.onclick = function(){
+    var inp = document.getElementById("tieCodeVal");
+    inp.select();
+    try { navigator.clipboard.writeText(inp.value); copy.textContent = "已复制"; }
+    catch (e) { document.execCommand("copy"); copy.textContent = "已复制"; }
+    setTimeout(function(){ copy.textContent = "复制"; }, 1600);
+  };
 })();
 </script></body></html>`;
   }

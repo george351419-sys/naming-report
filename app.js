@@ -321,10 +321,160 @@
      那决定权就该交给**总分故意不算**的那些维度：同名量级、粤语撞音、已知坑、
      顺口明细、字义依据强度、以及「换个笔画口径它还稳不稳」。
      这一步不加任何新算法、不产生新分数——只把已有字段按「档内两三个名字怎么挑」重新排。 */
+  /* 名字层的同名区间：优先用生成时算好的 s.iv（它才带名字之间的差别）；
+     没有才回退 ivOf（姓氏+年龄段的基准，三个名字常常一模一样）。
+     P107 才发现：tieRows 一直用的是后者，于是卡上「同名/年」永远三格相同——
+     一行永远相同的行摆在表里，比没有这一行更糟。 */
+  function ivOfName(s, sur) {
+    if (s && s.iv && s.iv.year) return s.iv;
+    return ivOf(s, sur);
+  }
+
   /* ---------- P104/P105：档内比较的数据层 ----------
      一处算、两处用：宽表（生成页）与比较卡（A5 一张）必须同源。
      否则「屏幕上说三个一样、纸卡上却有差别」这种自相矛盾一定会出现——
      这也是 P105 把 P104 拆成 tieRows + 两个渲染器的唯一理由。 */
+  /* ---------- P107：勾选结论要能被带走 ----------
+     尴尬很具体：爸妈在卡上勾了几条、得出一段结论，但那句话只活在那个浏览器窗口里。
+     所以两件事：
+       ① tieSay(M, on) 把「勾哪几条 → 一段话」抽成**一个纯函数**，比较卡和只读页共用同一份源码
+          （经 APP.tieSaySrc 内联），否则「同一组勾选在两个地方得出两种话」一定会发生；
+       ② tieCode/tieParse 用 NZ2 短码把**重算所需的最小数据**带走——不是把结论截图发过去，
+          而是让对方那边自己算出来，所以码很小、也不需要后端。 */
+  function tieSay(M, on) {
+    M = M || []; on = on || [];
+    const N = M.length, CN = ["", "", "两个", "三个", "四个", "五个"];
+    if (N < 2) return '<p class="hint">这一档凑不出两个名字，没什么可比的。</p>';
+    const nm = v => "<b>" + v.n + "</b>";
+    const ns = arr => arr.map(nm).join("、");
+    // 注意：这里比的是**名字**，不是对象——拿对象去 indexOf 一个字符串数组，结果永远是「全员不占优」
+    const restOf = names => M.filter(m => names.indexOf(m.n) < 0).map(m => m.n);
+    const DIM = {
+      k_st: () => {
+        const mn = Math.min.apply(null, M.map(m => m.st));
+        const w = M.filter(m => m.st === mn);
+        if (w.length === N) return null;
+        return [w, "简体笔画最少（" + mn + " 画；其余 " + M.filter(m => m.st !== mn).map(m => m.st).join("、") + " 画）。只数笔画，不含生僻字判断"];
+      },
+      k_ph: () => {
+        const mx = Math.max.apply(null, M.map(m => m.ph));
+        const w = M.filter(m => m.ph === mx);
+        if (w.length === N) return null;
+        return [w, "最高 " + mx.toFixed(2) + "（其余 " + M.filter(m => m.ph !== mx).map(m => m.ph.toFixed(2)).join("、") + "）"];
+      },
+      k_cant: () => {
+        const mn = Math.min.apply(null, M.map(m => m.cant));
+        if (mn === 2) return [null, "几个都有粤语忌讳命中，这一条分不出来（只能自己听）"];
+        const w = M.filter(m => m.cant === mn);
+        if (w.length === N) return null;
+        return [w, mn === 0 ? "粤拼上最干净（没有忌音、也没有两字同收）" : "粤语上最不撞耳（另几个一个字有同收或忌音）"];
+      },
+      k_cn: () => {
+        const vals = M.map(m => (m.cn == null ? 999 : m.cn));
+        const mn = Math.min.apply(null, vals);
+        if (mn === 999) return [null, "这一档拿不到换口径的数，这一条不下结论"];
+        const w = M.filter((m, i) => vals[i] === mn);
+        if (w.length === N) return null;
+        return [w, mn === 0 ? "换成简体笔画那一套算法，分数一分不动（最稳）" : "换成简体笔画口径后动得最少（" + mn.toFixed(3) + "）"];
+      },
+      k_dup: () => {
+        if (M.some(m => m.dup == null)) return [null, "同名量缺一侧数据，这一条不下结论"];
+        const mn = Math.min.apply(null, M.map(m => m.dup));
+        const w = M.filter(m => m.dup === mn);
+        if (w.length === N) return null;
+        return [w, "同名最少（区间中点 " + mn.toFixed(2) + "，其余 " + M.filter(m => m.dup !== mn).map(m => m.dup.toFixed(2)).join("、") + "）"];
+      },
+      k_cl: () => {
+        const mn = Math.min.apply(null, M.map(m => m.cl));
+        const w = M.filter(m => m.cl === mn);
+        if (w.length === N) return null;
+        return [w, mn === 0 ? "没有连读上的别扭" : "连读提示最少"];
+      },
+      k_pit: () => {
+        const mn = Math.min.apply(null, M.map(m => m.pit));
+        const w = M.filter(m => m.pit === mn);
+        if (w.length === N) return null;
+        return [w, mn === 0 ? "没有记录在案的坑" : "记录在案的坑最少"];
+      },
+      k_g: () => {
+        const mx = Math.max.apply(null, M.map(m => m.g));
+        const w = M.filter(m => m.g === mx);
+        if (w.length === N) return null;
+        return [w, "字义依据最硬（" + ["D", "C", "B", "A"][mx] + " 档）"];
+      },
+      k_el: () => {
+        const mx = Math.max.apply(null, M.map(m => m.el));
+        const w = M.filter(m => m.el === mx);
+        if (w.length === N) return null;
+        return [w, "贴喜用最紧（" + mx.toFixed(2) + "）"];
+      },
+    };
+    const LB = { k_st: "好写好认", k_ph: "念着顺", k_cant: "粤语不撞耳", k_cn: "换个算法也稳",
+      k_dup: "不重名", k_cl: "连读不别扭", k_pit: "没有已知的坑", k_g: "字义有据", k_el: "合五行" };
+    const ON = on.filter(k => DIM[k]);
+    if (!ON.length) return '<p class="hint">还没勾：那就先念三遍，看哪个顺嘴。</p>';
+    const win = {}, picks = [];
+    M.forEach(m => { win[m.n] = 0; });
+    let lines = "", ties = 0;
+    ON.forEach(k => {
+      const r = DIM[k]();
+      if (!r) { lines += "<p>· <b>" + LB[k] + "</b>：" + CN[N] + "一样，这一条分不出来。</p>"; ties++; return; }
+      if (!r[0]) { lines += "<p>· <b>" + LB[k] + "</b>：" + r[1] + "。</p>"; ties++; return; }
+      r[0].forEach(m => { win[m.n]++; });
+      picks.push({ lb: LB[k], w: r[0].map(m => m.n) });
+      const rest = restOf(r[0].map(m => m.n));
+      lines += "<p>· <b>" + LB[k] + "</b>：" + ns(r[0]) + (r[0].length > 1 ? " 并列" : "") + " —— " + r[1] +
+        (rest.length ? "；" + rest.join("、") + " 在这条上不占优" : "") + "。</p>";
+    });
+    const mx = Math.max.apply(null, M.map(m => win[m.n]));
+    const top = M.filter(m => win[m.n] === mx).map(m => m.n);
+    let html = lines;
+    if (mx === 0) {
+      html += "<p>你勾的这几条，没有一条把名字分开——那就回到表里看那几行真差别，或者干脆按眼缘。</p>";
+    } else if (top.length === M.length) {
+      if (picks.length >= 2) {
+        html += "<p>没有哪个名字全占：" + picks.map(p => "「" + p.lb + "」" + p.w.join("、")).join("；") +
+          "。<b>这不是打平，是各有各的好</b>——挑哪个，就看这里面哪个是你们最不能失去的。</p>";
+      } else {
+        html += "<p>打平：" + CN[N] + "各占 " + mx + " 条。你勾的这几条没能把它们分开，得换一条更在意的。</p>";
+      }
+    } else if (top.length > 1) {
+      html += "<p>" + top.join("、") + " 各占 " + mx + " 条，其余少——<b>不是谁更好，是你勾的这几条它们更贴</b>。</p>";
+    } else {
+      html += "<p>你勾的这几条里，<b>" + top[0] + "</b> 占 " + mx + " 条、其余 " +
+        M.filter(m => m.n !== top[0]).map(m => m.n + " 占 " + win[m.n] + " 条").join("、") + "。</p>";
+    }
+    if (ties > 0) html += '<p class="hint">标了「分不出来」的那几条，是这一档里本来就没有差别——别在那儿找区别。</p>';
+    html += '<p class="hint"><b>占得多，不等于更好。</b>这只是把你勾的几条摊开；表里那几行的代价还在，得一起看。选哪个还是你们的事。</p>';
+    return html;
+  }
+  const TIE_KEYS = ["k_st", "k_ph", "k_cant", "k_cn", "k_dup", "k_cl", "k_pit", "k_g", "k_el"]
+    .filter(k => k !== "k_cn");   // k_cn 只在有 cnCtx 时才出现在选项里，不算固定键
+
+  function _tieB64(s) { return btoa(unescape(encodeURIComponent(s))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); }
+  function _tieUnb64(s) { return decodeURIComponent(escape(atob(s.replace(/-/g, "+").replace(/_/g, "/")))); }
+  function _tieChk(s) { let h = 11; for (const c of s) h = (h * 37 + c.charCodeAt(0)) % 1296; return h.toString(36).padStart(2, "0"); }
+
+  /** 一档人勾出来的东西 → 短码。只带「重算结论所需的最小数据」，不带分数、不带报告。 */
+  function tieCode(p) {
+    const body = _tieB64(JSON.stringify(p));
+    return "NZ2." + body + "." + _tieChk(body);
+  }
+  /* 源码外带：比较卡和只读页都要在**没有 APP 的环境**里算出同一段话，
+     所以把函数本体当字符串导出、由各处内联——不是复制粘贴两份逻辑，是同一份源码。 */
+  let TIE_SRC = null;
+  function tieSrc() {
+    if (!TIE_SRC) TIE_SRC = [tieSay, _tieB64, _tieUnb64, _tieChk, tieCode, tieParse].map(f => f.toString()).join("\n");
+    return TIE_SRC;
+  }
+
+  function tieParse(code) {
+    const m = /^NZ2\.([A-Za-z0-9\-_]+)\.([0-9a-z]{2})$/.exec((code || "").trim());
+    if (!m) return null;
+    if (_tieChk(m[1]) !== m[2]) return null;
+    try { return JSON.parse(_tieUnb64(m[1])); } catch (e) { return null; }
+  }
+
   function tieRows(list, i, o) {
     o = o || {};
     const ti = tieIndex(list);
@@ -374,7 +524,7 @@
       return (+p.element || 0).toFixed(2) + " · 覆盖 " + (+p.coverage || 0).toFixed(2);
     });
     push("同名/年", "<b>不参与打分</b>（每千人·两位小数，别处取一位；这里要看宽窄）", true,
-      s => fmtD(ivOf(s, sur)), s => fmtD(ivOf(s, sur)));
+      s => fmtD(ivOfName(s, sur)), s => fmtD(ivOfName(s, sur)));
     push("顺口", "已计入，但明细能看出是「哪一条在撑分」", false, s => {
       const eu = s.euph || {};
       const notes = (eu.notes || []).slice(0, 2).join("；");
@@ -1472,7 +1622,7 @@
   }
 
   global.APP = { generate, generateSingle, scoreOne, scoreOne1, mkCtx, quotaProbe, wuge, sancai: sancaiOf, shapeOf, toneOf, shuli, normWeights, MAP, CH, clash, colloc,
-    dupRisk, soundRisk, dupPen, dupLevel, fmtDup, provMult, famOf, euphN, tieIndex, tieNote, tieCompare, tieRows, TIE_BAND, anchorOf, soundAgeOf, ivOf, dupPenIv, soundRiskIv,
+    dupRisk, soundRisk, dupPen, dupLevel, fmtDup, provMult, famOf, euphN, tieIndex, tieNote, tieCompare, tieRows, tieSay, tieCode, tieParse, tieSrc, ivOfName, TIE_KEYS, TIE_BAND, anchorOf, soundAgeOf, ivOf, dupPenIv, soundRiskIv,
     singleIv, Q_BAND, Q_LO, Q_HI, Q_DEFAULT, setSingleQ, getSingleQ, qNoteText,
     dialectHit, tabooReach, tabooDetail, dialEff, dialNoteText, DSENS, W_MAX_DIALECT, SURCANT, surCantNote, dialBlind, blindText,
     knownPit, pitCount,

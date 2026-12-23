@@ -1,0 +1,67 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>一个字为什么算这个五行 · v1.92.0</title>
+<style>
+body{margin:0;background:#f6f7f9;color:#1f2430;font:15px/1.75 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:980px;margin:0 auto;padding:28px 20px 60px}
+h1{font-size:23px;margin:0 0 4px}.sub{color:#6b7688;font-size:13px;margin-bottom:18px}
+h2{font-size:17px;margin:26px 0 8px;padding-left:9px;border-left:3px solid #2b6cf6}
+.card{background:#fff;border:1px solid #e6e9ef;border-radius:10px;padding:14px 16px;margin:10px 0}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid #eef0f4;vertical-align:top}
+th{color:#6b7688;font-weight:600;font-size:12px;background:#fafbfc}
+.mini{color:#8b95a6;font-size:12px}
+b{color:#111}
+.k{display:inline-block;min-width:96px;color:#6b7688;font-size:13px}
+a{color:#2b6cf6;text-decoration:none}
+.big{font-size:26px;font-weight:700;color:#111}
+.note{background:#fffbe8;border:1px solid #f2e2b0;border-radius:8px;padding:10px 12px;font-size:13px;color:#6b5a1f;margin:10px 0}
+</style></head><body><div class="wrap">
+<h1>一个字为什么算这个五行</h1>
+<div class="sub">引擎 1.92.0 · 这一页由 <code>work/p101/mkwx.py</code> 从 <code>web/data.js</code> 现算 · 名池 1223 字</div>
+
+<div class="card"><b>一句话：</b>同一个字，三条路常常给出三个不同的五行。名字的五行打分只认<b>字义路</b>，
+不是因为偏好，而是因为另外两条路根本不看字是什么意思——这一页把三条路都摊开，你自己判断。</div>
+
+<h2>一、三条路各给什么（全库）</h2>
+<div class="card"><table><thead><tr><th>三条路的关系</th><th>字数</th><th>占比</th></tr></thead><tbody>
+<tr><td>三路给出<b>三个都不同</b>的五行</td><td class="big">474</td><td>38.8%</td></tr>
+<tr><td>恰有两条相同、一条不同</td><td>489</td><td>40.0%</td></tr>
+<tr><td>三条路完全一致</td><td>31</td><td>2.5%</td></tr>
+<tr><td>字义路<b>弃权</b>（标「无定向」）</td><td>229</td><td>18.7%</td></tr>
+</tbody></table>
+<div class="mini" style="margin-top:8px">三条路＝字义路（<code>五行值</code>，计分用）／字形路（数理五行，取康熙口径）／音韵路（中古五音五行）。
+只算三条路都在场、且字义路没弃权的 994 字：<b>三路全同只占 3.1%</b>。
+另外：字义路与字形路不同的有 785 字，与音韵路不同的有 829 字。</div></div>
+
+<h2>二、字形路（数理五行）为什么不能当依据</h2>
+<div class="card"><table><thead><tr><th>康熙笔画尾数</th><th>数理五行</th><th>名池字数</th></tr></thead><tbody><tr><td>0</td><td><b>水</b></td><td>146</td></tr><tr><td>1</td><td><b>木</b></td><td>125</td></tr><tr><td>2</td><td><b>木</b></td><td>121</td></tr><tr><td>3</td><td><b>火</b></td><td>101</td></tr><tr><td>4</td><td><b>火</b></td><td>125</td></tr><tr><td>5</td><td><b>土</b></td><td>127</td></tr><tr><td>6</td><td><b>土</b></td><td>112</td></tr><tr><td>7</td><td><b>金</b></td><td>102</td></tr><tr><td>8</td><td><b>金</b></td><td>139</td></tr><tr><td>9</td><td><b>水</b></td><td>125</td></tr></tbody></table>
+<div class="mini" style="margin-top:8px">规则是「笔画尾数 → 五行」（1/2 木、3/4 火、5/6 土、7/8 金、9/0 水）。
+<b>名池 1223 字按尾数只落进 10 组，每组五行恒定、无一例外</b>——它不会算错，因为它根本没看字义。
+同一个道理也是本系统把 81 数理权重设为 0 的原因：8 画的字必属金，「和」「雨」「明」在它眼里是同一个五行。</div></div>
+
+<h2>三、音韵路为什么只作旁证</h2>
+<div class="card">名池里共 <b>174</b> 个读音（去声调），其中 <b>57</b> 个读音组内音韵五行不唯一——同一个读音的字互相不一致。
+组内众数只覆盖 <b>84.1%</b> 的字。
+<div class="mini" style="margin-top:8px">它按中古五音（宫商角徵羽）配五行，比数理路强，但仍不是「看字定五行」。所以系统里它只在
+「音韵五行与字义五行同值」时加 0.10×同值率，绝不用它覆盖字义取值。</div></div>
+
+<h2>四、字义路凭什么算</h2>
+<div class="card">每字一条可复核依据（出自《说文》等字书的人工判读），并给置信档：
+<b>A 525</b>／<b>B 381</b>／<b>C 88</b>／<b>D 229</b>。D 档 229 字全部是「无定向」，没有一个是「有定向但不确定」。
+<div class="mini" style="margin-top:8px">最能说明问题的一条：<b>只有字义路会说「不知道」</b>——229 字标了「无定向」，按中性 0.15 计、不占喜用额度。
+另外两路对全部 1223 字都给了确定值，<b>一个「不知道」都没有</b>（实测：两路里出现「无定向」的字数＝0）。
+全给答案的那两路，是过度自信，不是更可靠。
+<br>还有 20 条依据自己就带「？」或「存疑」——这些留在表里没抹掉，因为抹掉才是假的。</div></div>
+
+<h2>五、抽样对照（四档各两字）</h2>
+<div class="card"><table><thead><tr><th>字</th><th>字义路（计分用）</th><th>字形·康熙</th><th>字形·简体</th><th>音韵路</th><th>字义依据</th></tr></thead><tbody><tr><td><b>大</b> <span class="mini">dà</span></td><td><b>土</b> <span class="mini">置信 A</span></td><td class="mini">火（3 画）</td><td class="mini">火（3 画）</td><td class="mini">火（徵·舌）</td><td class="mini">《说文》卷十·大部「天大，地大，人亦大」·大象人形，取人居中属土</td></tr><tr><td><b>道</b> <span class="mini">dào</span></td><td><b>土</b> <span class="mini">置信 A</span></td><td class="mini">土（16 画）</td><td class="mini">木（12 画）</td><td class="mini">火（徵·舌）</td><td class="mini">《说文》卷二·辵部「所行道也」·道路属土</td></tr><tr><td><b>和</b> <span class="mini">hé</span></td><td><b>土</b> <span class="mini">置信 B</span></td><td class="mini">金（8 画）</td><td class="mini">金（8 画）</td><td class="mini">土（宫·喉）</td><td class="mini">本义应和，中和之性；另读hè</td></tr><tr><td><b>月</b> <span class="mini">yuè</span></td><td><b>水</b> <span class="mini">置信 B</span></td><td class="mini">火（4 画）</td><td class="mini">火（4 画）</td><td class="mini">木（角·牙）</td><td class="mini">说文：阙也，太阴之精；月属水</td></tr><tr><td><b>时</b> <span class="mini">shí</span></td><td><b>火</b> <span class="mini">置信 C</span></td><td class="mini">金（7 画）</td><td class="mini">金（7 画）</td><td class="mini">金（商·齿）</td><td class="mini">本义季节，四时运行取火（夏）？存疑</td></tr><tr><td><b>起</b> <span class="mini">qǐ</span></td><td><b>木</b> <span class="mini">置信 C</span></td><td class="mini">水（10 画）</td><td class="mini">水（10 画）</td><td class="mini">木（角·牙）</td><td class="mini">本义起立，生长兴起取木</td></tr><tr><td><b>就</b> <span class="mini">jiù</span></td><td><b>无定向</b> <span class="mini">置信 D</span></td><td class="mini">木（12 画）</td><td class="mini">木（12 画）</td><td class="mini">金（商·齿）</td><td class="mini">无定向（P6）：本义就高，引申成；取「成」义近土</td></tr><tr><td><b>来</b> <span class="mini">lái</span></td><td><b>无定向</b> <span class="mini">置信 D</span></td><td class="mini">金（8 画）</td><td class="mini">金（7 画）</td><td class="mini">火（徵·舌）</td><td class="mini">无定向（P6）：说文：周所受瑞麦来麰；麦属木</td></tr></tbody></table></div>
+
+<div class="note"><b>边界（这一页也不替这一路背书）：</b>
+① 换一本字典、换一个流派，个别字会改判；这一路给的是<b>可复核的取舍</b>，不是「唯一正解」。
+② 依据是人工判读，不是机器可验的定理；置信 A 也不等于 100%。
+③ 康熙／简体两套笔画本身就有分歧（同一个字康熙 11 画、简体 8 画），所以界面上两个口径都留着、由你选。
+④ 名字的五行只是打分的一个维度，喜用权重 1.0／0.8／0.7 指的是「贴合程度」，不是「补多少」。</div>
+
+<div class="mini" style="margin-top:22px"><a href="./">← 回生成页</a>　·　<a href="caliber.html">口径与边界</a>　·　<a href="pits.html">已知坑</a>　·　<a href="changelog.html">版本对照</a></div>
+</div></body></html>

@@ -183,6 +183,45 @@
      为什么：方言那一路做完了才看清——用户要的不是一个词（「喜用 水、火、土」），
      而是「凭什么」「换个时间会不会变」「这个结论有多硬」。三件事原来一件都没给。
      数据全部来自 KERNEL.analyze 的返回（sens 是在 Pyodide 里真排了三次盘），这里不编任何数。 */
+  /* P101：一个字为什么算这个五行——三条路给的答案常常不一样，这里把三条都摊开，
+     再说明为什么只认字义路。不摊开的话，「婉属土」就是一句没有出处的话，
+     而整个五行打分（喜用权重 1.0／0.8／0.7）全压在这个值上。 */
+  var WX_LU = { 1: "木", 2: "木", 3: "火", 4: "火", 5: "土", 6: "土", 7: "金", 8: "金", 9: "水", 0: "水" };
+  function wxBasis(chars) {
+    if (!chars || !chars.length) return "";
+    var rows = [], anyDiff = false;
+    chars.forEach(function (c) {
+      var w = c.w || "无定向", mw = c.mw || "—", mn = c.mn || "—", vw = c.vw || "—";
+      var set = {}; [w, mw, mn, vw].forEach(function (x) { if (x && x !== "—" && x !== "无定向") set[x] = 1; });
+      if (Object.keys(set).length >= 3) anyDiff = true;
+      rows.push('<tr><td><b>' + esc(c.c) + '</b> <span class="mini">' + esc(c.p || "") + '</span></td>' +
+        '<td><b>' + esc(w) + '</b> <span class="mini">置信 ' + esc(c.g || "—") + '</span></td>' +
+        '<td class="mini">' + esc(mw) + '（' + (c.kx == null ? "—" : c.kx) + ' 画）</td>' +
+        '<td class="mini">' + esc(mn) + '（' + (c.cn == null ? "—" : c.cn) + ' 画）</td>' +
+        '<td class="mini">' + esc(vw) + (c.v ? '（' + esc(c.v) + '）' : "") + '</td>' +
+        '<td class="mini">' + esc(c.b || "—") + '</td></tr>');
+    });
+    return '<details style="margin:6px 0 2px"><summary style="cursor:pointer;font-size:11.5px;color:#133c9a">这些字的五行是怎么定的（三条路各给什么、为什么只认字义路）</summary>' +
+      '<div class="tw" style="margin-top:6px"><table class="xv"><thead><tr>' +
+      '<th>字</th><th>字义路（计分用）</th><th>字形路·康熙</th><th>字形路·简体</th><th>音韵路</th><th>字义依据</th>' +
+      '</tr></thead><tbody>' + rows.join("") + '</tbody></table></div>' +
+      '<div class="mini" style="margin-top:6px">' +
+      '<b>只认字义路的理由，不是偏好：</b>' +
+      '① <b>字形路（数理五行）不可能错，因为它没看字义</b>——它是「笔画尾数→五行」的机械映射（尾数 1/2 木、3/4 火、5/6 土、7/8 金、9/0 水）。' +
+      '名池 1,223 字按康熙尾数只分 10 组，每组五行恒定，无一例外；所以「和」是 8 画、必给金，跟它什么意思无关。' +
+      '② <b>音韵路只作旁证</b>：它按中古五音配五行，174 个读音里有 57 个组内不唯一（同一个读音的字互相不一致），' +
+      '组内众数只覆盖 84.1%——当参考可以，当依据不够。' +
+      '③ <b>只有字义路会说「不知道」</b>：名池 1,223 字里 229 字标「无定向」（按中性 0.15 计、不占喜用额度），' +
+      '而另外两路对每个字都给了确定值，一个「不知道」都没有。全给答案的那两路，是过度自信，不是更可靠。' +
+      (anyDiff ? '<br>这几个字里就有三路给出三个不同五行的情形——不是谁算错了，是三条路的定义本来就不同。' : '') +
+      '<br><b>边界：</b>字义路也不是终审。依据来自《说文》等字书的人工判读，置信 A 525／B 381／C 88／D 229，' +
+      '其中 20 条依据自己就带「？」或「存疑」；换一本字典或换一个流派，个别字会改判。所以它给的是「可复核的取舍」，不是「唯一正解」。' +
+      (chars.some(function (c) { return c.w === "无定向"; })
+        ? '<br><b>「无定向」是什么意思：</b>字义路对这个字<b>弃权</b>了——不是「属什么都行」，是我们判不出来（多半是女部情态、名号、美称这类没有物类本义的常用字）。' +
+          '打分时按中性 0.15 计，<b>不拿它去凑喜用</b>。这也是它和另外两路的区别：那两路从不说「不知道」。' : '') +
+      '<br><a href="wx_basis.html">看全库 1,223 字的三路分布与统计 →</a></div></details>';
+  }
+
   function xiyongBlock(prof) {
     if (!prof) return "";
     var esc0 = function (x) { return String(x == null ? "" : x); };
@@ -1112,6 +1151,7 @@ q 的影响是<b>等比</b>的：现在这一栏按 ${qNow.toFixed(2)} 算；${q
     <td class="mini">${esc(TIER[c.l] || c.l || "")}</td><td class="mini">${esc(TASTE[c.t] || "")}</td>
     <td class="mini">${c.kx == null ? "—" : c.kx}/${c.cn == null ? "—" : c.cn}</td><td class="mini">${esc(c.b)}</td></tr>`).join("")}
   </tbody></table></div>
+  ${wxBasis(chars)}
   <div class="why">
     <div>分项：五行契合 <b>${p.element}</b>　喜用覆盖 <b>${p.coverage}</b>　顺口 <b>${p.phonetic}</b>　字质 <b>${p.quality}</b>　字形 <b>${p.shape}</b>　雅度 <b>${((p.taste || 0) * 4 + 1).toFixed(1)}/5</b>　稀缺舒适 <b>${p.rarity}</b>　搭配 <b>${p.colloc == null ? 1 : p.colloc.toFixed(2)}</b>　粤语 <b>${p.dialect}</b>${(s.cl && s.cl.length) ? `　连读 <b>${s.cl.length > 1 ? "两处" : "提示"}</b>` : ""}　同名 <b>${fmtDup(s.dupChar != null ? s.dupChar : s.dup)}</b>·同音 <b>${fmtDup(s.dupSound != null ? s.dupSound : s.dup)}</b></div>
     ${dpLine(s, ctx)}
@@ -1781,5 +1821,5 @@ q 的影响是<b>等比</b>的：现在这一栏按 ${qNow.toFixed(2)} 算；${q
     return { rows: rows, bad: bad };
   }
 
-  global.REPORT = { CSS, body, build, card, praiseFor, link, decode, pack, unpack, voteCode, voteParse, voteTally, SHARE_BASE, esc, whyBlock, probeTable, prevLine, histTable, whyShort, histGroups, fpKey, fpTxt, fpShort, diffLine, diffTxt, diffTxtAt, recBlock, cardWhy, contribs, PART_LB, credBlock, family, famFacts, coverTxt, credLines, credCard, credSnap, credFromSnap, blindLine, tabooLine, xiyongBlock };
+  global.REPORT = { CSS, body, build, card, praiseFor, link, decode, pack, unpack, voteCode, voteParse, voteTally, SHARE_BASE, esc, whyBlock, probeTable, prevLine, histTable, whyShort, histGroups, fpKey, fpTxt, fpShort, diffLine, diffTxt, diffTxtAt, recBlock, cardWhy, contribs, PART_LB, credBlock, family, famFacts, coverTxt, credLines, credCard, credSnap, credFromSnap, blindLine, tabooLine, xiyongBlock, wxBasis, WX_LU };
 })(typeof window !== "undefined" ? window : globalThis);

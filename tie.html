@@ -68,6 +68,7 @@ th .nm{font-size:14px;color:#20242c;font-weight:700}
   .hd-note b{color:#1d2330}
   .hd-closer{margin-top:1.6mm;font-size:7pt;color:#3145a5;text-align:center}
   .hd-end{margin-top:1.2mm;font-size:6.2pt;color:#9aa4b4;text-align:center}
+  .hd-old{margin:0 0 1.6mm;padding:1.2mm 2mm;background:#fdf6e3;border-left:1.6pt solid #d9a92b;font-size:6.9pt;line-height:1.42;color:#6a4f0e}
 }
 </style></head><body><div class="wrap">
 <div class="k">只 读 页 · 不 落 库</div>
@@ -108,7 +109,7 @@ th .nm{font-size:14px;color:#20242c;font-weight:700}
   </div>
 
   <div class="foot"><b>这一页没有推荐。</b>它只把两个人各自在意的几条摊开；谁的名字更好，不在这张纸的权限里。<br>
-    码格式 NZ2：码尾两位是校验位（模 1296），改一个字符就打不开 · 这一页是引擎 2.2.0 出的；上面那串码可能是旧版签的，数值以码里为准</div>
+    码格式 NZ2：码尾两位是校验位（模 1296），改一个字符就打不开 · 这一页是引擎 2.3.0 出的；上面那串码可能是旧版签的，数值以码里为准</div>
 </div>
 
   <div class="hd-bar">
@@ -275,7 +276,7 @@ const TIE_STALE_DAYS = 7;
 (function(){
   var LB = { k_st: "好写好认", k_ph: "念着顺", k_cant: "粤语不撞耳", k_cn: "换个算法也稳",
     k_dup: "不重名", k_cl: "连读不别扭", k_pit: "没有已知的坑", k_g: "字义有据", k_el: "合五行" };
-  var VER = "2.2.0";          // 这一页自己的引擎版本（码里那个 p.v 是签发时的版本，两者会不同）
+  var VER = "2.3.0";          // 这一页自己的引擎版本（码里那个 p.v 是签发时的版本，两者会不同）
   var ORDER = ["k_st", "k_ph", "k_cant", "k_cn", "k_dup", "k_cl", "k_pit", "k_g", "k_el"];
   var cur = null, mine = [];
   /* P110：纸上那个码扫出来应该直接是一页，而不是一段要人去贴的文本。
@@ -439,7 +440,13 @@ const TIE_STALE_DAYS = 7;
     var p2 = function(n){ return ("0" + n).slice(-2); };
     var stamp = d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate()) + " " + p2(d.getHours()) + ":" + p2(d.getMinutes());
     var days = cur.x ? _tieDays(cur.x) : null;
-    var age = (days === null) ? "这串码没带签发日期" : (days <= 0 ? "这串码是今天签的" : "这串码是 " + days + " 天前签的");
+    /* P112：纸上必须有两个时间——「码签于」和「纸打于」。
+       一张 12 月 21 日签的码，可以在一周后被打出来；只有一个日期时，
+       拿在手里的人会以为「上面这些数就是今天算的」。 */
+    var x = cur.x ? String(cur.x) : "";
+    var signed = x ? ("20" + x.slice(0, 2) + "-" + x.slice(2, 4) + "-" + x.slice(4, 6)) : "";
+    var age = (days === null) ? "码没带签发日期"
+      : (days <= 0 ? "码 " + signed + " 签（今天）" : "码 " + signed + " 签（" + days + " 天前）");
     var h = "";
     h += '<div class="hd-k">一 张 交 接 纸 · 不 是 决 定 ， 是 记 录</div>';
     h += '<div class="hd-t">这 ' + cur.t.length + ' 个名字，我们讨论到哪一步</div>';
@@ -456,6 +463,11 @@ const TIE_STALE_DAYS = 7;
         .replace(/^[\s；·]+/, "").replace(/。；/g, "；")
         .replace(/；\s*·\s*/g, "；").replace(/；+/g, "；").replace(/；\s*$/, "");
     };
+    if (days !== null && days > TIE_STALE_DAYS) {
+      h += '<div class="hd-old"><b>注意这张纸的时间：</b>它是拿 ' + days + ' 天前签的码打的。' +
+           '上面的数是那几天算出来的，不是今天重算的——想让这些数跟上今天，让' + (F || "他") +
+           '用今天的页面重发一次码，再打一张。</div>';
+    }
     var same = pk.length === mk.length && pk.every(function(k){ return mk.indexOf(k) >= 0; });
     if (same && pk.length) {
       h += '<div class="hd-sec"><div class="hd-lb">两边勾的一样：' + esc(nm(pk)) + '（你也勾了同样的几条）</div>' +
@@ -485,7 +497,8 @@ const TIE_STALE_DAYS = 7;
          '码只带这几个名字的几项数值，没有分数、没有报告。<br>' +
          '<span style="color:#9aa4b4">码：v' + qv + '／每格约 ' + perMod + 'mm／' + payload.length + ' 字符</span></div></div>';
     h += '<div class="hd-closer">占得多，不等于更好；这几个名字里挑哪个，还是你们的事。<b>这张纸没有推荐。</b></div>';
-    h += '<div class="hd-end">生成于 ' + stamp + '　·　引擎 ' + esc(VER) + '　·　这张纸没有推荐</div>';
+    h += '<div class="hd-end">这张纸打于 ' + stamp + (signed ? '　·　码 ' + signed + ' 签' : '　·　码没带日期') +
+         '　·　引擎 ' + esc(VER) + '　·　这张纸没有推荐</div>';
     $("handoff").innerHTML = h;
   }
 

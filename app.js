@@ -123,6 +123,28 @@
     if (CANT_TABOO[c._cs]) return { pen: 0.5, word: CANT_TABOO[c._cs][0], kind: "同音", why: CANT_TABOO[c._cs][1] };
     return null;
   }
+  /* ---- P98：这一批候选到底有没有踩到忌讳音 ----
+     为什么加：P97 把「近音」整档撤掉之后，32 盘 753 个候选里撞音变 0 个。
+     那个数是「留档样本」的，不是用户眼前这一批的。用户没理由相信任何区间，
+     所以这里改成对**当前这批候选**现算：能撞的就名池那 10 个字，谁进来了、撞了哪条音，直接列出来。
+     只读、不改分（分在 score() 里已经算过），只负责把「有没有踩到」变成看得见的一行字。 */
+  function tabooReach(list, wd) {
+    const w = (wd == null) ? W_DEFAULT_DIALECT : Number(wd);
+    const pool = [];
+    Object.keys(MAP).forEach(ch => {
+      const c = MAP[ch];
+      if (c && c._dpen > 0) pool.push({ ch: ch, syl: c._cs || "", word: (c._dhit || {}).word || "" });
+    });
+    const hits = [];
+    (list || []).forEach(it => {
+      if (it && it.cantHit && it.cantHit.length) {
+        hits.push({ name: it.name, cant: it.cant, hit: it.cantHit.slice(0, 2) });
+      }
+    });
+    pool.sort((x, y) => (x.syl < y.syl ? -1 : x.syl > y.syl ? 1 : (x.ch < y.ch ? -1 : 1)));
+    return { wd: w, N: (list || []).length, hits: hits, pool: pool };
+  }
+
   const UNDIRECT = 0.15;          // 「无定向」字的中性权：不违背喜用，但不能单靠它撑起一个名
   const TONE = { "ā": 1, "á": 2, "ǎ": 3, "à": 4, "ē": 1, "é": 2, "ě": 3, "è": 4, "ī": 1, "í": 2, "ǐ": 3, "ì": 4, "ō": 1, "ó": 2, "ǒ": 3, "ò": 4, "ū": 1, "ú": 2, "ǔ": 3, "ù": 4, "ǖ": 1, "ǘ": 2, "ǚ": 3, "ǜ": 4, "ń": 2, "ň": 3 };
   const INIT = { b: 1, p: 1, m: 1, f: 1, d: 1, t: 1, n: 1, l: 1, g: 1, k: 1, h: 1, j: 1, q: 1, x: 1, zh: 1, ch: 1, sh: 1, r: 1, z: 1, c: 1, s: 1 };
@@ -1258,7 +1280,7 @@
   global.APP = { generate, generateSingle, scoreOne, scoreOne1, mkCtx, quotaProbe, wuge, sancai: sancaiOf, shapeOf, toneOf, shuli, normWeights, MAP, CH, clash, colloc,
     dupRisk, soundRisk, dupPen, dupLevel, fmtDup, provMult, famOf, euphN, anchorOf, soundAgeOf, ivOf, dupPenIv, soundRiskIv,
     singleIv, Q_BAND, Q_LO, Q_HI, Q_DEFAULT, setSingleQ, getSingleQ, qNoteText,
-    dialectHit, dialEff, dialNoteText, DSENS, W_MAX_DIALECT, SURCANT, surCantNote, dialBlind, blindText,
+    dialectHit, tabooReach, dialEff, dialNoteText, DSENS, W_MAX_DIALECT, SURCANT, surCantNote, dialBlind, blindText,
     knownPit, pitCount,
     get Q_SINGLE() { return Q_SINGLE; } };
 })(typeof window !== "undefined" ? window : globalThis);

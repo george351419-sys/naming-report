@@ -179,6 +179,30 @@
       '<b>方言查了多少字：</b>' + bar + "。 " + t + "</div>";
   }
 
+  /* P98：把「本批撞没撞忌讳音」写在候选表正上方，用当前这批现算（不是引用 32 盘留档）。
+     三种状态都要说：权重为 0（整项关）／这批 0 个（列出能撞的那几个字）／真撞了（点名）。 */
+  function tabooLine(list, ctx) {
+    if (!list || !list.length || !(typeof APP !== "undefined" && APP.tabooReach)) return "";
+    var wd = (ctx && ctx.dialect != null) ? ctx.dialect : 0.05;
+    var r = APP.tabooReach(list, wd);
+    var pts = (50 * Number(wd)).toFixed(1);
+    if (!(Number(wd) > 0)) {
+      return '<div class="note" style="margin-bottom:8px"><b>撞忌讳音：</b>方言权重 <b>0</b>＝关，这批 ' +
+        r.N + ' 个候选一个都没查——所以这里不是「查了没问题」，是<b>根本没查</b>。把滑杆往右拖就恢复。</div>';
+    }
+    if (!r.hits.length) {
+      var bySyl = {};
+      r.pool.forEach(function (p) { (bySyl[p.syl] = bySyl[p.syl] || []).push(p.ch); });
+      var grp = Object.keys(bySyl).map(function (k) { return bySyl[k].join("") + "＝" + k; }).join("、");
+      return '<div class="note" style="margin-bottom:8px"><b>撞忌讳音：本批 ' + r.N + ' 个候选里 <b>0</b> 个。</b>' +
+        '能撞的就名池这 <b>' + r.pool.length + '</b> 个字（' + grp + '）——不是我挑得巧，' +
+        '是五行／性别／配额先把它们拦在外面了。撞一次扣 ' + pts + ' 分。</div>';
+    }
+    var names = r.hits.slice(0, 5).map(function (h) { return h.name + '（' + h.hit.join("、") + '）'; }).join("、");
+    return '<div class="warn" style="margin-bottom:8px"><b>撞忌讳音：本批 ' + r.N + ' 个候选里 <b>' + r.hits.length + '</b> 个。</b>' +
+      names + (r.hits.length > 5 ? " 等" : "") + '，每个在方言项上扣 ' + pts + ' 分。不想看到它们：把方言权重拖到 0。</div>';
+  }
+
   /* P80 字段可信度：把 P79 那张卡压成「离线也能读的四行」。
    * 为什么塞进产物：卡片留在站点上，用户要自己去找；一页纸发给家人时那条链根本点不开。
    * 可解释性必须跟着产物走——导出的 HTML 里就得有这几行字。
@@ -1644,5 +1668,5 @@ q 的影响是<b>等比</b>的：现在这一栏按 ${qNow.toFixed(2)} 算；${q
     return { rows: rows, bad: bad };
   }
 
-  global.REPORT = { CSS, body, build, card, praiseFor, link, decode, pack, unpack, voteCode, voteParse, voteTally, SHARE_BASE, esc, whyBlock, probeTable, prevLine, histTable, whyShort, histGroups, fpKey, fpTxt, fpShort, diffLine, diffTxt, diffTxtAt, recBlock, cardWhy, contribs, PART_LB, credBlock, family, famFacts, coverTxt, credLines, credCard, credSnap, credFromSnap, blindLine };
+  global.REPORT = { CSS, body, build, card, praiseFor, link, decode, pack, unpack, voteCode, voteParse, voteTally, SHARE_BASE, esc, whyBlock, probeTable, prevLine, histTable, whyShort, histGroups, fpKey, fpTxt, fpShort, diffLine, diffTxt, diffTxtAt, recBlock, cardWhy, contribs, PART_LB, credBlock, family, famFacts, coverTxt, credLines, credCard, credSnap, credFromSnap, blindLine, tabooLine };
 })(typeof window !== "undefined" ? window : globalThis);

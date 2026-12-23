@@ -990,6 +990,12 @@ q 的影响是<b>等比</b>的：现在这一栏按 ${qNow.toFixed(2)} 算；${q
       if (!(dialect > 0)) return '　<span class="mini" style="color:#a2540a">方言项已关闭（权重 0），这名的字一个都没查</span>';
       return `　<span class="mini" style="color:#8b95a6">姓${b.surLen > 1 ? "（" + b.surLen + " 字）" : ""}另有 ${b.unchecked} 字未查（「姓＋名」连读的意思）</span>`;
     })()}</div>
+    ${(() => {   /* P95：文献里记下的具体坑，逐候选撞一次 */
+      if (!(typeof APP !== "undefined" && APP.knownPit)) return "";
+      const p = APP.knownPit(ctx.surname || "", s.given || "");
+      if (!p) return "";
+      return `<div style="color:#a2540a"><b>已知坑：</b>${esc(p.whole)}——这个名字的前几个字与它逐字相同，讲粤语的家人可能会那样听。这条不是我推的，是别人已经踩过、有报道记下来的。</div>`;
+    })()}
     <div>音韵路：${chars.map((c, k) => `${esc(c.c)} 字义${esc(c.w)}·音韵${esc(c.y || "—")}(${esc((s.dualHit || [])[k] || "—")})`).join("｜")}</div>
   </div>
 </div>`;

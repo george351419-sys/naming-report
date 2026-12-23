@@ -370,6 +370,55 @@
       `${Object.keys(SURCANT).join("、")}；不在表里不等于安全。）</span>`;
   }
 
+  /* P95：文献里记下的具体坑，逐候选去撞一下。
+     为什么值得做：P93 只说「你的姓有这一层」，P94 只数「几个字没查」——
+     两者都还是**关于姓**的话，没有一句是关于**这个名字**的。
+     而 sur_cant.csv 里记的是具体到字的名字（毕坚＝不坚、毕强＝不强）。
+     把候选逐字比上去，就能说出「这 10 个里 k 个的前两个字，与文献记录的坑逐字相同」——
+     这是唯一能落在这批名字上的、有出处的判断。
+     口径（也是诚实的边界）：只判「候选的姓名以某个记录在案的坑开头」，
+     所以它能抓 8/15 条真例（如「毕坚X＝不坚X」），抓不到要第三个音节才成话的
+     （如「吴广」不是词，是「吴广德＝唔讲得」）。抓不到的部分不假装抓到。 */
+  function _pitList(r) {
+    const out = [];
+    const eg = (r && r["例句"]) || "";
+    eg.split(/[；;]/).forEach(seg => {
+      const eq = seg.split("＝");
+      if (!eq[1]) return;
+      const lhs = (eq[0] || "").trim();
+      if (!lhs) return;
+      // 「莫财／莫才＝冇财冇才」这种一个等式列了两个写法，拆开都要算
+      lhs.split(/[／/]/).forEach(one => {
+        const t = (one || "").trim();
+        if (!t) return;
+        out.push({ key: t, whole: seg.trim(), rhs: eq[1].trim() });
+      });
+    });
+    return out;
+  }
+  function knownPit(surname, name) {
+    const sn = (surname || "").trim();
+    const r = SURCANT[sn];
+    if (!r) return "";
+    const full = sn + (name || "");
+    const pits = _pitList(r);
+    for (let i = 0; i < pits.length; i++) {
+      const p = pits[i];
+      if (p.key.length <= sn.length) continue;         // 「米＝咪」只记了姓本身，不算这个名字的坑
+      if (full.indexOf(p.key) === 0) return p;
+    }
+    return "";
+  }
+  /* 表里一共记了多少条「姓+名字」的坑（米＝咪 这种只记姓本身的不算）。
+     这个数进文案，用来说清「记录在案的坑本来就少」——它是覆盖面，不是风险大小。 */
+  function pitCount() {
+    let n = 0;
+    Object.keys(SURCANT).forEach(sn => {
+      _pitList(SURCANT[sn]).forEach(p => { if (p.key.length > sn.length) n++; });
+    });
+    return n;
+  }
+
   /* ---- P94 把「方言没查的那一层」变成可数的 ----
      为什么：P93 只把「姓＋名连读查不出」写成一句固定文案，用户读完仍不知道「我这批名字」
      有几个真踩在这层盲区上。P94 把它数出来：方言项实际查了几个字、几个字没查、
@@ -382,17 +431,20 @@
     const arr = Array.isArray(list) ? list : [];
     const N = arr.length;
     const surLen = [...((surname || "").trim())].length;
-    let nameChars = 0, hit = 0;
+    let nameChars = 0, hit = 0, pit = 0;
     arr.forEach(s => {
-      nameChars += [...(s && s.given ? s.given : "")].length;
+      const g = [...(s && s.given ? s.given : "")].length;
+      nameChars += g;
       if (s && (s.cantHit || []).length) hit++;
+      if (knownPit(surname, (s && s.given) || "")) pit++;
     });
     const total = N * surLen + nameChars;
     const checked = wd > 0 ? nameChars : 0;
     return { N: N, surLen: surLen, nameChars: nameChars, total: total,
-             checked: checked, unchecked: total - checked, hit: hit,
+             checked: checked, unchecked: total - checked, hit: hit, pit: pit,
              inTable: !!SURCANT[(surname || "").trim()],
-             rows: (typeof DATA !== "undefined" && DATA.surCantRows) || 0 };
+             rows: (typeof DATA !== "undefined" && DATA.surCantRows) || 0,
+             pits: pitCount() };
   }
   function blindText(list, surname, wd, terse) {
     const b = dialBlind(list, surname, wd);
@@ -412,6 +464,15 @@
       ? `这 ${b.N} 个里 <b>${b.hit} 个名字本身已撞忌讳音</b>（已扣分，见候选表「忌音」），` +
         `其余 ${b.N - b.hit} 个名字本身没问题。`
       : `这 ${b.N} 个名字本身都没撞单个字的忌讳音。`;
+    /* P95：再进一步——文献里记下的**具体到字**的坑，这批名字撞上了几个。
+       这是唯一一句能落在「这个名字」上、且有出处的判断。 */
+    if (b.inTable) {
+      t += b.pit > 0
+        ? `另外这 ${b.N} 个里 <b>${b.pit} 个</b>的前几个字与文献记录的坑逐字相同（见卡片「已知坑」那一行）——` +
+          `那几条不是我推的，是别人已经踩过、有报道记下来的。`
+        : `这 ${b.N} 个一个都没撞上文献记录的具体坑；但表里这样的坑总共只有 ${b.pits} 条，` +
+          `覆盖不到多少组合——<b>没撞上不等于安全</b>。`;
+    }
     t += b.inTable
       ? `你的姓「${sn}」在 <b>${b.rows}</b> 个有据可查的雷区表内，所以这 <b>${b.N}</b> 个候选` +
         `<b>全部</b>带着这一层未判风险（一个都没躲过去）。`
@@ -1188,5 +1249,6 @@
     dupRisk, soundRisk, dupPen, dupLevel, fmtDup, provMult, famOf, euphN, anchorOf, soundAgeOf, ivOf, dupPenIv, soundRiskIv,
     singleIv, Q_BAND, Q_LO, Q_HI, Q_DEFAULT, setSingleQ, getSingleQ, qNoteText,
     dialEff, dialNoteText, DSENS, W_MAX_DIALECT, SURCANT, surCantNote, dialBlind, blindText,
+    knownPit, pitCount,
     get Q_SINGLE() { return Q_SINGLE; } };
 })(typeof window !== "undefined" ? window : globalThis);

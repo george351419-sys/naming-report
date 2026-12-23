@@ -461,7 +461,7 @@ const TIE_STALE_DAYS = 7;
       h += '<div class="hd-sec"><div class="hd-lb">两边勾的一样：' + esc(nm(pk)) + '（你也勾了同样的几条）</div>' +
            '<div class="hd-out">' + flat(tieSay(cur.t, pk)) + '</div></div>';
     } else {
-      h += '<div class="hd-sec"><div class="hd-lb">' + (F ? esc(F) + " 勾的：" : "他勾的：") + esc(nm(pk)) + '</div><div class="hd-out">' + flat(tieSay(cur.t, pk)) + '</div></div>';
+      h += '<div class="hd-sec"><div class="hd-lb">' + (F ? esc(F) + "勾的：" : "他勾的：") + esc(nm(pk)) + '</div><div class="hd-out">' + flat(tieSay(cur.t, pk)) + '</div></div>';
       if (mk.length) h += '<div class="hd-sec"><div class="hd-lb">我勾的：' + esc(nm(mk)) + '</div><div class="hd-out">' + flat(tieSay(cur.t, mk)) + '</div></div>';
     }
     var cmp = $("cmpText").innerHTML;

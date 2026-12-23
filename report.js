@@ -179,6 +179,84 @@
       '<b>方言查了多少字：</b>' + bar + "。 " + t + "</div>";
   }
 
+  /* P100：喜用那块也做成「一句话结论 + 可点开的依据 + 已知边界」。
+     为什么：方言那一路做完了才看清——用户要的不是一个词（「喜用 水、火、土」），
+     而是「凭什么」「换个时间会不会变」「这个结论有多硬」。三件事原来一件都没给。
+     数据全部来自 KERNEL.analyze 的返回（sens 是在 Pyodide 里真排了三次盘），这里不编任何数。 */
+  function xiyongBlock(prof) {
+    if (!prof) return "";
+    var esc0 = function (x) { return String(x == null ? "" : x); };
+    var s = prof.sens || null;
+    var rows = (s && s.rows) ? s.rows : [];
+    var tbl = "";
+    if (rows.length) {
+      tbl = '<div style="overflow-x:auto;margin-top:6px"><table style="font-size:12px;border-collapse:collapse">' +
+        '<thead><tr><th style="text-align:left;padding:3px 10px 3px 0">时点</th>' +
+        '<th style="text-align:left;padding:3px 10px 3px 0">时刻</th>' +
+        '<th style="text-align:left;padding:3px 10px 3px 0">四柱</th>' +
+        '<th style="text-align:left;padding:3px 10px 3px 0">喜用（首席加粗）</th>' +
+        '<th style="text-align:left;padding:3px 0">置信</th></tr></thead><tbody>' +
+        rows.map(function (r) {
+          var f = (r.favored || []).map(function (w, i) {
+            return (w === r.primary) ? "<b>" + esc0(w) + "</b>" : esc0(w);
+          }).join("、") || "—";
+          return "<tr><td style='padding:3px 10px 3px 0'>" + esc0(r.label) + "</td>" +
+            "<td style='padding:3px 10px 3px 0'>" + esc0(r.hhmm) + "</td>" +
+            "<td style='padding:3px 10px 3px 0'>" + esc0(r.bazi) + "</td>" +
+            "<td style='padding:3px 10px 3px 0'>" + f + "</td>" +
+            "<td style='padding:3px 0'>" + (r.conf == null ? "—" : r.conf) + "</td></tr>";
+        }).join("") + "</tbody></table></div>";
+    }
+    var verdict = "", vcolor = "#1f7a3f";
+    if (s && s.setChanged) {
+      var f0 = (rows[0].favored || []).join("、"), f2 = (rows[2].favored || []).join("、");
+      verdict = "<b>差半小时，喜用就变了</b>：" + f0 + " → " + f2 +
+        "。说明这个盘对时柱敏感——如果出生时间可能记错半小时，名字的五行取舍要重新想，不是换个字就能补。";
+      vcolor = "#a2540a";
+    } else if (s && s.leadChanged) {
+      verdict = "集合没变，但 <b>首席变了</b>（" + (rows[0].primary || "—") + " → " + (rows[2].primary || "—") +
+        "）：权重 1.0／0.8／0.7 会换位，候选排序跟着变，方向不变。";
+      vcolor = "#a2540a";
+    } else if (rows.length) {
+      verdict = "<b>前后半小时喜用不变</b>——这个盘对时辰不敏感，出生时间记个大概也不影响方向。";
+    }
+    /* 置信掉下来这件事要说出来：用户看不出「0.85 → 0.60」意味着什么，得给他一句人话。 */
+    if (rows.length >= 3 && rows[0].conf != null && rows[2].conf != null
+        && Math.abs(rows[2].conf - rows[0].conf) >= 0.05) {
+      verdict += "<br>顺带注意<b>置信在变</b>：" + rows[0].label + " " + rows[0].conf.toFixed(2) +
+        " → " + rows[2].label + " " + rows[2].conf.toFixed(2) + "——系统自己也在说这个时辰它拿不准。";
+    }
+    var edge = (s && s.edgeInMin != null && s.edgeInMin <= 30)
+      ? '<div style="color:#a2540a">你的出生时间离最近一次换时辰只有 <b>' + s.edgeInMin +
+        ' 分钟</b>——再往后一点时柱就换了，这也是为什么上面要给你看三行。' + "</div>" : "";
+    var sch = [];
+    if ((prof.xiaoyongWangshuai || []).length) sch.push("旺衰派 → " + prof.xiaoyongWangshuai.join("、"));
+    if ((prof.tiaohou || []).length) sch.push("调候用神 → " + prof.tiaohou.join("、") + "（给的是天干，起名按五行用）");
+    if (prof.geju) sch.push("格局 → " + prof.geju + (prof.geStatus ? "（" + prof.geStatus + "）" : ""));
+    if (prof.arbStatus) sch.push("三派仲裁 → " + prof.arbStatus + (prof.arbReason ? "（原因码 " + prof.arbReason + "）" : ""));
+    return '<details class="cal" style="margin:8px 0 0"><summary style="cursor:pointer;font-size:13px;color:#133c9a">' +
+      "为什么是这几个喜用（三派怎么说、前后半小时会不会变）</summary>" +
+      '<div class="mini" style="margin:6px 0 4px;line-height:1.8">' +
+      (sch.length ? sch.join("<br>") : "") +
+      (sch.length ? "<br>" : "") +
+      "<b>最终喜用：" + (prof.favored || []).join("、") + "</b>，置信 " + (prof.confidence != null ? prof.confidence.toFixed(2) : "—") +
+      "，状态 <code>" + esc0(prof.status || "") + "</code>。" +
+      '<div style="margin-top:6px"><b>最终喜用不是三派取交集</b>，而是把三维度的支持度按方向规则排一遍、取前三' +
+      '（<code>direction_fusion</code>；源码自己的说明是「工程方向规则；扶抑分歧不等于已验证的结构失败」）' +
+      '——所以它可能和单看旺衰派不一样，这不是矛盾，是加权之后的结果。' +
+      (prof.arbStatus ? "仲裁本身<b>没闭合</b>（<code>" + esc0(prof.arbStatus) +
+        (prof.arbReason ? "／" + esc0(prof.arbReason) : "") + "</code>），所以退到方向规则，只给方向、不给剂量。" : "") +
+      "</div></div>" +
+      (tbl ? "<div class='mini' style='margin:6px 0 2px'><b>把出生时间前后各挪 30 分钟，重排一次盘（下面三行是真排出来的，不是估的）：</b></div>" + tbl : "") +
+      (verdict ? '<div class="mini" style="margin-top:6px;color:' + vcolor + '">' + verdict + "</div>" : "") +
+      edge +
+      '<div class="mini" style="margin-top:8px;color:#8b95a6;line-height:1.75">' +
+      "<b>已知边界：</b>喜用是<b>方向</b>不是剂量——三派未闭合时（状态 != committed）给的是交集启发式，" +
+      "只承诺「往哪边偏」，不承诺分数刻度；分数本身的误差带是 ±0.003，不改变名次。" +
+      "调候用神是天干不是五行，所以它不直接进权重，只作为「这一盘冷不冷/燥不燥」的旁证。" +
+      "</div></details>";
+  }
+
   /* P98：把「本批撞没撞忌讳音」写在候选表正上方，用当前这批现算（不是引用 32 盘留档）。
      三种状态都要说：权重为 0（整项关）／这批 0 个（列出能撞的那几个字）／真撞了（点名）。 */
   function tabooLine(list, ctx) {
@@ -928,6 +1006,7 @@ th{color:var(--sub);font-weight:600;font-size:12px}
   ${(prof.tiaohou || []).length ? `<div class="mini">调候用神：${esc(prof.tiaohou.join("、"))}</div>` : ""}
   ${ctx.gen ? `<div class="mini">家族辈分字：<b>${esc(ctx.gen)}</b>（${ctx.genPos === 1 ? "第 1 字" : ctx.genPos === 2 ? "第 2 字" : "不指定位置"}）——按家长指定固定，其余字照常按喜用与顺口度排序。</div>` : ""}
   <div class="mini">喜用权重：首用 1.0／次用 0.8／第三 0.7／中性 0.3／慎用 −0.4／忌神 −1.0。字义五行「无定向」按 0.15 计，不占喜用额度。</div>
+  ${xiyongBlock(prof)}
 </div>`;
 
     // 对比表（家人挑选后生成的对比链接才有）
@@ -1702,5 +1781,5 @@ q 的影响是<b>等比</b>的：现在这一栏按 ${qNow.toFixed(2)} 算；${q
     return { rows: rows, bad: bad };
   }
 
-  global.REPORT = { CSS, body, build, card, praiseFor, link, decode, pack, unpack, voteCode, voteParse, voteTally, SHARE_BASE, esc, whyBlock, probeTable, prevLine, histTable, whyShort, histGroups, fpKey, fpTxt, fpShort, diffLine, diffTxt, diffTxtAt, recBlock, cardWhy, contribs, PART_LB, credBlock, family, famFacts, coverTxt, credLines, credCard, credSnap, credFromSnap, blindLine, tabooLine };
+  global.REPORT = { CSS, body, build, card, praiseFor, link, decode, pack, unpack, voteCode, voteParse, voteTally, SHARE_BASE, esc, whyBlock, probeTable, prevLine, histTable, whyShort, histGroups, fpKey, fpTxt, fpShort, diffLine, diffTxt, diffTxtAt, recBlock, cardWhy, contribs, PART_LB, credBlock, family, famFacts, coverTxt, credLines, credCard, credSnap, credFromSnap, blindLine, tabooLine, xiyongBlock };
 })(typeof window !== "undefined" ? window : globalThis);

@@ -478,6 +478,13 @@
   function tieCode(p) {
     p = Object.assign({}, p);
     if (!p.x) p.x = _tieToday();     // 旧调用方不必改：没给日期就按今天钉
+    /* P111：可选的「我是谁」。不是必填——不填时码和以前一模一样（老码也都还能开），
+       填了对方扫开就知道这张纸是谁打的，三个人围一张桌子也不会认错。
+       清洗放在这里而不是调用方：空白、全角空格、超长、空串都在一处收口。 */
+    if (p.f != null) {
+      p.f = String(p.f).replace(/[\s\u3000]+/g, "").slice(0, 6);
+      if (!p.f) delete p.f;
+    }
     const body = _tieB64(JSON.stringify(p));
     return "NZ2." + body + "." + _tieChk(body);
   }

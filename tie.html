@@ -19,6 +19,7 @@ button.primary{background:#1a4fa0;color:#fff;border-color:#1a4fa0}
 .card{background:#fff;border:1px solid #e1e6ef;border-radius:10px;padding:14px 15px;margin-top:14px;display:none}
 .card h2{font-size:15px;margin-bottom:2px}
 .card .meta{font-size:12px;color:#8b95a6;margin-bottom:10px}
+.card .from{font-size:12.5px;color:#3145a5;background:#f5f8fe;border-left:2.5px solid #c5d3ee;padding:5px 9px;border-radius:0 5px 5px 0;margin:-4px 0 9px;display:none}
 table{width:100%;border-collapse:collapse;table-layout:fixed;margin:6px 0 10px}
 th,td{padding:5px 6px;border-bottom:1px solid #eef0f4;text-align:left;font-size:12.5px;vertical-align:top}
 th{background:#fafbfc;color:#6b7688;font-weight:500;font-size:11.5px}
@@ -61,8 +62,8 @@ th .nm{font-size:14px;color:#20242c;font-weight:700}
   .hd-decide .ln{border-bottom:.4pt solid #b9c0cc;height:7.6mm}
   .hd-sign{font-size:6.8pt;color:#6b7688;margin-top:1.4mm}
   .hd-foot{margin-top:2mm;display:flex;gap:3mm;align-items:flex-start;padding-top:1.4mm;border-top:.4pt solid #d8dee9}
-  .hd-qr{width:34mm;height:34mm;flex:0 0 34mm}
-  .hd-qr svg{width:34mm;height:34mm;display:block}
+  .hd-qr{width:36mm;height:36mm;flex:0 0 36mm}
+  .hd-qr svg{width:36mm;height:36mm;display:block}
   .hd-note{font-size:6.6pt;color:#4a5568;line-height:1.5}
   .hd-note b{color:#1d2330}
   .hd-closer{margin-top:1.6mm;font-size:7pt;color:#3145a5;text-align:center}
@@ -85,12 +86,13 @@ th .nm{font-size:14px;color:#20242c;font-weight:700}
 <div class="card" id="card">
   <h2 id="ttl">这一档</h2>
   <div class="meta" id="meta"></div>
+  <div class="from" id="from"></div>
   <div class="age" id="age"></div>
   <table><thead id="thead"></thead><tbody id="tbody"></tbody></table>
   <div class="mini" id="tabNote">表里是这串码带来的几个数：笔画按简体、顺口是 0—1、粤语「0」最干净、换口径是分数变动绝对值、同名是区间中点、连读与坑是条数、依据 A—D、喜用贴合 0—1。</div>
 
   <div class="sect">
-    <div class="t">他勾的这几条 → 他那边算出来的话</div>
+    <div class="t" id="hisTitle">他勾的这几条 → 他那边算出来的话</div>
     <div class="out" id="his"></div>
   </div>
 
@@ -106,7 +108,7 @@ th .nm{font-size:14px;color:#20242c;font-weight:700}
   </div>
 
   <div class="foot"><b>这一页没有推荐。</b>它只把两个人各自在意的几条摊开；谁的名字更好，不在这张纸的权限里。<br>
-    码格式 NZ2：码尾两位是校验位（模 1296），改一个字符就打不开 · 这一页是引擎 2.1.0 出的；上面那串码可能是旧版签的，数值以码里为准</div>
+    码格式 NZ2：码尾两位是校验位（模 1296），改一个字符就打不开 · 这一页是引擎 2.2.0 出的；上面那串码可能是旧版签的，数值以码里为准</div>
 </div>
 
   <div class="hd-bar">
@@ -253,6 +255,13 @@ function _tieDays(x) {
 function tieCode(p) {
     p = Object.assign({}, p);
     if (!p.x) p.x = _tieToday();     // 旧调用方不必改：没给日期就按今天钉
+    /* P111：可选的「我是谁」。不是必填——不填时码和以前一模一样（老码也都还能开），
+       填了对方扫开就知道这张纸是谁打的，三个人围一张桌子也不会认错。
+       清洗放在这里而不是调用方：空白、全角空格、超长、空串都在一处收口。 */
+    if (p.f != null) {
+      p.f = String(p.f).replace(/[\s\u3000]+/g, "").slice(0, 6);
+      if (!p.f) delete p.f;
+    }
     const body = _tieB64(JSON.stringify(p));
     return "NZ2." + body + "." + _tieChk(body);
   }
@@ -266,14 +275,14 @@ const TIE_STALE_DAYS = 7;
 (function(){
   var LB = { k_st: "好写好认", k_ph: "念着顺", k_cant: "粤语不撞耳", k_cn: "换个算法也稳",
     k_dup: "不重名", k_cl: "连读不别扭", k_pit: "没有已知的坑", k_g: "字义有据", k_el: "合五行" };
-  var VER = "2.1.0";          // 这一页自己的引擎版本（码里那个 p.v 是签发时的版本，两者会不同）
+  var VER = "2.2.0";          // 这一页自己的引擎版本（码里那个 p.v 是签发时的版本，两者会不同）
   var ORDER = ["k_st", "k_ph", "k_cant", "k_cn", "k_dup", "k_cl", "k_pit", "k_g", "k_el"];
   var cur = null, mine = [];
   /* P110：纸上那个码扫出来应该直接是一页，而不是一段要人去贴的文本。
      所以默认把「网址 + #c=码」放进二维码；tie.html 自己认 #c=，扫开就展开。
      另一条路留着：只放码。给没有网、或者不想把链接散出去的人——扫出来是一段文本，贴进框里一样能用。 */
   var SITE = "https://george351419-sys.github.io/naming-report/tie.html";
-  var QR_MM = 34;                     // 纸上二维码边长（mm），与 CSS 的 .hd-qr 必须一致
+  var QR_MM = 36;                     // 纸上二维码边长（mm），与 CSS 的 .hd-qr 必须一致
   function hMode(){ var r = document.querySelector('input[name="hMode"]:checked'); return r ? r.value : "url"; }
   var $ = function(id){ return document.getElementById(id); };
   function esc(x){ return String(x == null ? "" : x).replace(/[&<>"]/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
@@ -364,7 +373,8 @@ const TIE_STALE_DAYS = 7;
     var onlyH = his.filter(function(k){ return mine.indexOf(k) < 0; });
     var onlyM = mine.filter(function(k){ return his.indexOf(k) < 0; });
     var h = "<p>重合一共有 <b>" + both.length + "</b> 条" + (both.length ? "（" + both.map(function(k){ return LB[k]; }).join("、") + "）" : "") + "。</p>";
-    if (onlyH.length) h += "<p>只有他勾了：" + onlyH.map(function(k){ return LB[k]; }).join("、") + "。</p>";
+    var F = (cur.f || "").trim();
+    if (onlyH.length) h += "<p>只有" + (F || "他") + "勾了：" + onlyH.map(function(k){ return LB[k]; }).join("、") + "。</p>";
     if (onlyM.length) h += "<p>只有你勾了：" + onlyM.map(function(k){ return LB[k]; }).join("、") + "。</p>";
     if (!onlyH.length && !onlyM.length) h += "<p><b>两边勾的完全一样。</b>那就照那段话看——差别只可能在你们各自怎么看那几条的分量，这机器不管。</p>";
     else if (!both.length) h += "<p><b>你们勾的没有一条重合。</b>这不是谁对：说明你俩在意的根本不是同一件事，先把「最不能失去哪条」说清楚，比继续比名字有用。</p>";
@@ -389,6 +399,11 @@ const TIE_STALE_DAYS = 7;
     $("err").style.display = "none";
     $("card").style.display = "block";
     $("ttl").textContent = "这 " + p.t.length + " 个名字怎么挑";
+    /* P111：码里带了名字就用名字，没带就还是「他」——不填也完全能用 */
+    var F = (p.f || "").trim();
+    $("from").style.display = F ? "block" : "none";
+    $("from").textContent = F ? "这张纸是 " + F + " 打给你的。" : "";
+    $("hisTitle").textContent = (F || "他") + "勾的这几条 → " + (F || "他") + "那边算出来的话";
     $("meta").textContent = (p.s ? p.s + "姓" : "") + (p.d ? "　·　" + p.d : "") +
       (p.r ? "　·　第 " + p.r + " 名这一档" : "") + (p.v ? "　·　这串码是引擎 " + p.v + " 签的" : "");
     drawAge(p);
@@ -428,8 +443,10 @@ const TIE_STALE_DAYS = 7;
     var h = "";
     h += '<div class="hd-k">一 张 交 接 纸 · 不 是 决 定 ， 是 记 录</div>';
     h += '<div class="hd-t">这 ' + cur.t.length + ' 个名字，我们讨论到哪一步</div>';
+    var F = (cur.f || "").trim();
     h += '<div class="hd-meta">' + esc((cur.s || "") + (cur.s ? "姓" : "")) + (cur.d ? "　·　" + esc(cur.d) : "") +
-         (cur.r ? "　·　第 " + cur.r + " 名这一档" : "") + "　·　" + esc(age) + '</div>';
+         (cur.r ? "　·　第 " + cur.r + " 名这一档" : "") +
+         (F ? "　·　<b>这张纸是 " + esc(F) + " 打给你的</b>" : "") + "　·　" + esc(age) + '</div>';
     /* 纸只有 A5：同一句话不印两遍。两边勾的一样，就写一遍并说明「你也勾了同样的」；
        收尾那句「占得多，不等于更好」在纸上挪到底部写一次，不在每段后面重复。 */
     var flat = function(html){
@@ -444,14 +461,15 @@ const TIE_STALE_DAYS = 7;
       h += '<div class="hd-sec"><div class="hd-lb">两边勾的一样：' + esc(nm(pk)) + '（你也勾了同样的几条）</div>' +
            '<div class="hd-out">' + flat(tieSay(cur.t, pk)) + '</div></div>';
     } else {
-      h += '<div class="hd-sec"><div class="hd-lb">他勾的：' + esc(nm(pk)) + '</div><div class="hd-out">' + flat(tieSay(cur.t, pk)) + '</div></div>';
+      h += '<div class="hd-sec"><div class="hd-lb">' + (F ? esc(F) + " 勾的：" : "他勾的：") + esc(nm(pk)) + '</div><div class="hd-out">' + flat(tieSay(cur.t, pk)) + '</div></div>';
       if (mk.length) h += '<div class="hd-sec"><div class="hd-lb">我勾的：' + esc(nm(mk)) + '</div><div class="hd-out">' + flat(tieSay(cur.t, mk)) + '</div></div>';
     }
     var cmp = $("cmpText").innerHTML;
     if (cmp && cmp.indexOf("你还没勾") < 0) h += '<div class="hd-cmp">' + cmp + '</div>';
     h += '<div class="hd-decide"><div class="lb2">我们讨论后决定的是（写在纸上，才是决定；这张纸只记到讨论为止）</div>' +
          '<div class="ln"></div><div class="ln"></div><div class="ln"></div>' +
-         '<div class="hd-sign">日期 ______　　在场 ______　　还没定也没关系：空着比瞎选好</div></div>';
+         '<div class="hd-sign">日期 ______　　在场 ______　　这份是谁打的 ______</div>' +
+         '<div class="hd-sign" style="margin-top:.6mm">还没定也没关系：空着比瞎选好</div></div>';
     var note;
     if (mode === "url") {
       note = '<b>扫这个码，直接打开这一页，两边对照已经在眼前。</b>不用打字、不用把码贴到哪儿。' +

@@ -113,6 +113,12 @@
   /* 生成矩阵：返回 {size, v, m:[[0/1]]}，1 = 黑 */
   function encode(text, opt) {
     opt = opt || {};
+    /* P110：mask 必须真的打上。格式信息里写死的是 mask 0，代码也必须按 mask 0 打点；
+       早期版本只在「调用方显式传 mask:0」时才打，于是 QR.svg()（不传 mask）印出来的码
+       格式位说 mask 0、数据却没打 mask —— 自相矛盾，任何解码器都读不出来。
+       现在默认就是 0，传别的值直接报错（格式位没实现）。 */
+    if (opt.mask != null && opt.mask !== 0) throw new Error("这一版只实现了 mask 0");
+    opt = Object.assign({}, opt, { mask: 0 });
     const bytes = utf8(text);
     const v = opt.version || pickVersion(bytes.length);
     if (!v) throw new Error("太长，一页二维码装不下（超过 v40 L）");
@@ -183,7 +189,7 @@
           const x = right - j, y = upward ? (size - 1 - vert) : vert;
           if (!fn[y][x]) {
             let bit = idx < bits.length ? bits[idx++] : 0;   // 余量补 0（标准做法）
-            if (opt.mask === 0) bit ^= ((x + y) % 2 === 0) ? 1 : 0;
+            bit ^= ((x + y) % 2 === 0) ? 1 : 0;   // mask 0：(x+y) 为偶则翻转
             m[y][x] = bit;
           }
         }

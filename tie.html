@@ -61,8 +61,8 @@ th .nm{font-size:14px;color:#20242c;font-weight:700}
   .hd-decide .ln{border-bottom:.4pt solid #b9c0cc;height:7.6mm}
   .hd-sign{font-size:6.8pt;color:#6b7688;margin-top:1.4mm}
   .hd-foot{margin-top:2mm;display:flex;gap:3mm;align-items:flex-start;padding-top:1.4mm;border-top:.4pt solid #d8dee9}
-  .hd-qr{width:29mm;height:29mm;flex:0 0 29mm}
-  .hd-qr svg{width:29mm;height:29mm;display:block}
+  .hd-qr{width:34mm;height:34mm;flex:0 0 34mm}
+  .hd-qr svg{width:34mm;height:34mm;display:block}
   .hd-note{font-size:6.6pt;color:#4a5568;line-height:1.5}
   .hd-note b{color:#1d2330}
   .hd-closer{margin-top:1.6mm;font-size:7pt;color:#3145a5;text-align:center}
@@ -72,7 +72,8 @@ th .nm{font-size:14px;color:#20242c;font-weight:700}
 <div class="k">只 读 页 · 不 落 库</div>
 <h1>别人勾的那一档</h1>
 <div class="lead">对方在比较卡上勾了几条、得出一段话，然后把这串码发给你。<b>把码贴进下面</b>，你会看到他勾的是哪几条、那段话是怎么来的；你也可以按自己的在意勾一次，两边摊开对照。<br>
-码里只有这几个名字的几项数值，<b>没有分数、没有报告、没有姓名以外的隐私</b>；这一页不联网、不存东西。</div>
+码里只有这几个名字的几项数值，<b>没有分数、没有报告、没有姓名以外的隐私</b>；这一页不联网、不存东西。<br>
+<b>如果是从纸上的二维码扫进来的</b>，这一页应该已经自己展开了——不用再贴。没展开，说明链接被折断了，让对方重发。</div>
 
 <div class="paste">
   <textarea id="code" placeholder="NZ2.……（以 NZ2. 开头的一串）"></textarea>
@@ -105,13 +106,20 @@ th .nm{font-size:14px;color:#20242c;font-weight:700}
   </div>
 
   <div class="foot"><b>这一页没有推荐。</b>它只把两个人各自在意的几条摊开；谁的名字更好，不在这张纸的权限里。<br>
-    码格式 NZ2：码尾两位是校验位（模 1296），改一个字符就打不开 · 这一页是引擎 2.0.0 出的；上面那串码可能是旧版签的，数值以码里为准</div>
+    码格式 NZ2：码尾两位是校验位（模 1296），改一个字符就打不开 · 这一页是引擎 2.1.0 出的；上面那串码可能是旧版签的，数值以码里为准</div>
 </div>
 
   <div class="hd-bar">
     <button id="mkHandoff">打一张交接纸（A5）</button>
     <span class="mini">A5 一张：两边勾的、那段话、留白写你们的决定、右下角印二维码。纸上是记录，不是结论。</span>
   </div>
+  <!-- P110：码里放什么，是两种用法，不是一个更高级的版本 -->
+  <div class="hd-bar" id="hdModeBar">
+    <span class="mini">码里放什么：</span>
+    <label class="mini"><input type="radio" name="hMode" value="url" checked> 网址 + 码（扫了直接打开，对照已经在眼前）</label>
+    <label class="mini"><input type="radio" name="hMode" value="raw"> 只放码（不联网也能看：扫出来是一段以 NZ2. 开头的文本）</label>
+  </div>
+  <div class="mini" id="hdModeNote" style="margin-top:4px"></div>
 </div>
 
 <!-- 注意：本地双击（file://）时 ?v= 会被当成文件名，脚本会 404。所以这两个不挂版本号 -->
@@ -258,9 +266,15 @@ const TIE_STALE_DAYS = 7;
 (function(){
   var LB = { k_st: "好写好认", k_ph: "念着顺", k_cant: "粤语不撞耳", k_cn: "换个算法也稳",
     k_dup: "不重名", k_cl: "连读不别扭", k_pit: "没有已知的坑", k_g: "字义有据", k_el: "合五行" };
-  var VER = "2.0.0";          // 这一页自己的引擎版本（码里那个 p.v 是签发时的版本，两者会不同）
+  var VER = "2.1.0";          // 这一页自己的引擎版本（码里那个 p.v 是签发时的版本，两者会不同）
   var ORDER = ["k_st", "k_ph", "k_cant", "k_cn", "k_dup", "k_cl", "k_pit", "k_g", "k_el"];
   var cur = null, mine = [];
+  /* P110：纸上那个码扫出来应该直接是一页，而不是一段要人去贴的文本。
+     所以默认把「网址 + #c=码」放进二维码；tie.html 自己认 #c=，扫开就展开。
+     另一条路留着：只放码。给没有网、或者不想把链接散出去的人——扫出来是一段文本，贴进框里一样能用。 */
+  var SITE = "https://george351419-sys.github.io/naming-report/tie.html";
+  var QR_MM = 34;                     // 纸上二维码边长（mm），与 CSS 的 .hd-qr 必须一致
+  function hMode(){ var r = document.querySelector('input[name="hMode"]:checked'); return r ? r.value : "url"; }
   var $ = function(id){ return document.getElementById(id); };
   function esc(x){ return String(x == null ? "" : x).replace(/[&<>"]/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
 
@@ -358,12 +372,15 @@ const TIE_STALE_DAYS = 7;
     $("cmpText").innerHTML = h;
   }
 
-  function open(code){
+  function open(code, viaLink){
     var p = null;
     try { p = tieParse(code); } catch (e) { p = null; }
     if (!p || !p.t || p.t.length < 2) {
       $("err").style.display = "block";
-      $("err").textContent = code.trim() ? "这串码打不开：可能少复制了一段、或者被改过（码尾那两位是校验）。请让对方重新点一次「发给对方」。"
+      $("err").textContent = code.trim()
+        ? (viaLink
+            ? "链接里的码打不开：多半是链接太长，被聊天软件折行截断了（码里改一个字符，码尾那两位校验就对不上）。让对方把码「单独复制」一份发过来，或者把这张纸上的码重新扫一次。"
+            : "这串码打不开：可能少复制了一段、或者被改过（码尾那两位是校验）。请让对方重新点一次「发给对方」。")
         : "先把码贴进上面的框里。";
       $("card").style.display = "none";
       return;
@@ -390,9 +407,18 @@ const TIE_STALE_DAYS = 7;
     var pk = (cur.k || []).filter(function(k){ return LB[k]; });
     var mk = mine.slice();
     var code = ($("code").value || "").trim();
-    var svg = "";
-    try { svg = (window.QR ? QR.svg(code, { width: 200 }) : ""); } catch (e) { svg = ""; }
+    /* 载荷决定扫码之后发生什么：网址 → 直接打开这一页并展开；只码 → 一段要贴的文本 */
+    var mode = hMode();
+    var payload = (mode === "url") ? (SITE + "#c=" + code) : code;
+    var svg = "", qv = 0, qn = 0;
+    try {
+      var q = window.QR ? QR.encode(payload) : null;
+      qv = q ? q.v : 0; qn = q ? q.size : 0;
+      svg = q ? QR.svg(payload, { width: 640 }) : "";
+    } catch (e) { svg = ""; }
     if (!svg) svg = '<div style="font-size:6pt;color:#a33">这串码太长，二维码装不下</div>';
+    var perMod = qn ? (QR_MM / (qn + 8)).toFixed(2) : "?";
+    window.__hInfo = { mode: mode, len: payload.length, v: qv, modules: qn, mm: QR_MM, perMod: perMod };
     var nm = function(ks){ return ks.length ? ks.map(function(k){ return LB[k]; }).join("、") : "（一条都没勾）"; };
     var d = new Date();
     var p2 = function(n){ return ("0" + n).slice(-2); };
@@ -426,15 +452,35 @@ const TIE_STALE_DAYS = 7;
     h += '<div class="hd-decide"><div class="lb2">我们讨论后决定的是（写在纸上，才是决定；这张纸只记到讨论为止）</div>' +
          '<div class="ln"></div><div class="ln"></div><div class="ln"></div>' +
          '<div class="hd-sign">日期 ______　　在场 ______　　还没定也没关系：空着比瞎选好</div></div>';
-    h += '<div class="hd-foot"><div class="hd-qr">' + svg + '</div><div class="hd-note">' +
-         '<b>扫这个码，打开同一页。</b>你会看到两边各勾了什么、那段话是怎么来的；也能再勾一次对照。<br>' +
-         '<span style="color:#8a6a1e">打印请用 100% 比例（A5），缩印会把码扫不出。</span><br>' +
+    var note;
+    if (mode === "url") {
+      note = '<b>扫这个码，直接打开这一页，两边对照已经在眼前。</b>不用打字、不用把码贴到哪儿。' +
+        '扫开的是 <b>george351419-sys.github.io</b> 上的同一页（这一页不联网、不存东西）。<br>' +
+        '<span style="color:#8a6a1e">打印请用 100% 比例（A5），缩印会把码扫不出。</span>';
+    } else {
+      note = '<b>扫这个码，出来的是一段以 NZ2. 开头的文本。</b>把它整段复制，贴到那一页的框里，就能看到两边各勾了什么。' +
+        '这一版没有放进网址，所以扫开只是一段字——给没有网、或者不想把链接散出去的人用。<br>' +
+        '<span style="color:#8a6a1e">打印请用 100% 比例（A5），缩印会把码扫不出。</span>';
+    }
+    h += '<div class="hd-foot"><div class="hd-qr">' + svg + '</div><div class="hd-note">' + note + '<br>' +
          '纸上的字是记录，不是结论——<b>它不会因为印出来就变成推荐。</b><br>' +
-         '码只带这几个名字的几项数值，没有分数、没有报告。</div></div>';
+         '码只带这几个名字的几项数值，没有分数、没有报告。<br>' +
+         '<span style="color:#9aa4b4">码：v' + qv + '／每格约 ' + perMod + 'mm／' + payload.length + ' 字符</span></div></div>';
     h += '<div class="hd-closer">占得多，不等于更好；这几个名字里挑哪个，还是你们的事。<b>这张纸没有推荐。</b></div>';
     h += '<div class="hd-end">生成于 ' + stamp + '　·　引擎 ' + esc(VER) + '　·　这张纸没有推荐</div>';
     $("handoff").innerHTML = h;
   }
+
+  function refreshModeNote(){
+    var el = $("hdModeNote"); if (!el) return;
+    el.innerHTML = (hMode() === "url")
+      ? "纸上印的是网址 + 码：手机扫一下直接进这一页，对照已经展开。<b>扫了会先打开一个网页</b>——要有网。"
+      : "纸上只印码：扫出来是一段 NZ2. 开头的文本，得复制、再贴到页面里的框。<b>不用网也能看</b>，但多两步。";
+  }
+  [].slice.call(document.querySelectorAll('input[name="hMode"]')).forEach(function(r){
+    r.addEventListener("change", function(){ refreshModeNote(); if (cur) drawHandoff(); });
+  });
+  refreshModeNote();
 
   $("mkHandoff").onclick = function(){
     if (!cur) { alert("先把码贴进上面的框里，再打这张纸。"); return; }
@@ -447,11 +493,19 @@ const TIE_STALE_DAYS = 7;
 
   $("go").onclick = function(){ open($("code").value); };
   $("code").addEventListener("keydown", function(e){ if ((e.metaKey || e.ctrlKey) && e.key === "Enter") open($("code").value); });
-  // 允许用 #c= 直接带码进来（微信里点链接更方便）
-  (function(){
-    var m = /[#?&]c=([^&]+)/.exec(location.href);
-    if (m) { var c = decodeURIComponent(m[1]); $("code").value = c; open(c); }
-  })();
+  /* P110：扫码直达。#c= 后面就是码——纸上二维码扫出来就是这种链接，打开即展开，不用点任何东西。
+     也监听 hashchange：同一页再扫另一个码、或从浏览器历史里回来，都能立刻换。
+     注意：码里若带 & 会被 hash 提早截断，所以解析只认到 & 和 # 为止（码本身是 base64url，不含这两个字符）。 */
+  function fromHash(){
+    var m = /[#?&]c=([^&#]+)/.exec(location.href);
+    if (!m) return false;
+    var c = decodeURIComponent(m[1]);
+    $("code").value = c;
+    open(c, true);
+    return true;
+  }
+  window.addEventListener("hashchange", fromHash);
+  fromHash();
 })();
 </script>
 <div class="handoff" id="handoff"></div>

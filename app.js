@@ -456,7 +456,28 @@
   function _tieChk(s) { let h = 11; for (const c of s) h = (h * 37 + c.charCodeAt(0)) % 1296; return h.toString(36).padStart(2, "0"); }
 
   /** 一档人勾出来的东西 → 短码。只带「重算结论所需的最小数据」，不带分数、不带报告。 */
+  /* P108：码要有寿命。一家人讨论半个月很正常，引擎却一直在改——
+     一张不带日期的码，隔了半个月还在传，看到的人没法知道「这数是不是现在的数」。
+     所以签发时自动钉上日期（YYMMDD，六位、够用、不占地方）。 */
+  const TIE_STALE_DAYS = 7;          // 7 天是助手定的提醒线，不是行业标准；超了只提示，不拦
+  function _tieToday() {
+    const d = new Date(), p = n => ("0" + n).slice(-2);
+    return String(d.getFullYear()).slice(2) + p(d.getMonth() + 1) + p(d.getDate());
+  }
+  /* 今天距签发日几天。格式不对、或算不出来，返回 null（不假装知道）。 */
+  function _tieDays(x) {
+    const m = /^(\d{2})(\d{2})(\d{2})$/.exec(String(x || ""));
+    if (!m) return null;
+    const y = 2000 + +m[1], mo = +m[2] - 1, dd = +m[3];
+    if (mo < 0 || mo > 11 || dd < 1 || dd > 31) return null;
+    const t = new Date(y, mo, dd);
+    if (isNaN(t.getTime())) return null;
+    const n = new Date();
+    return Math.round((new Date(n.getFullYear(), n.getMonth(), n.getDate()) - t) / 86400000);
+  }
   function tieCode(p) {
+    p = Object.assign({}, p);
+    if (!p.x) p.x = _tieToday();     // 旧调用方不必改：没给日期就按今天钉
     const body = _tieB64(JSON.stringify(p));
     return "NZ2." + body + "." + _tieChk(body);
   }
@@ -464,7 +485,9 @@
      所以把函数本体当字符串导出、由各处内联——不是复制粘贴两份逻辑，是同一份源码。 */
   let TIE_SRC = null;
   function tieSrc() {
-    if (!TIE_SRC) TIE_SRC = [tieSay, _tieB64, _tieUnb64, _tieChk, tieCode, tieParse].map(f => f.toString()).join("\n");
+    if (!TIE_SRC) TIE_SRC = [tieSay, _tieB64, _tieUnb64, _tieChk, _tieToday, _tieDays, tieCode, tieParse]
+      .map(f => f.toString()).join("\n")
+      + "\nconst TIE_STALE_DAYS = " + TIE_STALE_DAYS + ";";
     return TIE_SRC;
   }
 
@@ -1622,7 +1645,7 @@
   }
 
   global.APP = { generate, generateSingle, scoreOne, scoreOne1, mkCtx, quotaProbe, wuge, sancai: sancaiOf, shapeOf, toneOf, shuli, normWeights, MAP, CH, clash, colloc,
-    dupRisk, soundRisk, dupPen, dupLevel, fmtDup, provMult, famOf, euphN, tieIndex, tieNote, tieCompare, tieRows, tieSay, tieCode, tieParse, tieSrc, ivOfName, TIE_KEYS, TIE_BAND, anchorOf, soundAgeOf, ivOf, dupPenIv, soundRiskIv,
+    dupRisk, soundRisk, dupPen, dupLevel, fmtDup, provMult, famOf, euphN, tieIndex, tieNote, tieCompare, tieRows, tieSay, tieCode, tieParse, tieSrc, ivOfName, _tieDays, _tieToday, TIE_KEYS, TIE_STALE_DAYS, TIE_BAND, anchorOf, soundAgeOf, ivOf, dupPenIv, soundRiskIv,
     singleIv, Q_BAND, Q_LO, Q_HI, Q_DEFAULT, setSingleQ, getSingleQ, qNoteText,
     dialectHit, tabooReach, tabooDetail, dialEff, dialNoteText, DSENS, W_MAX_DIALECT, SURCANT, surCantNote, dialBlind, blindText,
     knownPit, pitCount,

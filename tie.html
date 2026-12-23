@@ -51,6 +51,7 @@ th .nm{font-size:14px;color:#20242c;font-weight:700}
 <div class="card" id="card">
   <h2 id="ttl">这一档</h2>
   <div class="meta" id="meta"></div>
+  <div class="age" id="age"></div>
   <table><thead id="thead"></thead><tbody id="tbody"></tbody></table>
   <div class="mini" id="tabNote">表里是这串码带来的几个数：笔画按简体、顺口是 0—1、粤语「0」最干净、换口径是分数变动绝对值、同名是区间中点、连读与坑是条数、依据 A—D、喜用贴合 0—1。</div>
 
@@ -71,7 +72,7 @@ th .nm{font-size:14px;color:#20242c;font-weight:700}
   </div>
 
   <div class="foot"><b>这一页没有推荐。</b>它只把两个人各自在意的几条摊开；谁的名字更好，不在这张纸的权限里。<br>
-    码格式 NZ2：码尾两位是校验位（模 1296），改一个字符就打不开 · 这一页是引擎 1.98.0 出的；上面那串码可能是旧版签的，数值以码里为准</div>
+    码格式 NZ2：码尾两位是校验位（模 1296），改一个字符就打不开 · 这一页是引擎 1.99.0 出的；上面那串码可能是旧版签的，数值以码里为准</div>
 </div>
 </div>
 <script>
@@ -185,7 +186,23 @@ function tieSay(M, on) {
 function _tieB64(s) { return btoa(unescape(encodeURIComponent(s))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); }
 function _tieUnb64(s) { return decodeURIComponent(escape(atob(s.replace(/-/g, "+").replace(/_/g, "/")))); }
 function _tieChk(s) { let h = 11; for (const c of s) h = (h * 37 + c.charCodeAt(0)) % 1296; return h.toString(36).padStart(2, "0"); }
+function _tieToday() {
+    const d = new Date(), p = n => ("0" + n).slice(-2);
+    return String(d.getFullYear()).slice(2) + p(d.getMonth() + 1) + p(d.getDate());
+  }
+function _tieDays(x) {
+    const m = /^(\d{2})(\d{2})(\d{2})$/.exec(String(x || ""));
+    if (!m) return null;
+    const y = 2000 + +m[1], mo = +m[2] - 1, dd = +m[3];
+    if (mo < 0 || mo > 11 || dd < 1 || dd > 31) return null;
+    const t = new Date(y, mo, dd);
+    if (isNaN(t.getTime())) return null;
+    const n = new Date();
+    return Math.round((new Date(n.getFullYear(), n.getMonth(), n.getDate()) - t) / 86400000);
+  }
 function tieCode(p) {
+    p = Object.assign({}, p);
+    if (!p.x) p.x = _tieToday();     // 旧调用方不必改：没给日期就按今天钉
     const body = _tieB64(JSON.stringify(p));
     return "NZ2." + body + "." + _tieChk(body);
   }
@@ -195,13 +212,44 @@ function tieParse(code) {
     if (_tieChk(m[1]) !== m[2]) return null;
     try { return JSON.parse(_tieUnb64(m[1])); } catch (e) { return null; }
   }
+const TIE_STALE_DAYS = 7;
 (function(){
   var LB = { k_st: "好写好认", k_ph: "念着顺", k_cant: "粤语不撞耳", k_cn: "换个算法也稳",
     k_dup: "不重名", k_cl: "连读不别扭", k_pit: "没有已知的坑", k_g: "字义有据", k_el: "合五行" };
+  var VER = "1.99.0";          // 这一页自己的引擎版本（码里那个 p.v 是签发时的版本，两者会不同）
   var ORDER = ["k_st", "k_ph", "k_cant", "k_cn", "k_dup", "k_cl", "k_pit", "k_g", "k_el"];
   var cur = null, mine = [];
   var $ = function(id){ return document.getElementById(id); };
   function esc(x){ return String(x == null ? "" : x).replace(/[&<>"]/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
+
+  /* P108：这码多旧。7 天是助手定的提醒线，超了只提示、不拦——
+     一家人讨论半个月很正常，票数不该因为「码旧了」就作废。 */
+  function drawAge(p){
+    var el = $("age"); el.className = "age"; el.textContent = "";
+    if (!p.x) {
+      el.className = "age same";
+      el.textContent = "这串码没带签发日期（1.98 及更早签的码都没有）。它不算坏，但也看不出多旧——数仍以码里为准。";
+      return;
+    }
+    var days = _tieDays(p.x);
+    if (days === null) return;
+    var x = String(p.x), dstr = "20" + x.slice(0,2) + " 年 " + (+x.slice(2,4)) + " 月 " + (+x.slice(4,6)) + " 日";
+    if (days < 0) {
+      el.className = "age same";
+      el.textContent = "这串码的签发日期是 " + dstr + "，在今天之后——对面那台设备的钟可能不准。日子对不上，数还是码里的数。";
+      return;
+    }
+    if (days <= TIE_STALE_DAYS) return;   // 7 天内不打扰
+    el.className = "age old";
+    var head = "这串码是 " + dstr + " 签的，到今天 " + days + " 天";
+    if (p.v && p.v === VER) {
+      // 同一个版本号就别编「引擎改过」——那是假的。同版本只能说到「应该没变」
+      el.textContent = head + "；引擎还是同一个版本（" + VER + "），数应该没变，只是这码放了 " + days + " 天。想确认，让他用今天的页面重发一次即可。";
+    } else {
+      el.textContent = head + (p.v ? "；当时引擎 " + p.v + "，这一页是 " + VER + "，引擎这段时间改过——他那边的话是按旧引擎的数算的。" : "；") +
+        "它没坏，只是旧了：想知道现在的数，让他用今天的页面重发一次。";
+    }
+  }
 
   function drawTable(p){
     var M = p.t || [];
@@ -284,6 +332,7 @@ function tieParse(code) {
     $("ttl").textContent = "这 " + p.t.length + " 个名字怎么挑";
     $("meta").textContent = (p.s ? p.s + "姓" : "") + (p.d ? "　·　" + p.d : "") +
       (p.r ? "　·　第 " + p.r + " 名这一档" : "") + (p.v ? "　·　这串码是引擎 " + p.v + " 签的" : "");
+    drawAge(p);
     drawTable(p);
     $("his").innerHTML = tieSay(p.t, (p.k || []).filter(function(k){ return LB[k]; }));
     drawMineBoxes();

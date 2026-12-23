@@ -109,16 +109,18 @@
     for (const x of CANT_INI) if (s.startsWith(x) && s.length > x.length) { ini = x; s = s.slice(x.length); break; }
     return { ini, fin: s, tone, syl: (syl || "").trim().toLowerCase() };
   }
+  // P97 起 CANT_IDX 不再用于判分（近音那档已撤），只留给核查脚本按音节反查。
   const CANT_IDX = {};
   for (const k in CANT_TABOO) {
     const p = parseJyut(k);
     CANT_IDX[p.ini + "|" + p.fin] = { tone: p.tone, syl: k, word: CANT_TABOO[k][0], why: CANT_TABOO[k][1] };
   }
+  // P97：只认「完全同音」（同声韵同调）。异调不判——粤语 6 个声调，异调即异词
+  //（瑞 seoi6 / 衰 seoi1、秋 cau1 / 臭 cau3），实测那一档把 22 个名池字判成忌讳，
+  //  其中 12 个是 S/A 层高分字（瑞·穗·珊·鸿·芙·秋），是系统性误伤，整档撤掉。
   function dialectHit(c) {
     if (!c._cs) return null;
     if (CANT_TABOO[c._cs]) return { pen: 0.5, word: CANT_TABOO[c._cs][0], kind: "同音", why: CANT_TABOO[c._cs][1] };
-    const t = CANT_IDX[c._ci + "|" + c._cf];
-    if (t && t.tone !== c._ct) return { pen: 0.3, word: t.word, kind: "近音", why: t.why };
     return null;
   }
   const UNDIRECT = 0.15;          // 「无定向」字的中性权：不违背喜用，但不能单靠它撑起一个名
@@ -513,8 +515,16 @@
     const e = dialEff(v);
     if (!e) return "方言项不参与打分：撞音不扣分。";
     if (Number(v) < 1e-9) return `<b>0＝关：</b>撞忌讳音不扣分。要开就往右拖。`;
-    const tail = hit ? `实测 ${cand} 个候选里只有 ${hit} 个撞音，所以你多半感觉不到它。` : "";
     const pts = (50 * Number(v)).toFixed(1);   // 0.5 × 权重 × 100（百分制），不是 0—1 尺度
+    /* P97：只判「完全同音」之后，实测样本里一个撞音名都没有（32 盘 753 候选，0 个）。
+       这时候还写「平均掉 0.0 名」等于拿一个刻度骗人——所以换一整句话，说清「没人可掉」，
+       但仍然保留「撞一次扣几分」这个真实存在的罚则，因为换个命盘就可能踩到书/舒/玖。 */
+    if (!hit) {
+      return `<b>这一批实测里没有撞音名。</b>32 盘 ${cand} 个候选，没有一个与忌讳音节<b>完全同音</b>，` +
+        `所以「掉几名」只能是 0——拖它只会按比例微调其它项的权重，不会让某个名字因此下沉。` +
+        `撞一次仍然扣 <b>${pts} 分</b>（百分制），只是这一批里没人踩到；换个命盘就可能踩到书／舒／玖这类字。`;
+    }
+    const tail = `实测 ${cand} 个候选里只有 ${hit} 个撞音，所以你多半感觉不到它。`;
     return `撞忌讳音的名字平均掉 <b>${e.dropAvg.toFixed(1)} 名</b>（最深 ${e.dropMax} 名）；` +
       `权重 ${f(v)} ＝撞一次扣 <b>${pts} 分</b>（百分制）。${tail}`;
   }
@@ -1248,7 +1258,7 @@
   global.APP = { generate, generateSingle, scoreOne, scoreOne1, mkCtx, quotaProbe, wuge, sancai: sancaiOf, shapeOf, toneOf, shuli, normWeights, MAP, CH, clash, colloc,
     dupRisk, soundRisk, dupPen, dupLevel, fmtDup, provMult, famOf, euphN, anchorOf, soundAgeOf, ivOf, dupPenIv, soundRiskIv,
     singleIv, Q_BAND, Q_LO, Q_HI, Q_DEFAULT, setSingleQ, getSingleQ, qNoteText,
-    dialEff, dialNoteText, DSENS, W_MAX_DIALECT, SURCANT, surCantNote, dialBlind, blindText,
+    dialectHit, dialEff, dialNoteText, DSENS, W_MAX_DIALECT, SURCANT, surCantNote, dialBlind, blindText,
     knownPit, pitCount,
     get Q_SINGLE() { return Q_SINGLE; } };
 })(typeof window !== "undefined" ? window : globalThis);

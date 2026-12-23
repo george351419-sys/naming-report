@@ -1021,7 +1021,7 @@ q 的影响是<b>等比</b>的：现在这一栏按 ${qNow.toFixed(2)} 算；${q
     h += `<h2>${ctx.compare && list.length > 1 ? "五" : "四"}、这些分数怎么来的</h2><div class="card mini">
   <div><b>1. 喜用不是估算。</b>四柱、旺衰、格局、调候、喜用由 <code>bazi_core</code> 在浏览器里原样计算（调候／格局／旺衰三派仲裁，含从格识别），与命令行同源同值。</div>
   <div><b>2. 81 数理吉凶不做判定、不计分。</b>同一名字换一套笔画口径，五格数就变、吉凶结论跟着翻，说明它不是名字的属性；本工具只把它当书写习惯的副产品。</div>
-  <div><b>3. 粤语方言只扣分、不加分。</b>同音忌讳 −0.5、异调近音 −0.3、名内粤拼重复 −0.3，用来避险，不用来选优。权重由用户调（本次 ${dialect.toFixed(2)}）。<br>${coverTxt()}${surTxt(ctx.surname) ? "<br>" + surTxt(ctx.surname) : ""}${(() => {
+  <div><b>3. 粤语方言只扣分、不加分。</b>完全同音忌讳 −0.5、名内粤拼重复 −0.3（<b>异调近音这一档已撤</b>：粤语异调即异词，实测会把瑞／珊／鸿这类字误判），用来避险，不用来选优。权重由用户调（本次 ${dialect.toFixed(2)}）。<br>${coverTxt()}${surTxt(ctx.surname) ? "<br>" + surTxt(ctx.surname) : ""}${(() => {
       if (!(typeof APP !== "undefined" && APP.blindText)) return "";
       const t = APP.blindText(list, ctx.surname || "", dialect, true);
       return t ? "<br><b>这一批到底查了多少：</b>" + t : "";

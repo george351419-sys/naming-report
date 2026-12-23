@@ -71,7 +71,7 @@ th .nm{font-size:14px;color:#20242c;font-weight:700}
   </div>
 
   <div class="foot"><b>这一页没有推荐。</b>它只把两个人各自在意的几条摊开；谁的名字更好，不在这张纸的权限里。<br>
-    码格式 NZ2：码尾两位是校验位（模 1296），改一个字符就打不开 · 由起名引擎生成 · 引擎 1.98.0</div>
+    码格式 NZ2：码尾两位是校验位（模 1296），改一个字符就打不开 · 这一页是引擎 1.98.0 出的；上面那串码可能是旧版签的，数值以码里为准</div>
 </div>
 </div>
 <script>
@@ -283,7 +283,7 @@ function tieParse(code) {
     $("card").style.display = "block";
     $("ttl").textContent = "这 " + p.t.length + " 个名字怎么挑";
     $("meta").textContent = (p.s ? p.s + "姓" : "") + (p.d ? "　·　" + p.d : "") +
-      (p.r ? "　·　第 " + p.r + " 名这一档" : "") + (p.v ? "　·　引擎 " + p.v : "");
+      (p.r ? "　·　第 " + p.r + " 名这一档" : "") + (p.v ? "　·　这串码是引擎 " + p.v + " 签的" : "");
     drawTable(p);
     $("his").innerHTML = tieSay(p.t, (p.k || []).filter(function(k){ return LB[k]; }));
     drawMineBoxes();

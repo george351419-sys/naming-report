@@ -1813,7 +1813,7 @@ tr.tot td{font-variant-numeric:tabular-nums;font-size:11px}
     <div id="tieCodeBox" style="display:none;margin-top:2mm">
       <textarea id="tieCodeVal" readonly style="width:100%;height:15mm;font:8.6px ui-monospace,Menlo,monospace;border:1px solid #dfe6f2;border-radius:4px;padding:1.4mm;resize:none;color:#31405a"></textarea>
       <div style="display:flex;gap:2mm;align-items:center;margin-top:1mm">
-        <button id="tieCodeCopy" style="font:inherit;font-size:9px;padding:1mm 2.6mm;border:1px solid #c9d6ef;border-radius:4px;background:#fff;color:#1a4fa0;cursor:pointer">复制</button>
+        <button id="tieCodeCopy" style="font:inherit;font-size:9px;padding:1mm 2.6mm;border:1px solid #c9d6ef;border-radius:4px;background:#fff;color:#1a4fa0;cursor:pointer;white-space:nowrap">复制</button>
         <span class="mini" id="tieCodeHint"></span>
       </div>
     </div>

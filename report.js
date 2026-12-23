@@ -1073,7 +1073,10 @@ ${row("忌音", s => (s.cantHit || []).length ? `<span style="color:#a2540a">${e
 </tbody></table></div>`;
     }
 
-    // 候选表
+    // 候选表（P103：名次用并列制——分差 < 0.003 共享名次，不印不存在的先后）
+    const TI = (typeof APP !== "undefined" && APP.tieIndex) ? APP.tieIndex(list) : null;
+    const tRank = i => TI ? TI[i].rank : i + 1;
+    const tTie = i => (TI && TI[i].tieN > 1) ? '<span class="mini" style="color:#8b95a6"> 并列' + TI[i].tieN + "</span>" : "";
     h += `<h2>${ctx.compare && list.length > 1 ? "三" : "二"}、候选（按综合分排序）</h2>
 ${prevLine(ctx, list)}
 ${diffLine(list, { dialect: dialect })}
@@ -1082,12 +1085,13 @@ ${diffLine(list, { dialect: dialect })}
 <div class="tw"><table class="cand"><thead><tr><th>#</th><th>姓名</th><th>五格（天/人/地/外/总）${srcTag("stat")}</th><th>三才</th><th>调型</th><th>${ctx.dupMode === "sound" ? "同音/年" : "同名/年（区间）"}${srcTag("est")}</th><th>分${srcTag("cal")}</th></tr></thead><tbody>`;
     list.forEach((s, i) => {
       const w = s.wuge;
-      h += `<tr><td>${i + 1}</td><td><b>${esc(s.name)}</b></td>
+      h += `<tr><td>${tRank(i)}${tTie(i)}</td><td><b>${esc(s.name)}</b></td>
 <td class="mini">${w.天格}/${w.人格}/${w.地格}/${w.外格}/${w.总格}</td>
 <td>${esc(s.sancai)}</td><td class="mini">${s.tones.join("-")}</td>
 <td class="mini">${ctx.dupMode === "sound" ? fmtDup(s.dupSound != null ? s.dupSound : s.dup) : (ivYr(s, ctx.surname) || fmtDup(s.dup))}</td><td class="sc">${s.total.toFixed(3)}</td></tr>`;
     });
     h += `</tbody></table></div>`;
+    if (TI) h += `<div class="mini" style="margin:4px 0 0;color:#6b7688">${APP.tieNote(list, TI)}</div>`;
     // P85：单字名不估同名人数——把「为什么不给数」写在表下面，而不是留一行「—」让人猜
     if (list.length && isOne(list[0])) {
       const iv0 = ivOf(list[0], ctx.surname) || {};
@@ -1144,7 +1148,7 @@ q 的影响是<b>等比</b>的：现在这一栏按 ${qNow.toFixed(2)} 算；${q
       const chars = [...s.given].map(c => MAP[c] || { c: c });
       const p = s.parts || {};
       h += `<div class="card">
-  <div class="name">${i + 1}. ${esc(s.name)}<span class="sc">${s.total.toFixed(3)}</span></div>
+  <div class="name">${tRank(i)}. ${esc(s.name)}<span class="sc">${s.total.toFixed(3)}</span>${TI && TI[i].tieN > 1 ? `<span class="mini" style="color:#8b95a6;margin-left:6px">与另外 ${TI[i].tieN - 1} 个名字并列（分差 &lt; 0.003，不分先后）</span>` : ""}</div>
   ${(s.cl && s.cl.length) ? `<div class="mini" style="color:#3145a5">连读提示（不参与打分）：${esc(s.cl.join("；"))}</div>` : ""}
   <div class="tw"><table class="chr"><thead><tr><th>字</th><th>拼音</th><th>字义五行</th><th>证据</th><th>库层</th><th>雅度</th><th>康/简</th><th>依据</th></tr></thead><tbody>
   ${chars.map(c => `<tr><td><b>${esc(c.c)}</b></td><td>${esc(c.p)}</td><td>${esc(c.w)}</td><td>${esc(c.g)}</td>
@@ -1428,6 +1432,10 @@ q 的影响是<b>等比</b>的：现在这一栏按 ${qNow.toFixed(2)} 算；${q
     const list = ctx.list, s = list[idx || 0], prof = ctx.prof || {};
     const M = ctx.MAP || (global.APP && global.APP.MAP) || {};
     const chars = [...s.given].map(c => M[c] || { c: c, p: "", w: "", b: "" });
+    /* P103：定稿卡上也印并列名次——它是给家人的纸，最容易被当成「第几名」 */
+    const cTI = (global.APP && APP.tieIndex) ? APP.tieIndex(list) : null;
+    const cRank = cTI ? cTI[idx || 0].rank : (idx || 0) + 1;
+    const cTieN = cTI ? cTI[idx || 0].tieN : 1;
     const pron = ctx.sex === "male" ? "他" : ctx.sex === "female" ? "她" : "孩子";
     const spy = (global.DATA && DATA.surnamePy || {})[ctx.surname] || "";
     const py = [spy].concat(chars.map(c => c.p || "")).filter(Boolean).join(" ");
@@ -1493,6 +1501,7 @@ q 的影响是<b>等比</b>的：现在这一栏按 ${qNow.toFixed(2)} 算；${q
     <div class="nm">${esc(s.name)}</div>
     <div class="py">${esc(py)}</div>
     <div class="meta">${esc(ctx.birth || "")}　${ctx.sex === "male" ? "男" : ctx.sex === "female" ? "女" : ""}${ctx.gen ? `　·　辈分字「${esc(ctx.gen)}」` : ""}</div>
+    <div class="meta" style="font-size:8.5pt;color:#8b95a6;margin-top:2mm">${list.length} 个候选里的第 <b>${cRank}</b> 名${cTieN > 1 ? `（与另外 ${cTieN - 1} 个并列，分差小于 0.003，不分先后）` : ""}　·　卡片是给家人看的纸，不是排名证书</div>
   </div>
   <div class="sec">
     <div class="st">四 柱 与 喜 用</div>

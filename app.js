@@ -282,6 +282,40 @@
   const uni3 = (a, b, c) => ((a === b && b === c) ? 1 / 3 : (a === b || b === c || a === c ? 2 / 3 : 1));
   const uni2 = (a, b) => (a === b ? 0.5 : 1);
 
+  /* ---------- P103：并列名次 ----------
+     为什么要有：P102 实测过，32 盘里 50.3% 的名字换口径后总分一分不差，
+     前 10 名平均有 1.6 处同分并列、整张榜前 10 的跨度中位只有 0.028。
+     在这种榜上把 1、2、3 印出来，等于给「第 3 名比第 7 名好」发了一张不存在的证书。
+     所以：分差 < TIE_BAND（=口径误差带 0.003）视为同一档，同档共享名次（1、1、1、4…）。
+     这不是四舍五入、不改任何分数，只改「怎么编号」。 */
+  const TIE_BAND = 0.003;
+  function tieIndex(list) {
+    const n = list.length, out = new Array(n);
+    let rank = 1, anchor = null;
+    for (let i = 0; i < n; i++) {
+      const t = Number(list[i].total);
+      if (anchor === null || Math.abs(t - anchor) >= TIE_BAND) { rank = i + 1; anchor = t; }
+      out[i] = { rank: rank, tieN: 0, gap: null };
+    }
+    const cnt = {};
+    out.forEach(o => { cnt[o.rank] = (cnt[o.rank] || 0) + 1; });
+    out.forEach((o, i) => {
+      o.tieN = cnt[o.rank];
+      o.gap = i + 1 < n ? Math.max(0, Number(list[i].total) - Number(list[i + 1].total)) : null;
+    });
+    return out;
+  }
+  /* 一句话说明这一档有几个、差多少——放在表下，别让人自己数 */
+  function tieNote(list, ti) {
+    if (!list || !list.length) return "";
+    const tiers = new Set(ti.map(o => o.rank)).size;
+    const tied = ti.filter(o => o.tieN > 1).length;
+    if (!tied) return "本表 " + list.length + " 个名字分差都 ≥ " + TIE_BAND + "，名次没有并列。";
+    const worst = ti.reduce((a, b) => (b.tieN > a.tieN ? b : a), ti[0]);
+    return "本表 " + list.length + " 个名字落在 <b>" + tiers + "</b> 档里，其中 <b>" + tied + "</b> 个处在并列档（最多一档 " + worst.tieN + " 个）。" +
+      "分差小于 <b>" + TIE_BAND + "</b>（口径误差带）视为并列、共享名次——<b>并列的名字之间没有先后</b>，别把编号当成质量差。";
+  }
+
   /* ---------- 顺口度（P18，与 naming/euphony.py 逐条同值） ----------
      只吃声母/韵母/声调：平仄曲线、同调、上声连读、收尾声调、双声叠韵、开口度、鼻音连缀 */
   const EU_BASE = 0.60, EU_OPEN = /[aoe]/;
@@ -1295,7 +1329,7 @@
   }
 
   global.APP = { generate, generateSingle, scoreOne, scoreOne1, mkCtx, quotaProbe, wuge, sancai: sancaiOf, shapeOf, toneOf, shuli, normWeights, MAP, CH, clash, colloc,
-    dupRisk, soundRisk, dupPen, dupLevel, fmtDup, provMult, famOf, euphN, anchorOf, soundAgeOf, ivOf, dupPenIv, soundRiskIv,
+    dupRisk, soundRisk, dupPen, dupLevel, fmtDup, provMult, famOf, euphN, tieIndex, tieNote, TIE_BAND, anchorOf, soundAgeOf, ivOf, dupPenIv, soundRiskIv,
     singleIv, Q_BAND, Q_LO, Q_HI, Q_DEFAULT, setSingleQ, getSingleQ, qNoteText,
     dialectHit, tabooReach, tabooDetail, dialEff, dialNoteText, DSENS, W_MAX_DIALECT, SURCANT, surCantNote, dialBlind, blindText,
     knownPit, pitCount,

@@ -1092,6 +1092,10 @@ ${diffLine(list, { dialect: dialect })}
     });
     h += `</tbody></table></div>`;
     if (TI) h += `<div class="mini" style="margin:4px 0 0;color:#6b7688">${APP.tieNote(list, TI)}</div>`;
+    // P104：并列档里怎么挑——纸上不给表（会多一页），指到生成页那个可点的比较器
+    if (TI && TI.some(t => t.tieN > 1)) {
+      h += `<div class="mini" style="margin:2px 0 0;color:#8b95a6">同一档里的名字，纸上只给分；要并排看它们在「同名量级／顺口明细／粤语收口／已知坑／换口径稳不稳」上的差别，到生成页点那个「并列N·比一比」。</div>`;
+    }
     // P85：单字名不估同名人数——把「为什么不给数」写在表下面，而不是留一行「—」让人猜
     if (list.length && isOne(list[0])) {
       const iv0 = ivOf(list[0], ctx.surname) || {};

@@ -96,7 +96,7 @@
   }
   // 粤语忌讳音节（有限表，与 Python naming/dialect.py 同源；只提示＋扣分，不整名剔除）
   const CANT_TABOO = {
-    syu1: ["輸", "书/输同音，港人买书说“买赢”"], hung1: ["凶", "空/凶同音，空屋称“吉屋”"],
+    syu1: ["输", "书/输同音，港人买书说“买赢”"], hung1: ["凶", "空/凶同音，空屋称“吉屋”"],
     sit6: ["蝕", "舌/蚀同音，猪舌称“猪脷”"], saan3: ["散", "伞/散同音，送伞忌“散”"],
     sei2: ["死", "四/死近音，楼盘跳层避 4"], seoi1: ["衰", "衰运"], cau3: ["臭", ""],
     fu2: ["苦", ""], beng6: ["病", ""], gau2: ["狗", "九/狗同音"], cat1: ["柒", "粤语粗俗语，七同音"],
@@ -128,6 +128,23 @@
      那个数是「留档样本」的，不是用户眼前这一批的。用户没理由相信任何区间，
      所以这里改成对**当前这批候选**现算：能撞的就名池那 10 个字，谁进来了、撞了哪条音，直接列出来。
      只读、不改分（分在 score() 里已经算过），只负责把「有没有踩到」变成看得见的一行字。 */
+  /* P99：那 10 个字各自是谁——给结果区的折叠表用。
+     只吐字段，不写文案：文案在 report.js，这样「说成什么」只有一处。
+     没记由来的音节（fu2／gau2／beng6／cau3 的 why 是空串）如实给空，不替它编一句话。 */
+  function tabooDetail() {
+    const out = [];
+    Object.keys(MAP).forEach(ch => {
+      const c = MAP[ch];
+      if (!c || !(c._dpen > 0)) return;
+      const h = c._dhit || {};
+      out.push({ ch: ch, syl: c._cs || "", word: h.word || "", why: h.why || "",
+                 tier: c.l || "", taste: (c.t == null ? null : c.t), wx: c.w || "",
+                 py: c.p || "", note: c.b || "", kx: c.kx, cn: c.cn });
+    });
+    out.sort((x, y) => (x.syl < y.syl ? -1 : x.syl > y.syl ? 1 : (x.ch < y.ch ? -1 : 1)));
+    return out;
+  }
+
   function tabooReach(list, wd) {
     const w = (wd == null) ? W_DEFAULT_DIALECT : Number(wd);
     const pool = [];
@@ -1280,7 +1297,7 @@
   global.APP = { generate, generateSingle, scoreOne, scoreOne1, mkCtx, quotaProbe, wuge, sancai: sancaiOf, shapeOf, toneOf, shuli, normWeights, MAP, CH, clash, colloc,
     dupRisk, soundRisk, dupPen, dupLevel, fmtDup, provMult, famOf, euphN, anchorOf, soundAgeOf, ivOf, dupPenIv, soundRiskIv,
     singleIv, Q_BAND, Q_LO, Q_HI, Q_DEFAULT, setSingleQ, getSingleQ, qNoteText,
-    dialectHit, tabooReach, dialEff, dialNoteText, DSENS, W_MAX_DIALECT, SURCANT, surCantNote, dialBlind, blindText,
+    dialectHit, tabooReach, tabooDetail, dialEff, dialNoteText, DSENS, W_MAX_DIALECT, SURCANT, surCantNote, dialBlind, blindText,
     knownPit, pitCount,
     get Q_SINGLE() { return Q_SINGLE; } };
 })(typeof window !== "undefined" ? window : globalThis);

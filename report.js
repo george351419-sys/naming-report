@@ -194,9 +194,43 @@
       var bySyl = {};
       r.pool.forEach(function (p) { (bySyl[p.syl] = bySyl[p.syl] || []).push(p.ch); });
       var grp = Object.keys(bySyl).map(function (k) { return bySyl[k].join("") + "＝" + k; }).join("、");
+      /* P99：把这 10 个字做成可点的——用户要判断「值不值得为避这个音换一个字」，
+         需要看到它是什么层、雅度几分，而不是一个字数。 */
+      var det = (typeof APP !== "undefined" && APP.tabooDetail) ? APP.tabooDetail() : [];
+      var tbl = "";
+      if (det.length) {
+        var sN = det.filter(function (x) { return x.tier === "S"; });
+        var td = "padding:3px 10px 3px 0;text-align:left";
+        tbl = '<details style="margin-top:6px"><summary style="cursor:pointer;font-size:13px;color:#133c9a">' +
+          '点开看这 ' + det.length + ' 个字：粤拼、同音于、库层与雅度</summary>' +
+          '<div style="overflow-x:auto;margin-top:6px"><table style="font-size:12px;border-collapse:collapse">' +
+          '<thead><tr><th style="' + td + '">字</th><th style="' + td + '">粤拼</th><th style="' + td + '">同音于</th>' +
+          '<th style="' + td + '">库层·雅度</th><th style="' + td + '">字义五行</th><th style="' + td + '">字义</th></tr></thead><tbody>' +
+          det.map(function (d) {
+            /* 字义字段里带着内部判据编号（「无定向（P6）：…」「寅虎属木（P7）」），
+               那是给核对用的，不该出现在给家长的表格里——统一抹掉，前面保留「无定向：」提示。 */
+            var nt = String(d.note || "").replace(/<[^>]+>/g, "")
+              .replace(/无定向（P\d+）：/g, "无定向：").replace(/（P\d+）/g, "").replace(/[（(]P\d+[）)]/g, "");
+            if (nt.length > 18) nt = nt.slice(0, 18) + "…";
+            return "<tr><td style='" + td + "'><b>" + esc(d.ch) + "</b></td>" +
+              "<td style='" + td + "'>" + esc(d.syl) + "</td>" +
+              "<td style='" + td + "'>" + esc(d.word) + "</td>" +
+              "<td style='" + td + "'>" + esc(d.tier) + " · " + (d.taste == null ? "—" : d.taste + "/5") + "</td>" +
+              "<td style='" + td + "'>" + esc(d.wx) + "</td>" +
+              "<td style='" + td + "color:#667'>" + esc(nt) + "</td></tr>";
+          }).join("") + "</tbody></table></div>" +
+          '<div class="mini" style="margin-top:8px;color:#8b95a6;line-height:1.75">' +
+          '「同音于」这一列是<b>同音字</b>，不是「一定会被那样理解」。有出处的只到 syu1：书→輸，' +
+          '港人买书说「买赢」正是避这个音（香港文汇 2026-05-05）；fu2（苦）／gau2（狗）表里只记了同音字，' +
+          '没记谁因此改过名。' +
+          (sN.length ? "这 " + det.length + " 个字里有 <b>" + sN.length + "</b> 个是 S 层（" +
+            sN.map(function (x) { return x.ch + " 雅度 " + x.taste; }).join("、") +
+            "）——为避一个音换掉一个 S 层字，是取舍，不是必须。" : "") +
+          "更细的逐条触达与撤档理由见 <code>dial_syll.html</code>。</div></details>";
+      }
       return '<div class="note" style="margin-bottom:8px"><b>撞忌讳音：本批 ' + r.N + ' 个候选里 <b>0</b> 个。</b>' +
         '能撞的就名池这 <b>' + r.pool.length + '</b> 个字（' + grp + '）——不是我挑得巧，' +
-        '是五行／性别／配额先把它们拦在外面了。撞一次扣 ' + pts + ' 分。</div>';
+        '是五行／性别／配额先把它们拦在外面了。撞一次扣 ' + pts + ' 分。' + tbl + '</div>';
     }
     var names = r.hits.slice(0, 5).map(function (h) { return h.name + '（' + h.hit.join("、") + '）'; }).join("、");
     return '<div class="warn" style="margin-bottom:8px"><b>撞忌讳音：本批 ' + r.N + ' 个候选里 <b>' + r.hits.length + '</b> 个。</b>' +

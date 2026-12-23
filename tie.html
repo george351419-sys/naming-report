@@ -35,6 +35,39 @@ th .nm{font-size:14px;color:#20242c;font-weight:700}
 .cmp{background:#f5f8fe;border-left:2.5px solid #c5d3ee;padding:9px 11px;border-radius:0 6px 6px 0;font-size:13px;line-height:1.78}
 .cmp b{color:#1b3a6b}
 .foot{font-size:11.5px;color:#9aa4b4;line-height:1.7;margin-top:16px;border-top:1px solid #e1e6ef;padding-top:10px}
+/* P109 交接纸：只在打印时存在。屏幕上它不占地方，也不假装是一张纸 */
+.handoff{display:none}
+.hd-bar{margin-top:14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.hd-bar button{font:inherit;font-size:13px;padding:7px 13px;border:1px solid #c9d6ef;border-radius:6px;background:#fff;color:#1a4fa0;cursor:pointer}
+.hd-bar .mini{color:#8b95a6;font-size:12px}
+@page{size:A5;margin:0}
+@media print{
+  html,body{background:#fff;margin:0;padding:0}
+  .wrap{display:none!important}
+  .handoff{display:block!important;width:148mm;height:210mm;padding:8mm 9mm 7mm;box-sizing:border-box;
+    font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:#1d2330;font-size:7.6pt;line-height:1.42}
+  .hd-k{font-size:6.6pt;letter-spacing:.22em;color:#9aa4b4;text-align:center}
+  .hd-t{font-size:12.6pt;margin:1.2mm 0 .6mm;text-align:center;letter-spacing:.02em}
+  .hd-meta{font-size:6.9pt;color:#6b7688;text-align:center;margin-bottom:2mm}
+  .hd-sec{margin-top:2mm;padding-top:1.4mm;border-top:.4pt dashed #ccd3de}
+  .hd-lb{font-size:7pt;color:#3145a5;margin-bottom:.6mm}
+  .hd-out{font-size:7.1pt;line-height:1.34}
+  .hd-out p{margin:0 0 .9mm}
+  .hd-out b{color:#1b3a6b}
+  .hd-cmp{margin-top:1.6mm;padding:1.4mm 2mm;background:#f5f8fe;border-left:1.6pt solid #c5d3ee;font-size:7.2pt}
+  .hd-cmp p{margin:0 0 .7mm}
+  .hd-decide{margin-top:2.2mm;padding-top:1.4mm;border-top:.4pt dashed #ccd3de}
+  .hd-decide .lb2{font-size:7pt;color:#8a6a1e;margin-bottom:1.4mm}
+  .hd-decide .ln{border-bottom:.4pt solid #b9c0cc;height:7.6mm}
+  .hd-sign{font-size:6.8pt;color:#6b7688;margin-top:1.4mm}
+  .hd-foot{margin-top:2mm;display:flex;gap:3mm;align-items:flex-start;padding-top:1.4mm;border-top:.4pt solid #d8dee9}
+  .hd-qr{width:29mm;height:29mm;flex:0 0 29mm}
+  .hd-qr svg{width:29mm;height:29mm;display:block}
+  .hd-note{font-size:6.6pt;color:#4a5568;line-height:1.5}
+  .hd-note b{color:#1d2330}
+  .hd-closer{margin-top:1.6mm;font-size:7pt;color:#3145a5;text-align:center}
+  .hd-end{margin-top:1.2mm;font-size:6.2pt;color:#9aa4b4;text-align:center}
+}
 </style></head><body><div class="wrap">
 <div class="k">只 读 页 · 不 落 库</div>
 <h1>别人勾的那一档</h1>
@@ -72,9 +105,18 @@ th .nm{font-size:14px;color:#20242c;font-weight:700}
   </div>
 
   <div class="foot"><b>这一页没有推荐。</b>它只把两个人各自在意的几条摊开；谁的名字更好，不在这张纸的权限里。<br>
-    码格式 NZ2：码尾两位是校验位（模 1296），改一个字符就打不开 · 这一页是引擎 1.99.0 出的；上面那串码可能是旧版签的，数值以码里为准</div>
+    码格式 NZ2：码尾两位是校验位（模 1296），改一个字符就打不开 · 这一页是引擎 2.0.0 出的；上面那串码可能是旧版签的，数值以码里为准</div>
 </div>
+
+  <div class="hd-bar">
+    <button id="mkHandoff">打一张交接纸（A5）</button>
+    <span class="mini">A5 一张：两边勾的、那段话、留白写你们的决定、右下角印二维码。纸上是记录，不是结论。</span>
+  </div>
 </div>
+
+<!-- 注意：本地双击（file://）时 ?v= 会被当成文件名，脚本会 404。所以这两个不挂版本号 -->
+<script src="qr_tables.js"></script>
+<script src="qr.js"></script>
 <script>
 function tieSay(M, on) {
     M = M || []; on = on || [];
@@ -216,7 +258,7 @@ const TIE_STALE_DAYS = 7;
 (function(){
   var LB = { k_st: "好写好认", k_ph: "念着顺", k_cant: "粤语不撞耳", k_cn: "换个算法也稳",
     k_dup: "不重名", k_cl: "连读不别扭", k_pit: "没有已知的坑", k_g: "字义有据", k_el: "合五行" };
-  var VER = "1.99.0";          // 这一页自己的引擎版本（码里那个 p.v 是签发时的版本，两者会不同）
+  var VER = "2.0.0";          // 这一页自己的引擎版本（码里那个 p.v 是签发时的版本，两者会不同）
   var ORDER = ["k_st", "k_ph", "k_cant", "k_cn", "k_dup", "k_cl", "k_pit", "k_g", "k_el"];
   var cur = null, mine = [];
   var $ = function(id){ return document.getElementById(id); };
@@ -340,6 +382,69 @@ const TIE_STALE_DAYS = 7;
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
+  /* P109 交接纸：为什么要有——所有输出都困在屏幕上。真实场景是手机在桌子中间传、
+     或者奶奶不会用手机只能听电话里念。一张能打印、能贴冰箱的纸，比再发一个链接有用。
+     二维码是必须的：565 个字符没人能用眼睛抄，纸上的码只能靠扫。 */
+  function drawHandoff(){
+    if (!cur) return;
+    var pk = (cur.k || []).filter(function(k){ return LB[k]; });
+    var mk = mine.slice();
+    var code = ($("code").value || "").trim();
+    var svg = "";
+    try { svg = (window.QR ? QR.svg(code, { width: 200 }) : ""); } catch (e) { svg = ""; }
+    if (!svg) svg = '<div style="font-size:6pt;color:#a33">这串码太长，二维码装不下</div>';
+    var nm = function(ks){ return ks.length ? ks.map(function(k){ return LB[k]; }).join("、") : "（一条都没勾）"; };
+    var d = new Date();
+    var p2 = function(n){ return ("0" + n).slice(-2); };
+    var stamp = d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate()) + " " + p2(d.getHours()) + ":" + p2(d.getMinutes());
+    var days = cur.x ? _tieDays(cur.x) : null;
+    var age = (days === null) ? "这串码没带签发日期" : (days <= 0 ? "这串码是今天签的" : "这串码是 " + days + " 天前签的");
+    var h = "";
+    h += '<div class="hd-k">一 张 交 接 纸 · 不 是 决 定 ， 是 记 录</div>';
+    h += '<div class="hd-t">这 ' + cur.t.length + ' 个名字，我们讨论到哪一步</div>';
+    h += '<div class="hd-meta">' + esc((cur.s || "") + (cur.s ? "姓" : "")) + (cur.d ? "　·　" + esc(cur.d) : "") +
+         (cur.r ? "　·　第 " + cur.r + " 名这一档" : "") + "　·　" + esc(age) + '</div>';
+    /* 纸只有 A5：同一句话不印两遍。两边勾的一样，就写一遍并说明「你也勾了同样的」；
+       收尾那句「占得多，不等于更好」在纸上挪到底部写一次，不在每段后面重复。 */
+    var flat = function(html){
+      return String(html)
+        .replace(/<\/p>\s*<p[^>]*>/g, "；").replace(/<\/?p[^>]*>/g, "")
+        .replace(/；?占得多，不等于更好[\s\S]*$/, "")   // 整段收尾删掉，纸底统一写一次
+        .replace(/^[\s；·]+/, "").replace(/。；/g, "；")
+        .replace(/；\s*·\s*/g, "；").replace(/；+/g, "；").replace(/；\s*$/, "");
+    };
+    var same = pk.length === mk.length && pk.every(function(k){ return mk.indexOf(k) >= 0; });
+    if (same && pk.length) {
+      h += '<div class="hd-sec"><div class="hd-lb">两边勾的一样：' + esc(nm(pk)) + '（你也勾了同样的几条）</div>' +
+           '<div class="hd-out">' + flat(tieSay(cur.t, pk)) + '</div></div>';
+    } else {
+      h += '<div class="hd-sec"><div class="hd-lb">他勾的：' + esc(nm(pk)) + '</div><div class="hd-out">' + flat(tieSay(cur.t, pk)) + '</div></div>';
+      if (mk.length) h += '<div class="hd-sec"><div class="hd-lb">我勾的：' + esc(nm(mk)) + '</div><div class="hd-out">' + flat(tieSay(cur.t, mk)) + '</div></div>';
+    }
+    var cmp = $("cmpText").innerHTML;
+    if (cmp && cmp.indexOf("你还没勾") < 0) h += '<div class="hd-cmp">' + cmp + '</div>';
+    h += '<div class="hd-decide"><div class="lb2">我们讨论后决定的是（写在纸上，才是决定；这张纸只记到讨论为止）</div>' +
+         '<div class="ln"></div><div class="ln"></div><div class="ln"></div>' +
+         '<div class="hd-sign">日期 ______　　在场 ______　　还没定也没关系：空着比瞎选好</div></div>';
+    h += '<div class="hd-foot"><div class="hd-qr">' + svg + '</div><div class="hd-note">' +
+         '<b>扫这个码，打开同一页。</b>你会看到两边各勾了什么、那段话是怎么来的；也能再勾一次对照。<br>' +
+         '<span style="color:#8a6a1e">打印请用 100% 比例（A5），缩印会把码扫不出。</span><br>' +
+         '纸上的字是记录，不是结论——<b>它不会因为印出来就变成推荐。</b><br>' +
+         '码只带这几个名字的几项数值，没有分数、没有报告。</div></div>';
+    h += '<div class="hd-closer">占得多，不等于更好；这几个名字里挑哪个，还是你们的事。<b>这张纸没有推荐。</b></div>';
+    h += '<div class="hd-end">生成于 ' + stamp + '　·　引擎 ' + esc(VER) + '　·　这张纸没有推荐</div>';
+    $("handoff").innerHTML = h;
+  }
+
+  $("mkHandoff").onclick = function(){
+    if (!cur) { alert("先把码贴进上面的框里，再打这张纸。"); return; }
+    // 交接纸要用「你勾的」，所以先让人看到自己勾了什么；一条没勾也能打，纸上会写「（一条都没勾）」
+    drawHandoff();
+    setTimeout(function(){ window.print(); }, 60);
+  };
+  // 直接 Cmd/Ctrl+P 时也要拿到最新的纸（否则打出来是空白页）
+  window.addEventListener("beforeprint", function(){ if (cur) drawHandoff(); });
+
   $("go").onclick = function(){ open($("code").value); };
   $("code").addEventListener("keydown", function(e){ if ((e.metaKey || e.ctrlKey) && e.key === "Enter") open($("code").value); });
   // 允许用 #c= 直接带码进来（微信里点链接更方便）
@@ -348,4 +453,6 @@ const TIE_STALE_DAYS = 7;
     if (m) { var c = decodeURIComponent(m[1]); $("code").value = c; open(c); }
   })();
 })();
-</script></body></html>
+</script>
+<div class="handoff" id="handoff"></div>
+</body></html>

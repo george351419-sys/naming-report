@@ -15,6 +15,8 @@ h1{font-size:21px;line-height:1.35;margin:4px 0 8px}
 button{font:inherit;font-size:13px;padding:6px 14px;border:1px solid #c9d6ef;border-radius:7px;background:#fff;color:#1a4fa0;cursor:pointer}
 button.primary{background:#1a4fa0;color:#fff;border-color:#1a4fa0}
 .mini{font-size:12px;color:#8b95a6;line-height:1.65}
+.stbtn{font:inherit;font-size:12.5px;padding:4px 10px;margin:0 6px 4px 0;border:1px solid #ccd5e2;border-radius:6px;background:#fff;color:#4a5568;cursor:pointer}
+.stbtn.on{background:#3145a5;border-color:#3145a5;color:#fff}
 .err{color:#b3261e;font-size:12.5px;margin-top:8px;display:none}
 .card{background:#fff;border:1px solid #e1e6ef;border-radius:10px;padding:14px 15px;margin-top:14px;display:none}
 .card h2{font-size:15px;margin-bottom:2px}
@@ -65,23 +67,26 @@ th .nm{font-size:14px;color:#20242c;font-weight:700}
   .hd-out{font-size:7.1pt;line-height:1.34}
   .hd-out p{margin:0 0 .8mm}
   .hd-out b{color:#1b3a6b}
-  .hd-cmp{margin-top:1.2mm;padding:1.1mm 2mm;background:#f5f8fe;border-left:1.6pt solid #c5d3ee;font-size:7.2pt}
+  .hd-cmp{margin-top:1mm;padding:.85mm 2mm;background:#f5f8fe;border-left:1.6pt solid #c5d3ee;font-size:7.2pt}
   .hd-cmp p{margin:0 0 .7mm}
   .hd-decide{margin-top:2.2mm;padding-top:1.4mm;border-top:.4pt dashed #ccd3de}
   .hd-decide .lb2{font-size:7pt;color:#8a6a1e;margin-bottom:1.25mm}
   .hd-decide .ln{border-bottom:.4pt solid #b9c0cc;height:6.2mm}
   .hd-sign{font-size:6.8pt;color:#6b7688;margin-top:1.15mm}
-  .hd-foot{margin-top:1.5mm;display:flex;gap:3mm;align-items:flex-start;padding-top:1.4mm;border-top:.4pt solid #d8dee9}
+  .hd-foot{margin-top:1.2mm;display:flex;gap:3mm;align-items:flex-start;padding-top:1.1mm;border-top:.4pt solid #d8dee9}
   .hd-qr{width:36mm;height:36mm;flex:0 0 36mm}
   .hd-qr svg{width:36mm;height:36mm;display:block}
   .hd-note{font-size:6.6pt;color:#4a5568;line-height:1.5}
   .hd-note b{color:#1d2330}
-  .hd-closer{margin-top:1.1mm;font-size:7pt;color:#3145a5;text-align:center}
+  .hd-closer{margin-top:.9mm;font-size:7pt;color:#3145a5;text-align:center}
   .hd-end{margin-top:.5mm;font-size:6.2pt;color:#9aa4b4;text-align:center}
-  .hd-audit{margin:.55mm 0 0;font-size:6.05pt;line-height:1.34;color:#4a5568}
+  .hd-audit{margin:.35mm 0 0;font-size:6.05pt;line-height:1.34;color:#4a5568}
   .hd-audit .qb{color:#7d8798;padding-right:.9mm;font-size:6.5pt}
   .hd-audit .hd-audit-h{color:#3145a5}
-  .hd-chg{margin:.7mm 0 0;font-size:6.05pt;line-height:1.16;color:#7a5510;border-left:1.4pt solid #dfb463;padding-left:1.8mm}
+  .hd-step{margin:.25mm 0 0;font-size:6.05pt;line-height:1.3;color:#3145a5}
+  .hd-step .qb{color:#7d8798;padding-right:.8mm;font-size:6.5pt}
+  .hd-step .g{color:#9aa4b4}
+  .hd-chg{margin:.5mm 0 0;font-size:6.05pt;line-height:1.16;color:#7a5510;border-left:1.4pt solid #dfb463;padding-left:1.8mm}
   .hd-chg b{color:#63430a}
   .hd-chg span{color:#8a7a5e}
   .hd-life{margin:.5mm 0 0;font-size:6.4pt;line-height:1.26;color:#7d8798;border-left:1.4pt solid #cfd8e6;padding-left:1.8mm}
@@ -158,7 +163,7 @@ th .nm{font-size:14px;color:#20242c;font-weight:700}
   </div>
 
   <div class="foot"><b>这一页没有推荐。</b>它只把两个人各自在意的几条摊开；谁的名字更好，不在这张纸的权限里。<br>
-    码格式 NZ2：码尾两位是校验位（模 1296），改一个字符就打不开 · 这一页是引擎 2.11.0 出的；上面那串码可能是旧版签的，数值以码里为准</div>
+    码格式 NZ2：码尾两位是校验位（模 1296），改一个字符就打不开 · 这一页是引擎 2.12.0 出的；上面那串码可能是旧版签的，数值以码里为准</div>
 </div>
 
   <div class="hd-bar">
@@ -368,7 +373,7 @@ const TIE_STALE_DAYS = 7;
 (function(){
   var LB = { k_st: "好写好认", k_ph: "念着顺", k_cant: "粤语不撞耳", k_cn: "换个算法也稳",
     k_dup: "不重名", k_cl: "连读不别扭", k_pit: "没有已知的坑", k_g: "字义有据", k_el: "合五行" };
-  var VER = "2.11.0";          // 这一页自己的引擎版本（码里那个 p.v 是签发时的版本，两者会不同）
+  var VER = "2.12.0";          // 这一页自己的引擎版本（码里那个 p.v 是签发时的版本，两者会不同）
   var ORDER = ["k_st", "k_ph", "k_cant", "k_cn", "k_dup", "k_cl", "k_pit", "k_g", "k_el"];
   var cur = null, mine = [];
   /* P110：纸上那个码扫出来应该直接是一页，而不是一段要人去贴的文本。
@@ -379,6 +384,17 @@ const TIE_STALE_DAYS = 7;
   function hMode(){ var r = document.querySelector('input[name="hMode"]:checked'); return r ? r.value : "url"; }
   var $ = function(id){ return document.getElementById(id); };
   function esc(x){ return String(x == null ? "" : x).replace(/[&<>"]/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
+
+  /* P122：这张纸谈到哪一步了，按号分开记在本机浏览器里（0 还没问 / 1 问了在等 / 2 回了同意 / 3 回了不同意）。
+     只用 localStorage：不联网、不进码、不上传。取不到（隐私模式、清过缓存、换了设备）就当没记过。 */
+  function stepKey(p){ return "tieStep:" + tieNo(p); }
+  function stepGet(p){
+    try { var v = localStorage.getItem(stepKey(p)); var n = v == null ? 0 : (parseInt(v, 10) || 0); return (n >= 0 && n <= 3) ? n : 0; }
+    catch (e) { return 0; }
+  }
+  function stepSet(p, v){
+    try { if (v) localStorage.setItem(stepKey(p), String(v)); else localStorage.removeItem(stepKey(p)); } catch (e) {}
+  }
 
   /* P108：这码多旧。7 天是助手定的提醒线，超了只提示、不拦——
      一家人讨论半个月很正常，票数不该因为「码旧了」就作废。 */
@@ -466,7 +482,7 @@ const TIE_STALE_DAYS = 7;
     h += '<p style="margin:9px 0 0;font-size:13px">' + tail + ' <span class="mini">这一栏不改任何数：它只把「还作不作数」从要推理变成一眼可见。</span></p>';
     /* P121：接下来该谁。五条判完，人还是得知道下一步——只给一句，按最要紧的那条说，
        其余要补的条目在上面的表里已经写了，不在这里重复。 */
-    var nx, why;
+    var nx, why, green = false;
     if (days !== null && days > TIE_STALE_DAYS) {
       nx = "让发起人用今天的页面重发一次码，你等新码"; why = "码已经过期，再怎么比都是旧数；等新码再谈，别在这一版上改主意";
     } else if (p.ch) {
@@ -477,11 +493,37 @@ const TIE_STALE_DAYS = 7;
       nx = "先在这张纸上写明给哪个娃挑的"; why = "不写，两摊并排时分不清谁是谁的";
     } else {
       nx = "这边没你的事了，把纸（或这串码）交给对面"; why = "五条都对得上，剩下的就是对面点头";
+      green = true;
+    }
+    /* P122：说到哪一步了。上一版这句话没有前后记忆：你已经问过了、对方也回过「同意」，
+       重开页面它还是让你去问——等于每次从头念一遍。
+       这里给「这张纸谈到了哪一步」一个本地记录位。它只活在这台设备的浏览器里：
+       不进码、不传给对方、纸上看不出来——所以它是备忘，不是凭证。
+       五条里还有要补的，就先别记步：前置没补，走到哪一步都白走。 */
+    var st = stepGet(p);
+    if (green) {
+      if (st === 1) { nx = "等对方回话，别重复问——同一张纸问两遍，对方会以为前一次没送到"; why = "你已经问了，现在球在对面"; }
+      else if (st === 2) { nx = "两边都认了：把定下的名字写进要办的那些手续——那一步这机器不管"; why = "主意已经合上了，剩下的不是比名字的事"; }
+      else if (st === 3) { nx = "对方不同意：回页面改主意、重发一次码——名字或勾选一变，号就变，下一张就是新的一摊"; why = "不同意不用硬谈；改主意也是记录，写下来再发"; }
     }
     h += '<div style="margin-top:10px;padding:9px 12px;background:#f5f8fe;border-left:3px solid #7d9bd1;border-radius:0 5px 5px 0">' +
          '<div style="font-size:13.5px"><b>接下来是：</b>' + nx + '</div>' +
-         '<div class="mini" style="margin-top:3px">为什么是这句：' + why + '。这句话随上面的状态变，不是固定的建议。</div></div>';
+         '<div class="mini" style="margin-top:3px">为什么是这句：' + why + '。这句话随上面的状态变，不是固定的建议。</div>' +
+         (green ? '' : '<div class="mini" style="margin-top:3px">五条里还有要补的——那些补齐之前，管到第几步都白管，所以这一格先不记。</div>') +
+         '</div>';
+    /* P122：四格。记到第几步，只改上面那句「接下来」，不改任何数。 */
+    if (green) {
+      var L = ["还没问", "问了，在等", "回了：同意", "回了：不同意"];
+      h += '<div style="margin-top:8px;font-size:13px">说到哪一步了：' +
+        L.map(function(t, i){ return '<button class="stbtn' + (i === st ? ' on' : '') + '" data-st="' + i + '">' + t + '</button>'; }).join('') +
+        '<span class="mini">' + (st ? '记着的是「' + L[st] + '」' : '没记，按「还没问」算') + '</span></div>' +
+        '<div class="mini" style="margin-top:2px">这一格只记在<b>你这台设备的浏览器</b>里：不进码、不传给对方、<b>纸上看不出来</b>——它是备忘，不是凭证。换台设备或清了缓存就没了，得重记。' +
+        '纸上另有一行四个方框，给不扫码的人手写圈一个；两边不会自动对上，得自己比。</div>';
+    }
     $("auditOut").innerHTML = h;
+    [].slice.call($("auditOut").querySelectorAll(".stbtn")).forEach(function(b){
+      b.onclick = function(){ stepSet(p, +b.getAttribute("data-st")); drawAudit(p); };
+    });
   }
 
   function drawTable(p){
@@ -727,6 +769,11 @@ const TIE_STALE_DAYS = 7;
       '<span class="qb">□</span>号同上一张 <span class="qb">□</span>轮次接上 <span class="qb">□</span>码未过 7 天 ' +
       '<span class="qb">□</span>改过看过 <span class="qb">□</span>哪个娃的写了' +
       '</div>';
+    /* P122：说到哪一步了。上一版那句「接下来」没有前后记忆——问过了、对方也回过话，
+       重开页面它还是让你去问。这里给纸留一格手写：四格里圈一个。
+       只记「人问到哪」，机器不读、不进码、不参与任何计算。 */
+    h += '<div class="hd-step">说到哪了：<span class="qb">□</span>没问 <span class="qb">□</span>问了在等　' +
+      '<span class="qb">□</span>回了同意 <span class="qb">□</span>回了不同意</div>';
     var note;
     if (mode === "url") {
       note = '<b>扫这个码，直接打开这一页，两边对照已经在眼前。</b>不用打字、不用把码贴到哪儿。' +

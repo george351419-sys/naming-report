@@ -491,6 +491,18 @@
       p.w = String(p.w).replace(/[\s\u3000]+/g, "").slice(0, 6);
       if (!p.w) delete p.w;
     }
+    /* P119：这张纸后来被改过（ch = change，cd = change date）。
+       纸是记录，「改主意」也是记录的一部分——不写下来，下一个人看到的还是原样，
+       改过的事只活在聊天记录里。它**不进号**（号是「同一批名字与勾选」，改主意没换名字），
+       也**不改任何数**（改的是主意，不是算出来的分数）。 */
+    if (p.ch != null) {
+      p.ch = String(p.ch).replace(/[\s\u3000]+/g, " ").trim().slice(0, 20);
+      if (!p.ch) { delete p.ch; delete p.cd; }
+      else {
+        const cd = String(p.cd == null ? "" : p.cd).replace(/[^0-9]/g, "");
+        p.cd = /^\d{6}$/.test(cd) ? cd : _tieToday();
+      }
+    } else { delete p.cd; }
     /* P113：第几轮（rd = round）。1 是默认，不写进码（老码都没有）——只有真要接上一张纸时才需要。
        注意字段名不能用 t：t 是名字表，占着。上限 99：一轮谈一个月也够谈八年。
        传进来的 rd 若是垃圾（数组、NaN、0、负数），一律当「没有」。 */

@@ -23,6 +23,8 @@ button.primary{background:#1a4fa0;color:#fff;border-color:#1a4fa0}
 .card .age{font-size:12.5px;color:#7d8798;background:#f7f9fc;border-left:2.5px solid #cfd8e6;padding:5px 9px;border-radius:0 5px 5px 0;margin:-4px 0 9px;display:none}
 .card .age.old{color:#a3321f;background:#fdf0ee;border-left-color:#c9463a}
 .card .age.same{color:#3c5372;background:#f2f6fc;border-left-color:#9db4d6}
+.card .chg{font-size:12.5px;color:#7a5510;background:#fdf6e9;border-left:2.5px solid #dfb463;padding:5px 9px;border-radius:0 5px 5px 0;margin:-4px 0 9px;display:none;line-height:1.55}
+.card .chg b{color:#63430a}
 .card .forwho{font-size:12.5px;color:#2f4a3a;background:#f2f8f3;border-left:2.5px solid #9dc6a8;padding:5px 9px;border-radius:0 5px 5px 0;margin:-4px 0 9px;display:none}
 .card .round{font-size:12.5px;color:#6a4f0e;background:#fdf6e3;border-left:2.5px solid #d9a92b;padding:5px 9px;border-radius:0 5px 5px 0;margin:-4px 0 9px;display:none}
 table{width:100%;border-collapse:collapse;table-layout:fixed;margin:6px 0 10px}
@@ -66,9 +68,9 @@ th .nm{font-size:14px;color:#20242c;font-weight:700}
   .hd-cmp{margin-top:1.6mm;padding:1.4mm 2mm;background:#f5f8fe;border-left:1.6pt solid #c5d3ee;font-size:7.2pt}
   .hd-cmp p{margin:0 0 .7mm}
   .hd-decide{margin-top:2.2mm;padding-top:1.4mm;border-top:.4pt dashed #ccd3de}
-  .hd-decide .lb2{font-size:7pt;color:#8a6a1e;margin-bottom:1.4mm}
-  .hd-decide .ln{border-bottom:.4pt solid #b9c0cc;height:7.6mm}
-  .hd-sign{font-size:6.8pt;color:#6b7688;margin-top:1.4mm}
+  .hd-decide .lb2{font-size:7pt;color:#8a6a1e;margin-bottom:1.25mm}
+  .hd-decide .ln{border-bottom:.4pt solid #b9c0cc;height:6.9mm}
+  .hd-sign{font-size:6.8pt;color:#6b7688;margin-top:1.15mm}
   .hd-foot{margin-top:2mm;display:flex;gap:3mm;align-items:flex-start;padding-top:1.4mm;border-top:.4pt solid #d8dee9}
   .hd-qr{width:36mm;height:36mm;flex:0 0 36mm}
   .hd-qr svg{width:36mm;height:36mm;display:block}
@@ -76,6 +78,9 @@ th .nm{font-size:14px;color:#20242c;font-weight:700}
   .hd-note b{color:#1d2330}
   .hd-closer{margin-top:1.6mm;font-size:7pt;color:#3145a5;text-align:center}
   .hd-end{margin-top:.5mm;font-size:6.2pt;color:#9aa4b4;text-align:center}
+  .hd-chg{margin:.7mm 0 0;font-size:6.05pt;line-height:1.16;color:#7a5510;border-left:1.4pt solid #dfb463;padding-left:1.8mm}
+  .hd-chg b{color:#63430a}
+  .hd-chg span{color:#8a7a5e}
   .hd-life{margin:.5mm 0 0;font-size:6.4pt;line-height:1.26;color:#7d8798;border-left:1.4pt solid #cfd8e6;padding-left:1.8mm}
   .hd-life b{color:#5b6678}
   .hd-life.dead{color:#a3321f;border-left-color:#c9463a;background:#fdf0ee;padding:1mm 2mm;border-radius:0 2px 2px 0}
@@ -103,6 +108,7 @@ th .nm{font-size:14px;color:#20242c;font-weight:700}
   <div class="forwho" id="forwho"></div>
   <div class="round" id="round"></div>
   <div class="age" id="age"></div>
+  <div class="chg" id="chg"></div>
   <table><thead id="thead"></thead><tbody id="tbody"></tbody></table>
   <div class="mini" id="tabNote">表里是这串码带来的几个数：笔画按简体、顺口是 0—1、粤语「0」最干净、换口径是分数变动绝对值、同名是区间中点、连读与坑是条数、依据 A—D、喜用贴合 0—1。</div>
 
@@ -122,8 +128,21 @@ th .nm{font-size:14px;color:#20242c;font-weight:700}
     <div class="cmp" id="cmpText"><span class="mini">你还没勾。</span></div>
   </div>
 
+  <div class="sect" id="chgSect" style="display:none">
+    <div class="t">这张纸后来又改过没有</div>
+    <div class="mini">纸上的字是<b>当时</b>的记录。后来改了主意（比如爷爷说换第二个），就写一句、重发一次码——
+      <b>改的是主意，不是数</b>：号码不变（还是同一批名字与勾选），分数也不变；原来那张纸照样算数，只是不是最后一版。</div>
+    <div class="row" style="margin-top:7px">
+      <input id="chgTxt" maxlength="20" placeholder="例：爷爷改主意，要第二个"
+        style="flex:1;min-width:200px;padding:7px 10px;border:1px solid #ccd5e2;border-radius:6px;font:inherit">
+      <button id="chgGo">带上这句，重发一次码</button>
+      <button id="chgClr" style="background:#fff;color:#5b6678;border:1px solid #ccd5e2">撤掉</button>
+    </div>
+    <div class="mini" id="chgTip" style="margin-top:5px"></div>
+  </div>
+
   <div class="foot"><b>这一页没有推荐。</b>它只把两个人各自在意的几条摊开；谁的名字更好，不在这张纸的权限里。<br>
-    码格式 NZ2：码尾两位是校验位（模 1296），改一个字符就打不开 · 这一页是引擎 2.8.1 出的；上面那串码可能是旧版签的，数值以码里为准</div>
+    码格式 NZ2：码尾两位是校验位（模 1296），改一个字符就打不开 · 这一页是引擎 2.9.0 出的；上面那串码可能是旧版签的，数值以码里为准</div>
 </div>
 
   <div class="hd-bar">
@@ -283,6 +302,18 @@ function tieCode(p) {
       p.w = String(p.w).replace(/[\s\u3000]+/g, "").slice(0, 6);
       if (!p.w) delete p.w;
     }
+    /* P119：这张纸后来被改过（ch = change，cd = change date）。
+       纸是记录，「改主意」也是记录的一部分——不写下来，下一个人看到的还是原样，
+       改过的事只活在聊天记录里。它**不进号**（号是「同一批名字与勾选」，改主意没换名字），
+       也**不改任何数**（改的是主意，不是算出来的分数）。 */
+    if (p.ch != null) {
+      p.ch = String(p.ch).replace(/[\s\u3000]+/g, " ").trim().slice(0, 20);
+      if (!p.ch) { delete p.ch; delete p.cd; }
+      else {
+        const cd = String(p.cd == null ? "" : p.cd).replace(/[^0-9]/g, "");
+        p.cd = /^\d{6}$/.test(cd) ? cd : _tieToday();
+      }
+    } else { delete p.cd; }
     /* P113：第几轮（rd = round）。1 是默认，不写进码（老码都没有）——只有真要接上一张纸时才需要。
        注意字段名不能用 t：t 是名字表，占着。上限 99：一轮谈一个月也够谈八年。
        传进来的 rd 若是垃圾（数组、NaN、0、负数），一律当「没有」。 */
@@ -321,7 +352,7 @@ const TIE_STALE_DAYS = 7;
 (function(){
   var LB = { k_st: "好写好认", k_ph: "念着顺", k_cant: "粤语不撞耳", k_cn: "换个算法也稳",
     k_dup: "不重名", k_cl: "连读不别扭", k_pit: "没有已知的坑", k_g: "字义有据", k_el: "合五行" };
-  var VER = "2.8.1";          // 这一页自己的引擎版本（码里那个 p.v 是签发时的版本，两者会不同）
+  var VER = "2.9.0";          // 这一页自己的引擎版本（码里那个 p.v 是签发时的版本，两者会不同）
   var ORDER = ["k_st", "k_ph", "k_cant", "k_cn", "k_dup", "k_cl", "k_pit", "k_g", "k_el"];
   var cur = null, mine = [];
   /* P110：纸上那个码扫出来应该直接是一页，而不是一段要人去贴的文本。
@@ -362,6 +393,17 @@ const TIE_STALE_DAYS = 7;
       el.textContent = head + (p.v ? "；当时引擎 " + p.v + "，这一页是 " + VER + "，引擎这段时间改过——他那边的话是按旧引擎的数算的。" : "；") +
         "它没坏，只是旧了：要接着比，现在就该重打一张——让他用今天的页面重发一次码。";
     }
+  }
+
+  /* P119：后来改过没有。纸是记录，改主意也属于记录——不写下来，下一个人看到的还是原样，
+     改过的事就只活在聊天记录里。只说明，不参与任何计算。 */
+  function drawChg(p){
+    var el = $("chg"); var CH = (p.ch || "").trim();
+    if (!CH) { el.style.display = "none"; el.textContent = ""; return; }
+    var cd = String(p.cd || ""), ds = /^\d{6}$/.test(cd) ? ("20" + cd.slice(0, 2) + "-" + cd.slice(2, 4) + "-" + cd.slice(4, 6)) : "";
+    el.style.display = "block";
+    el.innerHTML = "这张纸" + (ds ? "在 <b>" + ds + "</b> 之后" : "") + "又<b>改过</b>：" + esc(CH) +
+      "<br><span style='color:#8a6a1e'>改的是主意，不是数——号码、分数都还是原来那一批；原来那张纸也还算数，只是不是最后一版。</span>";
   }
 
   function drawTable(p){
@@ -477,6 +519,10 @@ const TIE_STALE_DAYS = 7;
     $("meta").textContent = (p.s ? p.s + "姓" : "") + (p.d ? "　·　" + p.d : "") +
       (p.r ? "　·　第 " + p.r + " 名这一档" : "") + (p.v ? "　·　这串码是引擎 " + p.v + " 签的" : "");
     drawAge(p);
+    drawChg(p);
+    $("chgSect").style.display = "block";
+    $("chgTxt").value = (p.ch || "");
+    $("chgTip").textContent = (p.ch || "") ? "这一句已经在码里了；改了再点一次重发。" : "";
     drawTable(p);
     $("his").innerHTML = tieSay(p.t, (p.k || []).filter(function(k){ return LB[k]; }));
     drawMineBoxes();
@@ -586,6 +632,14 @@ const TIE_STALE_DAYS = 7;
          '<div class="ln"></div><div class="ln"></div><div class="ln"></div>' +
          '<div class="hd-sign">日期 ______　　在场 ______　　这份是谁打的 ______</div>' +
          '<div class="hd-sign" style="margin-top:.6mm">还没定也没关系：空着比瞎选好</div></div>';
+    /* P119：后来改过没有。纸上写一行——有 ch 就印出那句话和日期，没有就留手写三格。
+       纸是记录；「改主意」也是记录，只活在聊天记录里就等于没有。 */
+    var CH = (cur.ch || "").trim();
+    var CD = String(cur.cd || "");
+    var cds = /^\d{6}$/.test(CD) ? ("20" + CD.slice(0, 2) + "-" + CD.slice(2, 4) + "-" + CD.slice(4, 6)) : "";
+    h += '<div class="hd-chg">' + (CH
+      ? '后来<b>改过</b>：' + esc(CH) + '<span>（' + (cds ? cds + ' 改的' : '日期不明') + '·改的是主意，不是数）</span>'
+      : '后来改过没有：改了什么 ________　谁改 ________　哪天 ________') + '</div>';
     var note;
     if (mode === "url") {
       note = '<b>扫这个码，直接打开这一页，两边对照已经在眼前。</b>不用打字、不用把码贴到哪儿。' +
@@ -629,6 +683,32 @@ const TIE_STALE_DAYS = 7;
   window.addEventListener("beforeprint", function(){ if (cur) drawHandoff(); });
 
   $("go").onclick = function(){ open($("code").value); };
+  /* P119：把「后来改过」带上，重发一次码。号不变、数不变——只让看的人知道这不是最后一版。 */
+  $("chgGo").onclick = function(){
+    if (!cur) return;
+    var t = ($("chgTxt").value || "").replace(/[\s　]+/g, " ").trim();
+    if (!t) { $("chgTip").textContent = "没写就不改——空着，码跟原来一模一样。"; return; }
+    var q = {};
+    for (var k2 in cur) if (Object.prototype.hasOwnProperty.call(cur, k2)) q[k2] = cur[k2];
+    q.ch = t; q.cd = _tieToday();
+    var c = tieCode(q);
+    $("code").value = c;
+    open(c);
+    $("chgSect").style.display = "block";
+    $("chgTxt").value = t;
+    $("chgTip").innerHTML = "码已重发，带上了这一句。<b>号码没变（" + esc(tieNo(q)) + "）</b>——同一批名字与勾选，改的只是主意。";
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+  $("chgClr").onclick = function(){
+    if (!cur) return;
+    var q = {}; for (var k3 in cur) if (Object.prototype.hasOwnProperty.call(cur, k3)) q[k3] = cur[k3];
+    delete q.ch; delete q.cd;
+    var c = tieCode(q);
+    $("code").value = c;
+    open(c);
+    $("chgTxt").value = "";
+    $("chgTip").textContent = "撤掉了：码和这句话没写之前一样。";
+  };
   $("code").addEventListener("keydown", function(e){ if ((e.metaKey || e.ctrlKey) && e.key === "Enter") open($("code").value); });
   /* P110：扫码直达。#c= 后面就是码——纸上二维码扫出来就是这种链接，打开即展开，不用点任何东西。
      也监听 hashchange：同一页再扫另一个码、或从浏览器历史里回来，都能立刻换。

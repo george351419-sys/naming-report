@@ -20,6 +20,7 @@ button.primary{background:#1a4fa0;color:#fff;border-color:#1a4fa0}
 .card h2{font-size:15px;margin-bottom:2px}
 .card .meta{font-size:12px;color:#8b95a6;margin-bottom:10px}
 .card .from{font-size:12.5px;color:#3145a5;background:#f5f8fe;border-left:2.5px solid #c5d3ee;padding:5px 9px;border-radius:0 5px 5px 0;margin:-4px 0 9px;display:none}
+.card .forwho{font-size:12.5px;color:#2f4a3a;background:#f2f8f3;border-left:2.5px solid #9dc6a8;padding:5px 9px;border-radius:0 5px 5px 0;margin:-4px 0 9px;display:none}
 .card .round{font-size:12.5px;color:#6a4f0e;background:#fdf6e3;border-left:2.5px solid #d9a92b;padding:5px 9px;border-radius:0 5px 5px 0;margin:-4px 0 9px;display:none}
 table{width:100%;border-collapse:collapse;table-layout:fixed;margin:6px 0 10px}
 th,td{padding:5px 6px;border-bottom:1px solid #eef0f4;text-align:left;font-size:12.5px;vertical-align:top}
@@ -50,6 +51,9 @@ th .nm{font-size:14px;color:#20242c;font-weight:700}
     font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:#1d2330;font-size:7.6pt;line-height:1.42}
   .hd-k{font-size:6.6pt;letter-spacing:.22em;color:#9aa4b4;text-align:center}
   .hd-t{font-size:12.6pt;margin:1.2mm 0 .6mm;text-align:center;letter-spacing:.02em}
+  .hd-for{font-size:7pt;color:#3145a5;margin:.8mm 0 0;text-align:center}
+  .hd-for i{display:inline-block;min-width:26mm;border-bottom:.4pt solid #b9c6e0;margin:0 1mm}
+  .hd-for span{font-size:6.2pt;color:#8b95a6;font-style:normal;margin-left:1.5mm}
   .hd-meta{font-size:6.9pt;color:#6b7688;text-align:center;margin-bottom:2mm}
   .hd-sec{margin-top:2mm;padding-top:1.4mm;border-top:.4pt dashed #ccd3de}
   .hd-lb{font-size:7pt;color:#3145a5;margin-bottom:.6mm}
@@ -89,6 +93,7 @@ th .nm{font-size:14px;color:#20242c;font-weight:700}
   <h2 id="ttl">这一档</h2>
   <div class="meta" id="meta"></div>
   <div class="from" id="from"></div>
+  <div class="forwho" id="forwho"></div>
   <div class="round" id="round"></div>
   <div class="age" id="age"></div>
   <table><thead id="thead"></thead><tbody id="tbody"></tbody></table>
@@ -111,7 +116,7 @@ th .nm{font-size:14px;color:#20242c;font-weight:700}
   </div>
 
   <div class="foot"><b>这一页没有推荐。</b>它只把两个人各自在意的几条摊开；谁的名字更好，不在这张纸的权限里。<br>
-    码格式 NZ2：码尾两位是校验位（模 1296），改一个字符就打不开 · 这一页是引擎 2.6.0 出的；上面那串码可能是旧版签的，数值以码里为准</div>
+    码格式 NZ2：码尾两位是校验位（模 1296），改一个字符就打不开 · 这一页是引擎 2.7.0 出的；上面那串码可能是旧版签的，数值以码里为准</div>
 </div>
 
   <div class="hd-bar">
@@ -265,6 +270,12 @@ function tieCode(p) {
       p.f = String(p.f).replace(/[\s\u3000]+/g, "").slice(0, 6);
       if (!p.f) delete p.f;
     }
+    /* P116：这摊事是给谁挑的（w = whom）。一家人同时谈两摊事时用来分开；
+       不填就不写字段——纸上是手写留白。号（tieNo）**不看 w**：内容没变，就不该换号。 */
+    if (p.w != null) {
+      p.w = String(p.w).replace(/[\s\u3000]+/g, "").slice(0, 6);
+      if (!p.w) delete p.w;
+    }
     /* P113：第几轮（rd = round）。1 是默认，不写进码（老码都没有）——只有真要接上一张纸时才需要。
        注意字段名不能用 t：t 是名字表，占着。上限 99：一轮谈一个月也够谈八年。
        传进来的 rd 若是垃圾（数组、NaN、0、负数），一律当「没有」。 */
@@ -303,7 +314,7 @@ const TIE_STALE_DAYS = 7;
 (function(){
   var LB = { k_st: "好写好认", k_ph: "念着顺", k_cant: "粤语不撞耳", k_cn: "换个算法也稳",
     k_dup: "不重名", k_cl: "连读不别扭", k_pit: "没有已知的坑", k_g: "字义有据", k_el: "合五行" };
-  var VER = "2.6.0";          // 这一页自己的引擎版本（码里那个 p.v 是签发时的版本，两者会不同）
+  var VER = "2.7.0";          // 这一页自己的引擎版本（码里那个 p.v 是签发时的版本，两者会不同）
   var ORDER = ["k_st", "k_ph", "k_cant", "k_cn", "k_dup", "k_cl", "k_pit", "k_g", "k_el"];
   var cur = null, mine = [];
   /* P110：纸上那个码扫出来应该直接是一页，而不是一段要人去贴的文本。
@@ -433,6 +444,12 @@ const TIE_STALE_DAYS = 7;
     $("from").textContent = F ? "这张纸是 " + F + " 打给你的。" : "";
     $("hisTitle").textContent = (F || "他") + "勾的这几条 → " + (F || "他") + "那边算出来的话";
     /* P113：续页。页面不知道上一轮谈了什么——不装知道，只把「它是第几轮」和「该去翻哪张纸」说清楚。 */
+    /* P116：这摊事给谁挑的——页面上也写出来（纸上同样印/留白），两处不能一个有一个没有 */
+    var WW = (p.w || "").trim();
+    $("forwho").style.display = "block";
+    $("forwho").innerHTML = WW
+      ? "这摊事是给 <b>" + WW.replace(/[&<>]/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;"}[c]; }) + "</b> 挑的。"
+      : "这摊事没写给谁挑的——一家人同时谈两摊时，写上是给谁，两张纸就不会混。";
     var RD = (p.rd && p.rd > 1) ? p.rd : 0;
     var NO = tieNo(p);
     $("round").style.display = "block";
@@ -500,6 +517,10 @@ const TIE_STALE_DAYS = 7;
          (F ? "　·　<b>这张纸是 " + esc(F) + " 打给你的</b>" : "") +
          ((cur.rd && cur.rd > 1) ? "　·　谈第 " + cur.rd + " 轮" : "") +
          "　·　号 " + esc(tieNo(cur)) + "　·　" + esc(age) + '</div>';
+    /* P116：这摊事给谁挑的。有 w 就印出来，没有就留一条手写横线——不填一样能用。 */
+    var W = (cur.w || "").trim();
+    h += '<div class="hd-for">这摊事是给 ' + (W ? '<b>' + esc(W) + '</b>' : '<i></i>') + ' 挑的' +
+         (W ? '' : '<span>（老大／老二／还没生——不填也行）</span>') + '</div>';
     /* 纸只有 A5：同一句话不印两遍。两边勾的一样，就写一遍并说明「你也勾了同样的」；
        收尾那句「占得多，不等于更好」在纸上挪到底部写一次，不在每段后面重复。 */
     var flat = function(html){
@@ -533,7 +554,7 @@ const TIE_STALE_DAYS = 7;
         : '<div class="lb2" style="color:#3145a5">上一轮定下的 ______　　这一轮要谈 ______</div>';
       h += '<div class="hd-decide" style="border-top:none;margin-top:1.2mm;padding-top:0">' + pads +
            '<div class="lb2" style="color:#6b7688;font-size:6.6pt">（把' + (R3 ? '前面几张' : '前一张') + '纸上的「我们讨论后决定的是」照抄过来；这一页不知道它们写了什么。）</div>' +
-           '<div class="lb2" style="color:#6b7688;font-size:6.6pt">（这一摊事的号是 <b>' + esc(tieNo(cur)) + '</b>：上一张若也是这个号，就是同一批名字、同一批勾选的续页；号不同，说明中间改过名字或勾选——那它就不是续页。）</div></div>';
+           '<div class="lb2" style="color:#6b7688;font-size:6.6pt">（号 <b>' + esc(tieNo(cur)) + '</b>：上一张同号＝同一批名字与勾选，是续页；号不同＝中间改过东西，不是续页。）</div></div>';
     }
     h += '<div class="hd-decide"><div class="lb2">我们讨论后决定的是（写在纸上，才是决定；这张纸只记到讨论为止）</div>' +
          '<div class="ln"></div><div class="ln"></div><div class="ln"></div>' +

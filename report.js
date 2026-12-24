@@ -1809,11 +1809,11 @@ tr.tot td{font-variant-numeric:tabular-nums;font-size:11px}
     <div class="mini" style="margin-top:1.2mm">只列这一档<b>真能分出差别</b>的几条——在这几个名字上，其余维度本来就一样，勾了也只会得到「分不出来」。</div>
     <div id="out"><p class="hint">还没勾：那就先念三遍，看哪个顺嘴。</p></div>
     <div style="margin-top:1.2mm;display:flex;gap:2mm;align-items:center;flex-wrap:wrap">
-      <input id="tieFrom" maxlength="6" placeholder="你的名字（可不填）" style="font:inherit;font-size:9.2px;padding:1.2mm 2mm;border:1px solid #dfe6f2;border-radius:4px;width:34mm;color:#31405a">
-      <span class="mini" style="display:inline-flex;align-items:center;gap:.6mm;white-space:nowrap">第<select id="tieRound" style="font:inherit;font-size:8.6px;padding:0 .4mm;border:1px solid #dfe6f2;border-radius:3px;color:#31405a"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select>轮</span>
-      <button id="tieSend" style="font:inherit;font-size:9.6px;padding:1.4mm 3mm;border:1px solid #c9d6ef;border-radius:5px;background:#fff;color:#1a4fa0;cursor:pointer">发给对方（生成短码）</button>
-      <span class="mini">对方打开只读页贴进码，能看到同一段话、再勾一次对照</span></div>
-    <div class="mini" style="margin-top:.4mm;color:#8b95a6">名字不填也能用；上一张没谈成就选 2 轮。</div>
+      <input id="tieFrom" maxlength="6" placeholder="你的名字" style="font:inherit;font-size:8.8px;padding:.9mm 1.6mm;border:1px solid #dfe6f2;border-radius:4px;width:24mm;color:#31405a">
+      <input id="tieWhom" maxlength="6" placeholder="给谁挑的" style="font:inherit;font-size:8.8px;padding:.9mm 1.6mm;border:1px solid #dfe6f2;border-radius:4px;width:24mm;color:#31405a">
+      <span class="mini" style="display:inline-flex;align-items:center;gap:.5mm;white-space:nowrap">第<select id="tieRound" style="font:inherit;font-size:8.4px;padding:0 .3mm;border:1px solid #dfe6f2;border-radius:3px;color:#31405a"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select>轮</span>
+      <button id="tieSend" style="font:inherit;font-size:9.2px;padding:1.1mm 2.4mm;border:1px solid #c9d6ef;border-radius:5px;background:#fff;color:#1a4fa0;cursor:pointer;white-space:nowrap">发给对方（生成短码）</button></div>
+    <div class="mini" style="margin-top:.4mm;color:#8b95a6">名字、给谁都不填也能用；上一张没谈成就选 2 轮。对方打开只读页贴进码，能看到同一段话、再勾一次对照。</div>
     <div id="tieCodeBox" style="display:none;margin-top:2mm">
       <textarea id="tieCodeVal" readonly style="width:100%;height:15mm;font:8.6px ui-monospace,Menlo,monospace;border:1px solid #dfe6f2;border-radius:4px;padding:1.4mm;resize:none;color:#31405a"></textarea>
       <div style="display:flex;gap:2mm;align-items:center;margin-top:1mm">
@@ -1845,9 +1845,11 @@ ${APP.tieSrc()}
     if (!k.length) { alert("先勾至少一条，再发出去——一条都没勾，对方那边算出来的只是一句「还没勾」。"); return; }
     var who = document.getElementById("tieFrom");
     var rnd = document.getElementById("tieRound");
+    var wh = document.getElementById("tieWhom");
     var code = tieCode({ s: CTX.s, d: CTX.d, r: CTX.r, n: CTX.n, t: M, k: k, v: CTX.v,
                          f: who && who.value ? who.value : undefined,
-                         rd: rnd && rnd.value ? +rnd.value : undefined });
+                         rd: rnd && rnd.value ? +rnd.value : undefined,
+                         w: wh && wh.value ? wh.value : undefined });
     var box = document.getElementById("tieCodeBox");
     box.style.display = "block";
     document.getElementById("tieCodeVal").value = code;

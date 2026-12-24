@@ -20,6 +20,9 @@ button.primary{background:#1a4fa0;color:#fff;border-color:#1a4fa0}
 .card h2{font-size:15px;margin-bottom:2px}
 .card .meta{font-size:12px;color:#8b95a6;margin-bottom:10px}
 .card .from{font-size:12.5px;color:#3145a5;background:#f5f8fe;border-left:2.5px solid #c5d3ee;padding:5px 9px;border-radius:0 5px 5px 0;margin:-4px 0 9px;display:none}
+.card .age{font-size:12.5px;color:#7d8798;background:#f7f9fc;border-left:2.5px solid #cfd8e6;padding:5px 9px;border-radius:0 5px 5px 0;margin:-4px 0 9px;display:none}
+.card .age.old{color:#a3321f;background:#fdf0ee;border-left-color:#c9463a}
+.card .age.same{color:#3c5372;background:#f2f6fc;border-left-color:#9db4d6}
 .card .forwho{font-size:12.5px;color:#2f4a3a;background:#f2f8f3;border-left:2.5px solid #9dc6a8;padding:5px 9px;border-radius:0 5px 5px 0;margin:-4px 0 9px;display:none}
 .card .round{font-size:12.5px;color:#6a4f0e;background:#fdf6e3;border-left:2.5px solid #d9a92b;padding:5px 9px;border-radius:0 5px 5px 0;margin:-4px 0 9px;display:none}
 table{width:100%;border-collapse:collapse;table-layout:fixed;margin:6px 0 10px}
@@ -120,7 +123,7 @@ th .nm{font-size:14px;color:#20242c;font-weight:700}
   </div>
 
   <div class="foot"><b>这一页没有推荐。</b>它只把两个人各自在意的几条摊开；谁的名字更好，不在这张纸的权限里。<br>
-    码格式 NZ2：码尾两位是校验位（模 1296），改一个字符就打不开 · 这一页是引擎 2.8.0 出的；上面那串码可能是旧版签的，数值以码里为准</div>
+    码格式 NZ2：码尾两位是校验位（模 1296），改一个字符就打不开 · 这一页是引擎 2.8.1 出的；上面那串码可能是旧版签的，数值以码里为准</div>
 </div>
 
   <div class="hd-bar">
@@ -318,7 +321,7 @@ const TIE_STALE_DAYS = 7;
 (function(){
   var LB = { k_st: "好写好认", k_ph: "念着顺", k_cant: "粤语不撞耳", k_cn: "换个算法也稳",
     k_dup: "不重名", k_cl: "连读不别扭", k_pit: "没有已知的坑", k_g: "字义有据", k_el: "合五行" };
-  var VER = "2.8.0";          // 这一页自己的引擎版本（码里那个 p.v 是签发时的版本，两者会不同）
+  var VER = "2.8.1";          // 这一页自己的引擎版本（码里那个 p.v 是签发时的版本，两者会不同）
   var ORDER = ["k_st", "k_ph", "k_cant", "k_cn", "k_dup", "k_cl", "k_pit", "k_g", "k_el"];
   var cur = null, mine = [];
   /* P110：纸上那个码扫出来应该直接是一页，而不是一段要人去贴的文本。
@@ -334,8 +337,9 @@ const TIE_STALE_DAYS = 7;
      一家人讨论半个月很正常，票数不该因为「码旧了」就作废。 */
   function drawAge(p){
     var el = $("age"); el.className = "age"; el.textContent = "";
+    el.style.display = "none";
     if (!p.x) {
-      el.className = "age same";
+      el.className = "age same"; el.style.display = "block";
       el.textContent = "这串码没带签发日期（1.98 及更早签的码都没有）。它不算坏，但也看不出多旧——数仍以码里为准。";
       return;
     }
@@ -343,19 +347,20 @@ const TIE_STALE_DAYS = 7;
     if (days === null) return;
     var x = String(p.x), dstr = "20" + x.slice(0,2) + " 年 " + (+x.slice(2,4)) + " 月 " + (+x.slice(4,6)) + " 日";
     if (days < 0) {
-      el.className = "age same";
+      el.className = "age same"; el.style.display = "block";
       el.textContent = "这串码的签发日期是 " + dstr + "，在今天之后——对面那台设备的钟可能不准。日子对不上，数还是码里的数。";
       return;
     }
     if (days <= TIE_STALE_DAYS) return;   // 7 天内不打扰
-    el.className = "age old";
+    el.className = "age old"; el.style.display = "block";
     var head = "这串码是 " + dstr + " 签的，到今天 " + days + " 天";
     if (p.v && p.v === VER) {
       // 同一个版本号就别编「引擎改过」——那是假的。同版本只能说到「应该没变」
-      el.textContent = head + "；引擎还是同一个版本（" + VER + "），数应该没变，只是这码放了 " + days + " 天。想确认，让他用今天的页面重发一次即可。";
+      el.textContent = head + "；引擎还是同一个版本（" + VER + "），数应该没变，只是这码放了 " + days + " 天。" +
+        "要接着比，现在就该重打一张——让他用今天的页面重发一次码，数会跟上今天。";
     } else {
       el.textContent = head + (p.v ? "；当时引擎 " + p.v + "，这一页是 " + VER + "，引擎这段时间改过——他那边的话是按旧引擎的数算的。" : "；") +
-        "它没坏，只是旧了：想知道现在的数，让他用今天的页面重发一次。";
+        "它没坏，只是旧了：要接着比，现在就该重打一张——让他用今天的页面重发一次码。";
     }
   }
 

@@ -158,7 +158,7 @@ th .nm{font-size:14px;color:#20242c;font-weight:700}
   </div>
 
   <div class="foot"><b>这一页没有推荐。</b>它只把两个人各自在意的几条摊开；谁的名字更好，不在这张纸的权限里。<br>
-    码格式 NZ2：码尾两位是校验位（模 1296），改一个字符就打不开 · 这一页是引擎 2.10.0 出的；上面那串码可能是旧版签的，数值以码里为准</div>
+    码格式 NZ2：码尾两位是校验位（模 1296），改一个字符就打不开 · 这一页是引擎 2.11.0 出的；上面那串码可能是旧版签的，数值以码里为准</div>
 </div>
 
   <div class="hd-bar">
@@ -368,7 +368,7 @@ const TIE_STALE_DAYS = 7;
 (function(){
   var LB = { k_st: "好写好认", k_ph: "念着顺", k_cant: "粤语不撞耳", k_cn: "换个算法也稳",
     k_dup: "不重名", k_cl: "连读不别扭", k_pit: "没有已知的坑", k_g: "字义有据", k_el: "合五行" };
-  var VER = "2.10.0";          // 这一页自己的引擎版本（码里那个 p.v 是签发时的版本，两者会不同）
+  var VER = "2.11.0";          // 这一页自己的引擎版本（码里那个 p.v 是签发时的版本，两者会不同）
   var ORDER = ["k_st", "k_ph", "k_cant", "k_cn", "k_dup", "k_cl", "k_pit", "k_g", "k_el"];
   var cur = null, mine = [];
   /* P110：纸上那个码扫出来应该直接是一页，而不是一段要人去贴的文本。
@@ -464,6 +464,23 @@ const TIE_STALE_DAYS = 7;
     else if (warn === 0) tail = "没有要补的，但有 " + gray + " 条判不了——那几条得靠你自己看一眼。";
     else tail = "<b>有 " + warn + " 条要补</b>" + (gray ? "、" + gray + " 条判不了" : "") + "。补的办法都在上面那行字里。";
     h += '<p style="margin:9px 0 0;font-size:13px">' + tail + ' <span class="mini">这一栏不改任何数：它只把「还作不作数」从要推理变成一眼可见。</span></p>';
+    /* P121：接下来该谁。五条判完，人还是得知道下一步——只给一句，按最要紧的那条说，
+       其余要补的条目在上面的表里已经写了，不在这里重复。 */
+    var nx, why;
+    if (days !== null && days > TIE_STALE_DAYS) {
+      nx = "让发起人用今天的页面重发一次码，你等新码"; why = "码已经过期，再怎么比都是旧数；等新码再谈，别在这一版上改主意";
+    } else if (p.ch) {
+      nx = "你先把这句话读完，回一句「同意」或「不同意」"; why = "改过主意得有个人认，不能默默换掉——认了再往下谈";
+    } else if (prev && prev !== NO) {
+      nx = "先问清中间改了什么，再决定要不要接着比"; why = "号不一样：中间改过名字或勾选，这不是同一摊事的续页";
+    } else if (!p.w) {
+      nx = "先在这张纸上写明给哪个娃挑的"; why = "不写，两摊并排时分不清谁是谁的";
+    } else {
+      nx = "这边没你的事了，把纸（或这串码）交给对面"; why = "五条都对得上，剩下的就是对面点头";
+    }
+    h += '<div style="margin-top:10px;padding:9px 12px;background:#f5f8fe;border-left:3px solid #7d9bd1;border-radius:0 5px 5px 0">' +
+         '<div style="font-size:13.5px"><b>接下来是：</b>' + nx + '</div>' +
+         '<div class="mini" style="margin-top:3px">为什么是这句：' + why + '。这句话随上面的状态变，不是固定的建议。</div></div>';
     $("auditOut").innerHTML = h;
   }
 

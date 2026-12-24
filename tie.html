@@ -60,24 +60,27 @@ th .nm{font-size:14px;color:#20242c;font-weight:700}
   .hd-for i{display:inline-block;min-width:26mm;border-bottom:.4pt solid #b9c6e0;margin:0 1mm}
   .hd-for span{font-size:6.2pt;color:#8b95a6;font-style:normal;margin-left:1.5mm}
   .hd-meta{font-size:6.9pt;color:#6b7688;text-align:center;margin-bottom:2mm}
-  .hd-sec{margin-top:2mm;padding-top:1.4mm;border-top:.4pt dashed #ccd3de}
+  .hd-sec{margin-top:1.75mm;padding-top:1.25mm;border-top:.4pt dashed #ccd3de}
   .hd-lb{font-size:7pt;color:#3145a5;margin-bottom:.6mm}
   .hd-out{font-size:7.1pt;line-height:1.34}
-  .hd-out p{margin:0 0 .9mm}
+  .hd-out p{margin:0 0 .8mm}
   .hd-out b{color:#1b3a6b}
-  .hd-cmp{margin-top:1.6mm;padding:1.4mm 2mm;background:#f5f8fe;border-left:1.6pt solid #c5d3ee;font-size:7.2pt}
+  .hd-cmp{margin-top:1.2mm;padding:1.1mm 2mm;background:#f5f8fe;border-left:1.6pt solid #c5d3ee;font-size:7.2pt}
   .hd-cmp p{margin:0 0 .7mm}
   .hd-decide{margin-top:2.2mm;padding-top:1.4mm;border-top:.4pt dashed #ccd3de}
   .hd-decide .lb2{font-size:7pt;color:#8a6a1e;margin-bottom:1.25mm}
-  .hd-decide .ln{border-bottom:.4pt solid #b9c0cc;height:6.9mm}
+  .hd-decide .ln{border-bottom:.4pt solid #b9c0cc;height:6.2mm}
   .hd-sign{font-size:6.8pt;color:#6b7688;margin-top:1.15mm}
-  .hd-foot{margin-top:2mm;display:flex;gap:3mm;align-items:flex-start;padding-top:1.4mm;border-top:.4pt solid #d8dee9}
+  .hd-foot{margin-top:1.5mm;display:flex;gap:3mm;align-items:flex-start;padding-top:1.4mm;border-top:.4pt solid #d8dee9}
   .hd-qr{width:36mm;height:36mm;flex:0 0 36mm}
   .hd-qr svg{width:36mm;height:36mm;display:block}
   .hd-note{font-size:6.6pt;color:#4a5568;line-height:1.5}
   .hd-note b{color:#1d2330}
-  .hd-closer{margin-top:1.6mm;font-size:7pt;color:#3145a5;text-align:center}
+  .hd-closer{margin-top:1.1mm;font-size:7pt;color:#3145a5;text-align:center}
   .hd-end{margin-top:.5mm;font-size:6.2pt;color:#9aa4b4;text-align:center}
+  .hd-audit{margin:.55mm 0 0;font-size:6.05pt;line-height:1.34;color:#4a5568}
+  .hd-audit .qb{color:#7d8798;padding-right:.9mm;font-size:6.5pt}
+  .hd-audit .hd-audit-h{color:#3145a5}
   .hd-chg{margin:.7mm 0 0;font-size:6.05pt;line-height:1.16;color:#7a5510;border-left:1.4pt solid #dfb463;padding-left:1.8mm}
   .hd-chg b{color:#63430a}
   .hd-chg span{color:#8a7a5e}
@@ -141,8 +144,21 @@ th .nm{font-size:14px;color:#20242c;font-weight:700}
     <div class="mini" id="chgTip" style="margin-top:5px"></div>
   </div>
 
+  <div class="sect" id="auditSect" style="display:none">
+    <div class="t">这张纸现在还作数吗</div>
+    <div class="mini">五件事决定一张纸还算不算数：<b>号对不对、第几轮、码多旧、后来改过没有、给谁挑的</b>。下面这五行只判<b>码里有的</b>——
+      判不了就说判不了（比如「和上一张对不对得上」，得你把上一张纸上的号抄进来）。
+      <b>这一栏不改任何数。</b></div>
+    <div class="row" style="margin-top:7px">
+      <input id="prevNo" maxlength="4" placeholder="上一张纸上的号（4 位，可不填）"
+        style="width:250px;padding:7px 10px;border:1px solid #ccd5e2;border-radius:6px;font:inherit;text-transform:uppercase">
+      <button id="auditGo">帮我判一下</button>
+    </div>
+    <div id="auditOut" style="margin-top:9px"></div>
+  </div>
+
   <div class="foot"><b>这一页没有推荐。</b>它只把两个人各自在意的几条摊开；谁的名字更好，不在这张纸的权限里。<br>
-    码格式 NZ2：码尾两位是校验位（模 1296），改一个字符就打不开 · 这一页是引擎 2.9.0 出的；上面那串码可能是旧版签的，数值以码里为准</div>
+    码格式 NZ2：码尾两位是校验位（模 1296），改一个字符就打不开 · 这一页是引擎 2.10.0 出的；上面那串码可能是旧版签的，数值以码里为准</div>
 </div>
 
   <div class="hd-bar">
@@ -352,7 +368,7 @@ const TIE_STALE_DAYS = 7;
 (function(){
   var LB = { k_st: "好写好认", k_ph: "念着顺", k_cant: "粤语不撞耳", k_cn: "换个算法也稳",
     k_dup: "不重名", k_cl: "连读不别扭", k_pit: "没有已知的坑", k_g: "字义有据", k_el: "合五行" };
-  var VER = "2.9.0";          // 这一页自己的引擎版本（码里那个 p.v 是签发时的版本，两者会不同）
+  var VER = "2.10.0";          // 这一页自己的引擎版本（码里那个 p.v 是签发时的版本，两者会不同）
   var ORDER = ["k_st", "k_ph", "k_cant", "k_cn", "k_dup", "k_cl", "k_pit", "k_g", "k_el"];
   var cur = null, mine = [];
   /* P110：纸上那个码扫出来应该直接是一页，而不是一段要人去贴的文本。
@@ -404,6 +420,51 @@ const TIE_STALE_DAYS = 7;
     el.style.display = "block";
     el.innerHTML = "这张纸" + (ds ? "在 <b>" + ds + "</b> 之后" : "") + "又<b>改过</b>：" + esc(CH) +
       "<br><span style='color:#8a6a1e'>改的是主意，不是数——号码、分数都还是原来那一批；原来那张纸也还算数，只是不是最后一版。</span>";
+  }
+
+  /* P120：这张纸现在还作数吗。五件事分散在五行字里，人是拼不全的。
+     这里只判码里有的：判不了的说判不了，不猜。不改任何数。 */
+  function drawAudit(p){
+    var NO = tieNo(p), prev = ($("prevNo").value || "").replace(/[^0-9A-Za-z]/g, "").toUpperCase();
+    var days = p.x ? _tieDays(p.x) : null;
+    var rows = [], warn = 0, ok = 0, gray = 0;
+    function put(name, st, txt){
+      if (st === "ok") ok++; else if (st === "warn") warn++; else gray++;
+      rows.push({ n: name, st: st, t: txt });
+    }
+    /* ① 号：只有人抄来了上一张的号才判得了 */
+    if (!prev) put("号", "gray", "你还没填上一张的号——这条判不了（把那 4 位抄进上面的框里）。这张纸的号是 <b>" + NO + "</b>。");
+    else if (prev === NO) put("号", "ok", "和上一张一样（<b>" + NO + "</b>）：同一批名字与勾选，这是续页。");
+    else put("号", "warn", "和上一张<b>不一样</b>（上一张 " + esc(prev) + "，这一张 " + NO + "）：中间改过名字或勾选，<b>不是续页</b>。");
+    /* ② 轮次 */
+    put("第几轮", "ok", (p.rd && p.rd > 1) ? ("第 <b>" + p.rd + "</b> 轮。") : "第一张（码里没写轮次）。");
+    /* ③ 码多旧 */
+    if (days === null) put("码多旧", "gray", "码没带签发日期，看不出多旧——别把它当今天算的。");
+    else if (days < 0) put("码多旧", "gray", "签发日期在今天之后——对面那台设备的钟可能不准。");
+    else if (days <= TIE_STALE_DAYS) put("码多旧", "ok", (days <= 0 ? "今天签的。" : (days + " 天前签的，还在 " + TIE_STALE_DAYS + " 天内。")));
+    else put("码多旧", "warn", "<b>" + days + " 天前签的，超过 " + TIE_STALE_DAYS + " 天</b>——数该重打了（让发起人用今天的页面重发一次码）。过期的是数，不是你们谈拢的事。");
+    /* ④ 改过没有 */
+    if (p.ch) put("改过没有", "gray", "后来<b>改过</b>：" + esc(p.ch) + (p.cd ? "（" + ("20" + String(p.cd).slice(0,2) + "-" + String(p.cd).slice(2,4) + "-" + String(p.cd).slice(4,6)) + "）" : "") +
+      "。改的是主意，不是数；<b>原来那张纸也还算数</b>，只是不是最后一版。");
+    else put("改过没有", "ok", "码里没有「改过」——这张纸还是原来那一版（也可能改了没写，那就看不出来）。");
+    /* ⑤ 给谁挑的 */
+    if (p.w) put("给谁挑的", "ok", "写的是 <b>" + esc(p.w) + "</b>。");
+    else put("给谁挑的", "gray", "没写给谁——一家人同时谈两摊时，两张纸会混。");
+    var lab = { ok: ["没问题", "#2f6b46", "#f2f8f3"], warn: ["要补", "#8a5a12", "#fdf6e9"], gray: ["得自己看", "#5b6678", "#f5f7fa"] };
+    var h = '<table style="width:100%;border-collapse:collapse;font-size:13px">';
+    rows.forEach(function(r){
+      var L = lab[r.st];
+      h += '<tr><td style="width:78px;padding:6px 0;color:#8b95a6;vertical-align:top">' + r.n + '</td>' +
+           '<td style="padding:6px 0;vertical-align:top"><span style="display:inline-block;min-width:58px;text-align:center;font-size:11.5px;' +
+           'color:' + L[1] + ';background:' + L[2] + ';border-radius:3px;padding:1px 6px;margin-right:8px">' + L[0] + '</span>' + r.t + '</td></tr>';
+    });
+    h += '</table>';
+    var tail;
+    if (warn === 0 && gray === 0) tail = "<b>五条都对得上，这张纸可以接着用。</b>";
+    else if (warn === 0) tail = "没有要补的，但有 " + gray + " 条判不了——那几条得靠你自己看一眼。";
+    else tail = "<b>有 " + warn + " 条要补</b>" + (gray ? "、" + gray + " 条判不了" : "") + "。补的办法都在上面那行字里。";
+    h += '<p style="margin:9px 0 0;font-size:13px">' + tail + ' <span class="mini">这一栏不改任何数：它只把「还作不作数」从要推理变成一眼可见。</span></p>';
+    $("auditOut").innerHTML = h;
   }
 
   function drawTable(p){
@@ -523,6 +584,9 @@ const TIE_STALE_DAYS = 7;
     $("chgSect").style.display = "block";
     $("chgTxt").value = (p.ch || "");
     $("chgTip").textContent = (p.ch || "") ? "这一句已经在码里了；改了再点一次重发。" : "";
+    $("auditSect").style.display = "block";
+    $("prevNo").value = "";
+    $("auditOut").innerHTML = '<span class="mini">点「帮我判一下」，看这五条现在什么状态。</span>';
     drawTable(p);
     $("his").innerHTML = tieSay(p.t, (p.k || []).filter(function(k){ return LB[k]; }));
     drawMineBoxes();
@@ -640,6 +704,12 @@ const TIE_STALE_DAYS = 7;
     h += '<div class="hd-chg">' + (CH
       ? '后来<b>改过</b>：' + esc(CH) + '<span>（' + (cds ? cds + ' 改的' : '日期不明') + '·改的是主意，不是数）</span>'
       : '后来改过没有：改了什么 ________　谁改 ________　哪天 ________') + '</div>';
+    /* P120：这张纸现在还作数吗。五件事分散在五行字里，人是拼不全的；
+       压成两行短句＋方框，人一条条对，缺哪条就补。 */
+    h += '<div class="hd-audit"><span class="hd-audit-h">这纸还作数吗</span>：' +
+      '<span class="qb">□</span>号同上一张 <span class="qb">□</span>轮次接上 <span class="qb">□</span>码未过 7 天 ' +
+      '<span class="qb">□</span>改过看过 <span class="qb">□</span>哪个娃的写了' +
+      '</div>';
     var note;
     if (mode === "url") {
       note = '<b>扫这个码，直接打开这一页，两边对照已经在眼前。</b>不用打字、不用把码贴到哪儿。' +
@@ -699,6 +769,8 @@ const TIE_STALE_DAYS = 7;
     $("chgTip").innerHTML = "码已重发，带上了这一句。<b>号码没变（" + esc(tieNo(q)) + "）</b>——同一批名字与勾选，改的只是主意。";
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
+  $("auditGo").onclick = function(){ if (cur) drawAudit(cur); };
+  $("prevNo").addEventListener("keydown", function(e){ if (e.key === "Enter" && cur) drawAudit(cur); });
   $("chgClr").onclick = function(){
     if (!cur) return;
     var q = {}; for (var k3 in cur) if (Object.prototype.hasOwnProperty.call(cur, k3)) q[k3] = cur[k3];

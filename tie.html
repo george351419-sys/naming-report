@@ -170,7 +170,7 @@ th .nm{font-size:14px;color:#20242c;font-weight:700}
   </div>
 
   <div class="foot"><b>这一页没有推荐。</b>它只把两个人各自在意的几条摊开；谁的名字更好，不在这张纸的权限里。<br>
-    码格式 NZ2：码尾两位是校验位（模 1296），改一个字符就打不开 · 这一页是引擎 2.15.0 出的；上面那串码可能是旧版签的，数值以码里为准</div>
+    码格式 NZ2：码尾两位是校验位（模 1296），改一个字符就打不开 · 这一页是引擎 2.16.0 出的；上面那串码可能是旧版签的，数值以码里为准</div>
 </div>
 
   <div class="hd-bar">
@@ -395,7 +395,7 @@ const TIE_STALE_DAYS = 7;
 (function(){
   var LB = { k_st: "好写好认", k_ph: "念着顺", k_cant: "粤语不撞耳", k_cn: "换个算法也稳",
     k_dup: "不重名", k_cl: "连读不别扭", k_pit: "没有已知的坑", k_g: "字义有据", k_el: "合五行" };
-  var VER = "2.15.0";          // 这一页自己的引擎版本（码里那个 p.v 是签发时的版本，两者会不同）
+  var VER = "2.16.0";          // 这一页自己的引擎版本（码里那个 p.v 是签发时的版本，两者会不同）
   var ORDER = ["k_st", "k_ph", "k_cant", "k_cn", "k_dup", "k_cl", "k_pit", "k_g", "k_el"];
   var cur = null, mine = [];
   /* P110：纸上那个码扫出来应该直接是一页，而不是一段要人去贴的文本。
@@ -415,17 +415,19 @@ const TIE_STALE_DAYS = 7;
   function stepGet(p){
     try {
       var v = localStorage.getItem(stepKey(p));
-      if (v == null) return { v: 0, d: "" };
-      if (/^[0-3]$/.test(v)) return { v: +v, d: "" };
-      var m = /^([0-3])[|,](\d{6})$/.exec(v);
-      if (!m) return { v: 0, d: "" };
-      return { v: +m[1], d: m[2] };
-    } catch (e) { return { v: 0, d: "" }; }
+      if (v == null) return { v: 0, d: "", a: false };
+      if (/^[0-3]$/.test(v)) return { v: +v, d: "", a: false };
+      var m = /^([0-3])[|,](\d{6})(?:[|,]a)?$/.exec(v);
+      if (!m) return { v: 0, d: "", a: false };
+      return { v: +m[1], d: m[2], a: /[|,]a$/.test(v) };
+    } catch (e) { return { v: 0, d: "", a: false }; }
   }
-  function stepSet(p, v){
+  /* P126：第三段 a = 这一格是「照他记的填的」，不是自己问到的。留着这段是为了以后
+     回看时不说谎——两边的数一样，不等于两边都真的问过。 */
+  function stepSet(p, v, ad){
     try {
       if (!v) { localStorage.removeItem(stepKey(p)); return; }
-      localStorage.setItem(stepKey(p), v + "|" + _tieToday());
+      localStorage.setItem(stepKey(p), v + "|" + _tieToday() + (ad ? "|a" : ""));
     } catch (e) {}
   }
   /* P124：这一格跟着纸走。码里的 sp/sd 是**发起人自己填的**，机器没验过——
@@ -440,13 +442,15 @@ const TIE_STALE_DAYS = 7;
       (his ? '<b>' + STEP_LB4[his] + '</b>' + (hd ? '（' + hd + ' 点的）' : '') +
         ' <span class="mini">他说的，机器没验过</span>'
         : '<span class="mini">没记（码里没有这一格）</span>') + '</div>';
-    h += '<div>你这边记着：<b>' + (mine.v ? STEP_LB4[mine.v] + (mine.d ? '（' + fmtMD(mine.d) + ' 点的）' : '（没带日子）') : '还没记') + '</b></div>';
+    h += '<div>你这边记着：<b>' + (mine.v ? STEP_LB4[mine.v] + (mine.d ? '（' + fmtMD(mine.d) + ' 点的）' : '（没带日子）') : '还没记') + '</b>' +
+      (mine.a ? ' <span class="mini">这一格是照他记的填的，不是你自己问到的</span>' : '') + '</div>';
     if (his && mine.v && his !== mine.v)
       h += '<div style="color:#a3321f"><b>两边记的不一样</b>：他说「' + STEP_LB4[his] + '」，你说「' + STEP_LB4[mine.v] + '」。谁对不知道——问一句，比接着算有用。</div>';
     else if (his && mine.v) h += '<div style="color:#2f6b46">两边一样。</div>';
     else if (his && !mine.v) h += '<div class="mini">你这边还没记——他说的先当参考，别当结论。</div>';
     h += '</div>';
     h += '<div class="row" style="margin-top:7px"><button id="shareGo">把我记的这一步带上，重发一次码</button>' +
+      (his && mine.v !== his ? '<button id="shareAdopt" style="background:#fff;color:#3145a5;border:1px solid #3145a5">照他记的填上（' + STEP_LB4[his] + '）</button>' : '') +
       (p.sp ? '<button id="shareClr" style="background:#fff;color:#5b6678;border:1px solid #ccd5e2">撤掉这一格</button>' : '') + '</div>' +
       '<div class="mini" id="shareTip" style="margin-top:5px">' +
       (mine.v ? '' : '你这边还没记（按「还没问」算），点了也只会把这一格从码里去掉。') + '</div>';
@@ -467,6 +471,15 @@ const TIE_STALE_DAYS = 7;
       var c = tieCode(q);
       $("code").value = c; open(c);
       $("shareTip").textContent = '撤掉了：码跟他记之前一样。';
+    };
+    /* P126：一键照他记的填上。省的是「再点一遍四格」，不是省掉「问一句」——
+       填完这一格带 a 标记，页面永远说得出它是照谁记的。 */
+    if ($("shareAdopt")) $("shareAdopt").onclick = function(){
+      var h2 = cur.sp ? +cur.sp : 0; if (!h2) return;
+      stepSet(cur, h2, true);
+      drawShare(cur); drawAudit(cur);
+      var tip = $("shareTip");
+      if (tip) tip.innerHTML = '照他记的填上了：现在两边一样——<b>但这一格是你照他说的填的，不是你自己问到的</b>。他要是记错了，你这边也跟着错；想改回来，点上面那四格里的一格。';
     };
   }
 
@@ -578,7 +591,7 @@ const TIE_STALE_DAYS = 7;
     /* P125：两边都记了，才谈「你们」。这一层排在五条前置之后——数不新、
        主意没认、不是同一摊、不知道给谁挑，这些没解决，谈「谁先开口」是空的。 */
     if (green) {
-      if (hsp && st && hsp === st) {
+      if (hsp && st && hsp === st && !sg.a) {
         if (st === 1) {
           nx = "你们俩都在等对方——这一格最容易烂在半路：谁都以为对方会先动。挑一个人先开口（纸或码在谁手里，谁先去问）";
           why = "两边都记着「问了，在等」：这已经不是信息问题，是没人先动";
@@ -593,7 +606,8 @@ const TIE_STALE_DAYS = 7;
       else if (st === 2) { nx = "两边都认了：把定下的名字写进要办的那些手续——那一步这机器不管"; why = "主意已经合上了，剩下的不是比名字的事"; }
       else if (st === 3) { nx = "对方不同意：回页面改主意、重发一次码——名字或勾选一变，号就变，下一张就是新的一摊"; why = "不同意不用硬谈；改主意也是记录，写下来再发"; }
       /* 两边都有、却不在同一步：按你自己的走，但把不一样点出来——不替他改，也不假装一致 */
-      if (hsp && st && hsp !== st) why += "；不过他记的是「" + ["", "问了，在等", "回了：同意", "回了：不同意"][hsp] + "」，跟你不一样（下面那一节写了）";
+      if (hsp && st && hsp === st && sg.a) why += "；不过你这一格是<b>照他记的填的</b>——「两边一样」是抄来的，不是你问到的。他要是记错了，这里也跟着错";
+      else if (hsp && st && hsp !== st) why += "；不过他记的是「" + ["", "问了，在等", "回了：同意", "回了：不同意"][hsp] + "」，跟你不一样（下面那一节写了）";
       if (!st && hsp) why += "；他那边记着「" + ["", "问了，在等", "回了：同意", "回了：不同意"][hsp] + "」，你这边还没记";
     }
     h += '<div style="margin-top:10px;padding:9px 12px;background:#f5f8fe;border-left:3px solid #7d9bd1;border-radius:0 5px 5px 0">' +
@@ -611,7 +625,7 @@ const TIE_STALE_DAYS = 7;
       else if (st) sd = "（这格是上一版记的，没带日子——不知道多久前点的）";
       h += '<div style="margin-top:8px;font-size:13px">说到哪一步了：' +
         L.map(function(t, i){ return '<button class="stbtn' + (i === st ? ' on' : '') + '" data-st="' + i + '">' + t + '</button>'; }).join('') +
-        '<span class="mini">' + (st ? '记着的是「' + L[st] + '」' + sd : '没记，按「还没问」算') + '</span></div>' +
+        '<span class="mini">' + (st ? '记着的是「' + L[st] + '」' + (sg.a ? '——<b>照他记的填的，不是你自己问到的</b>' : '') + sd : '没记，按「还没问」算') + '</span></div>' +
         (st && dd !== null && dd > TIE_STALE_DAYS
           ? '<div class="mini" style="margin-top:3px;color:#a3321f"><b>这一步是 ' + dd + ' 天前点的，旧了。</b>' +
             (st === 1

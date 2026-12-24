@@ -170,7 +170,7 @@ th .nm{font-size:14px;color:#20242c;font-weight:700}
   </div>
 
   <div class="foot"><b>这一页没有推荐。</b>它只把两个人各自在意的几条摊开；谁的名字更好，不在这张纸的权限里。<br>
-    码格式 NZ2：码尾两位是校验位（模 1296），改一个字符就打不开 · 这一页是引擎 2.17.0 出的；上面那串码可能是旧版签的，数值以码里为准</div>
+    码格式 NZ2：码尾两位是校验位（模 1296），改一个字符就打不开 · 这一页是引擎 2.18.0 出的；上面那串码可能是旧版签的，数值以码里为准</div>
 </div>
 
   <div class="hd-bar">
@@ -395,7 +395,7 @@ const TIE_STALE_DAYS = 7;
 (function(){
   var LB = { k_st: "好写好认", k_ph: "念着顺", k_cant: "粤语不撞耳", k_cn: "换个算法也稳",
     k_dup: "不重名", k_cl: "连读不别扭", k_pit: "没有已知的坑", k_g: "字义有据", k_el: "合五行" };
-  var VER = "2.17.0";          // 这一页自己的引擎版本（码里那个 p.v 是签发时的版本，两者会不同）
+  var VER = "2.18.0";          // 这一页自己的引擎版本（码里那个 p.v 是签发时的版本，两者会不同）
   var ORDER = ["k_st", "k_ph", "k_cant", "k_cn", "k_dup", "k_cl", "k_pit", "k_g", "k_el"];
   var cur = null, mine = [];
   /* P110：纸上那个码扫出来应该直接是一页，而不是一段要人去贴的文本。
@@ -417,9 +417,14 @@ const TIE_STALE_DAYS = 7;
       var v = localStorage.getItem(stepKey(p));
       if (v == null) return { v: 0, d: "", a: false, hd: "" };
       if (/^[0-3]$/.test(v)) return { v: +v, d: "", a: false, hd: "" };
-      var m = /^([0-3])[|,](\d{6})(?:[|,]a(?:[|,](\d{6}))?)?$/.exec(v);
-      if (!m) return { v: 0, d: "", a: false, hd: "" };
-      return { v: +m[1], d: m[2], a: /[|,]a(?:[|,]\d{6})?$/.test(v), hd: m[3] || "" };
+      var m = /^([0-3])[|,](\d{6})(?:[|,]a(?:[|,](\d{6}|-))?)?$/.exec(v);
+      if (!m) return { v: 0, d: "", a: false, hd: "", old: false };
+      var tail = m[3];
+      return { v: +m[1], d: m[2], a: /[|,]a(?:[|,](?:\d{6}|-))?$/.test(v),
+               hd: (tail && tail !== "-") ? tail : "",
+               /* P128：有 a、后面什么都没有 = 上一版存的（那时还不存他的日子）；
+                  有 a 再跟一个 "-" = 他真没带日子。两者不是一回事，不能都说成「没带」。 */
+               old: /[|,]a$/.test(v) };
     } catch (e) { return { v: 0, d: "", a: false, hd: "" }; }
   }
   /* P126：第三段 a = 这一格是「照他记的填的」，不是自己问到的。留着这段是为了以后
@@ -429,16 +434,18 @@ const TIE_STALE_DAYS = 7;
   function stepSet(p, v, ad, hd){
     try {
       if (!v) { localStorage.removeItem(stepKey(p)); return; }
-      localStorage.setItem(stepKey(p), v + "|" + _tieToday() + (ad ? "|a" + (/^\d{6}$/.test(String(hd || "")) ? "|" + hd : "") : ""));
+      localStorage.setItem(stepKey(p), v + "|" + _tieToday() + (ad ? "|a|" + (/^\d{6}$/.test(String(hd || "")) ? hd : "-") : ""));
     } catch (e) {}
   }
   /* P127：抄来的那一格要说清两个日子。他带了日子就「他 12-14 说的，你 12-24 抄的」；
      他没带就直说他没带，不拿你的日子去替他凑一个。 */
   function adoptTxt(mm){
     if (!mm || !mm.a) return "";
-    var me = fmtMD(mm.d), him = fmtMD(mm.hd);
-    return him ? ('他 ' + him + ' 说的，你 ' + (me || "今天") + ' 抄的')
-               : ('他那天没带日子，你 ' + (me || "今天") + ' 抄的');
+    var me = fmtMD(mm.d), him = fmtMD(mm.hd), you = me || "今天";
+    if (him) return '他 ' + him + ' 说的，你 ' + you + ' 抄的';
+    /* P128：三种「没日子」要分开说，不能说成同一件事 */
+    if (mm.old) return '这格是上一版存的，他那天说的日子当时没记（你 ' + you + ' 抄的）';
+    return '他那天没带日子，你 ' + you + ' 抄的';
   }
   /* P124：这一格跟着纸走。码里的 sp/sd 是**发起人自己填的**，机器没验过——
      所以这里永远标成「他说的」，并与你自己记的分两行摆；不一样就把不一样写出来。 */

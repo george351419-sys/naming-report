@@ -485,6 +485,14 @@
       p.f = String(p.f).replace(/[\s\u3000]+/g, "").slice(0, 6);
       if (!p.f) delete p.f;
     }
+    /* P113：第几轮（rd = round）。1 是默认，不写进码（老码都没有）——只有真要接上一张纸时才需要。
+       注意字段名不能用 t：t 是名字表，占着。上限 99：一轮谈一个月也够谈八年。
+       传进来的 rd 若是垃圾（数组、NaN、0、负数），一律当「没有」。 */
+    if (p.rd != null) {
+      const rd = parseInt(p.rd, 10);
+      if (!isFinite(rd) || rd <= 1) delete p.rd;
+      else p.rd = Math.min(99, rd);
+    }
     const body = _tieB64(JSON.stringify(p));
     return "NZ2." + body + "." + _tieChk(body);
   }

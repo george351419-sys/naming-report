@@ -20,6 +20,7 @@ button.primary{background:#1a4fa0;color:#fff;border-color:#1a4fa0}
 .card h2{font-size:15px;margin-bottom:2px}
 .card .meta{font-size:12px;color:#8b95a6;margin-bottom:10px}
 .card .from{font-size:12.5px;color:#3145a5;background:#f5f8fe;border-left:2.5px solid #c5d3ee;padding:5px 9px;border-radius:0 5px 5px 0;margin:-4px 0 9px;display:none}
+.card .round{font-size:12.5px;color:#6a4f0e;background:#fdf6e3;border-left:2.5px solid #d9a92b;padding:5px 9px;border-radius:0 5px 5px 0;margin:-4px 0 9px;display:none}
 table{width:100%;border-collapse:collapse;table-layout:fixed;margin:6px 0 10px}
 th,td{padding:5px 6px;border-bottom:1px solid #eef0f4;text-align:left;font-size:12.5px;vertical-align:top}
 th{background:#fafbfc;color:#6b7688;font-weight:500;font-size:11.5px}
@@ -88,6 +89,7 @@ th .nm{font-size:14px;color:#20242c;font-weight:700}
   <h2 id="ttl">这一档</h2>
   <div class="meta" id="meta"></div>
   <div class="from" id="from"></div>
+  <div class="round" id="round"></div>
   <div class="age" id="age"></div>
   <table><thead id="thead"></thead><tbody id="tbody"></tbody></table>
   <div class="mini" id="tabNote">表里是这串码带来的几个数：笔画按简体、顺口是 0—1、粤语「0」最干净、换口径是分数变动绝对值、同名是区间中点、连读与坑是条数、依据 A—D、喜用贴合 0—1。</div>
@@ -109,7 +111,7 @@ th .nm{font-size:14px;color:#20242c;font-weight:700}
   </div>
 
   <div class="foot"><b>这一页没有推荐。</b>它只把两个人各自在意的几条摊开；谁的名字更好，不在这张纸的权限里。<br>
-    码格式 NZ2：码尾两位是校验位（模 1296），改一个字符就打不开 · 这一页是引擎 2.3.0 出的；上面那串码可能是旧版签的，数值以码里为准</div>
+    码格式 NZ2：码尾两位是校验位（模 1296），改一个字符就打不开 · 这一页是引擎 2.4.0 出的；上面那串码可能是旧版签的，数值以码里为准</div>
 </div>
 
   <div class="hd-bar">
@@ -263,6 +265,14 @@ function tieCode(p) {
       p.f = String(p.f).replace(/[\s\u3000]+/g, "").slice(0, 6);
       if (!p.f) delete p.f;
     }
+    /* P113：第几轮（rd = round）。1 是默认，不写进码（老码都没有）——只有真要接上一张纸时才需要。
+       注意字段名不能用 t：t 是名字表，占着。上限 99：一轮谈一个月也够谈八年。
+       传进来的 rd 若是垃圾（数组、NaN、0、负数），一律当「没有」。 */
+    if (p.rd != null) {
+      const rd = parseInt(p.rd, 10);
+      if (!isFinite(rd) || rd <= 1) delete p.rd;
+      else p.rd = Math.min(99, rd);
+    }
     const body = _tieB64(JSON.stringify(p));
     return "NZ2." + body + "." + _tieChk(body);
   }
@@ -276,7 +286,7 @@ const TIE_STALE_DAYS = 7;
 (function(){
   var LB = { k_st: "好写好认", k_ph: "念着顺", k_cant: "粤语不撞耳", k_cn: "换个算法也稳",
     k_dup: "不重名", k_cl: "连读不别扭", k_pit: "没有已知的坑", k_g: "字义有据", k_el: "合五行" };
-  var VER = "2.3.0";          // 这一页自己的引擎版本（码里那个 p.v 是签发时的版本，两者会不同）
+  var VER = "2.4.0";          // 这一页自己的引擎版本（码里那个 p.v 是签发时的版本，两者会不同）
   var ORDER = ["k_st", "k_ph", "k_cant", "k_cn", "k_dup", "k_cl", "k_pit", "k_g", "k_el"];
   var cur = null, mine = [];
   /* P110：纸上那个码扫出来应该直接是一页，而不是一段要人去贴的文本。
@@ -405,6 +415,13 @@ const TIE_STALE_DAYS = 7;
     $("from").style.display = F ? "block" : "none";
     $("from").textContent = F ? "这张纸是 " + F + " 打给你的。" : "";
     $("hisTitle").textContent = (F || "他") + "勾的这几条 → " + (F || "他") + "那边算出来的话";
+    /* P113：续页。页面不知道上一轮谈了什么——不装知道，只把「它是第几轮」和「该去翻哪张纸」说清楚。 */
+    var RD = (p.rd && p.rd > 1) ? p.rd : 0;
+    $("round").style.display = RD ? "block" : "none";
+    if (RD) {
+      $("round").innerHTML = "<b>这是第 " + RD + " 轮。</b>上一轮谈拢了什么，这一页不知道——那张纸还在你手里：" +
+        "把它上面「我们讨论后决定的是」那一行照抄过来，接在这张后面。";
+    }
     $("meta").textContent = (p.s ? p.s + "姓" : "") + (p.d ? "　·　" + p.d : "") +
       (p.r ? "　·　第 " + p.r + " 名这一档" : "") + (p.v ? "　·　这串码是引擎 " + p.v + " 签的" : "");
     drawAge(p);
@@ -453,7 +470,8 @@ const TIE_STALE_DAYS = 7;
     var F = (cur.f || "").trim();
     h += '<div class="hd-meta">' + esc((cur.s || "") + (cur.s ? "姓" : "")) + (cur.d ? "　·　" + esc(cur.d) : "") +
          (cur.r ? "　·　第 " + cur.r + " 名这一档" : "") +
-         (F ? "　·　<b>这张纸是 " + esc(F) + " 打给你的</b>" : "") + "　·　" + esc(age) + '</div>';
+         (F ? "　·　<b>这张纸是 " + esc(F) + " 打给你的</b>" : "") +
+         ((cur.rd && cur.rd > 1) ? "　·　谈第 " + cur.rd + " 轮" : "") + "　·　" + esc(age) + '</div>';
     /* 纸只有 A5：同一句话不印两遍。两边勾的一样，就写一遍并说明「你也勾了同样的」；
        收尾那句「占得多，不等于更好」在纸上挪到底部写一次，不在每段后面重复。 */
     var flat = function(html){
@@ -478,6 +496,11 @@ const TIE_STALE_DAYS = 7;
     }
     var cmp = $("cmpText").innerHTML;
     if (cmp && cmp.indexOf("你还没勾") < 0) h += '<div class="hd-cmp">' + cmp + '</div>';
+    if (cur.rd && cur.rd > 1) {
+      h += '<div class="hd-decide" style="border-top:none;margin-top:1.4mm;padding-top:0">' +
+           '<div class="lb2" style="color:#3145a5">上一轮定下的 ______　　这一轮要谈 ______</div>' +
+           '<div class="lb2" style="color:#6b7688;font-size:6.6pt">（上一张纸上的「我们讨论后决定的是」照抄过来；这一页不知道它写了什么。）</div></div>';
+    }
     h += '<div class="hd-decide"><div class="lb2">我们讨论后决定的是（写在纸上，才是决定；这张纸只记到讨论为止）</div>' +
          '<div class="ln"></div><div class="ln"></div><div class="ln"></div>' +
          '<div class="hd-sign">日期 ______　　在场 ______　　这份是谁打的 ______</div>' +
@@ -498,6 +521,7 @@ const TIE_STALE_DAYS = 7;
          '<span style="color:#9aa4b4">码：v' + qv + '／每格约 ' + perMod + 'mm／' + payload.length + ' 字符</span></div></div>';
     h += '<div class="hd-closer">占得多，不等于更好；这几个名字里挑哪个，还是你们的事。<b>这张纸没有推荐。</b></div>';
     h += '<div class="hd-end">这张纸打于 ' + stamp + (signed ? '　·　码 ' + signed + ' 签' : '　·　码没带日期') +
+         ((cur.rd && cur.rd > 1) ? '　·　谈第 ' + cur.rd + ' 轮' : '') +
          '　·　引擎 ' + esc(VER) + '　·　这张纸没有推荐</div>';
     $("handoff").innerHTML = h;
   }

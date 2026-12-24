@@ -111,7 +111,7 @@ th .nm{font-size:14px;color:#20242c;font-weight:700}
   </div>
 
   <div class="foot"><b>这一页没有推荐。</b>它只把两个人各自在意的几条摊开；谁的名字更好，不在这张纸的权限里。<br>
-    码格式 NZ2：码尾两位是校验位（模 1296），改一个字符就打不开 · 这一页是引擎 2.4.0 出的；上面那串码可能是旧版签的，数值以码里为准</div>
+    码格式 NZ2：码尾两位是校验位（模 1296），改一个字符就打不开 · 这一页是引擎 2.5.0 出的；上面那串码可能是旧版签的，数值以码里为准</div>
 </div>
 
   <div class="hd-bar">
@@ -286,7 +286,7 @@ const TIE_STALE_DAYS = 7;
 (function(){
   var LB = { k_st: "好写好认", k_ph: "念着顺", k_cant: "粤语不撞耳", k_cn: "换个算法也稳",
     k_dup: "不重名", k_cl: "连读不别扭", k_pit: "没有已知的坑", k_g: "字义有据", k_el: "合五行" };
-  var VER = "2.4.0";          // 这一页自己的引擎版本（码里那个 p.v 是签发时的版本，两者会不同）
+  var VER = "2.5.0";          // 这一页自己的引擎版本（码里那个 p.v 是签发时的版本，两者会不同）
   var ORDER = ["k_st", "k_ph", "k_cant", "k_cn", "k_dup", "k_cl", "k_pit", "k_g", "k_el"];
   var cur = null, mine = [];
   /* P110：纸上那个码扫出来应该直接是一页，而不是一段要人去贴的文本。
@@ -466,7 +466,8 @@ const TIE_STALE_DAYS = 7;
       : (days <= 0 ? "码 " + signed + " 签（今天）" : "码 " + signed + " 签（" + days + " 天前）");
     var h = "";
     h += '<div class="hd-k">一 张 交 接 纸 · 不 是 决 定 ， 是 记 录</div>';
-    h += '<div class="hd-t">这 ' + cur.t.length + ' 个名字，我们讨论到哪一步</div>';
+    var R3 = (cur.rd && cur.rd > 2);
+    h += '<div class="hd-t">这 ' + cur.t.length + ' 个名字，' + (R3 ? '这几步我们谈到哪' : '我们讨论到哪一步') + '</div>';
     var F = (cur.f || "").trim();
     h += '<div class="hd-meta">' + esc((cur.s || "") + (cur.s ? "姓" : "")) + (cur.d ? "　·　" + esc(cur.d) : "") +
          (cur.r ? "　·　第 " + cur.r + " 名这一档" : "") +
@@ -497,9 +498,14 @@ const TIE_STALE_DAYS = 7;
     var cmp = $("cmpText").innerHTML;
     if (cmp && cmp.indexOf("你还没勾") < 0) h += '<div class="hd-cmp">' + cmp + '</div>';
     if (cur.rd && cur.rd > 1) {
-      h += '<div class="hd-decide" style="border-top:none;margin-top:1.4mm;padding-top:0">' +
-           '<div class="lb2" style="color:#3145a5">上一轮定下的 ______　　这一轮要谈 ______</div>' +
-           '<div class="lb2" style="color:#6b7688;font-size:6.6pt">（上一张纸上的「我们讨论后决定的是」照抄过来；这一页不知道它写了什么。）</div></div>';
+      /* P114：第 3 轮起往前多留一格——纸只记「上一轮」，第三轮时第一轮就没人记得了。
+         仍然不做自动记忆：多出来的那一行也是手写留白，只是把「翻两页」变成纸面结构。 */
+      var pads = R3
+        ? '<div class="lb2" style="color:#3145a5">第一轮定下的 ________</div>' +
+          '<div class="lb2" style="color:#3145a5">上一轮定下的 ________　　这一轮要谈 ________</div>'
+        : '<div class="lb2" style="color:#3145a5">上一轮定下的 ______　　这一轮要谈 ______</div>';
+      h += '<div class="hd-decide" style="border-top:none;margin-top:1.2mm;padding-top:0">' + pads +
+           '<div class="lb2" style="color:#6b7688;font-size:6.6pt">（把前一张纸上的「我们讨论后决定的是」照抄过来；这一页不知道它们写了什么。）</div></div>';
     }
     h += '<div class="hd-decide"><div class="lb2">我们讨论后决定的是（写在纸上，才是决定；这张纸只记到讨论为止）</div>' +
          '<div class="ln"></div><div class="ln"></div><div class="ln"></div>' +

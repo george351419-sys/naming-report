@@ -507,7 +507,7 @@ const TIE_STALE_DAYS = 7;
           '<div class="lb2" style="color:#3145a5">上一轮定下的 ________　　这一轮要谈 ________</div>'
         : '<div class="lb2" style="color:#3145a5">上一轮定下的 ______　　这一轮要谈 ______</div>';
       h += '<div class="hd-decide" style="border-top:none;margin-top:1.2mm;padding-top:0">' + pads +
-           '<div class="lb2" style="color:#6b7688;font-size:6.6pt">（把前一张纸上的「我们讨论后决定的是」照抄过来；这一页不知道它们写了什么。）</div></div>';
+           '<div class="lb2" style="color:#6b7688;font-size:6.6pt">（把' + (R3 ? '前面几张' : '前一张') + '纸上的「我们讨论后决定的是」照抄过来；这一页不知道它们写了什么。）</div></div>';
     }
     h += '<div class="hd-decide"><div class="lb2">我们讨论后决定的是（写在纸上，才是决定；这张纸只记到讨论为止）</div>' +
          '<div class="ln"></div><div class="ln"></div><div class="ln"></div>' +

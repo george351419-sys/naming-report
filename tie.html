@@ -149,6 +149,13 @@ th .nm{font-size:14px;color:#20242c;font-weight:700}
     <div class="mini" id="chgTip" style="margin-top:5px"></div>
   </div>
 
+  <div class="sect" id="shareSect" style="display:none">
+    <div class="t">这一步，能跟着纸一起过去</div>
+    <div class="mini">你在下面记的「说到哪一步」，本来只在你自己的浏览器里。想让它跟着纸走，就把它写进码、重发一次——
+      <b>这是转述，不是凭证</b>：机器没验过，谁都能填任何值；对面看到的永远是「他说的」，不是「他做了」。</div>
+    <div id="shareOut" style="margin-top:7px"></div>
+  </div>
+
   <div class="sect" id="auditSect" style="display:none">
     <div class="t">这张纸现在还作数吗</div>
     <div class="mini">五件事决定一张纸还算不算数：<b>号对不对、第几轮、码多旧、后来改过没有、给谁挑的</b>。下面这五行只判<b>码里有的</b>——
@@ -163,7 +170,7 @@ th .nm{font-size:14px;color:#20242c;font-weight:700}
   </div>
 
   <div class="foot"><b>这一页没有推荐。</b>它只把两个人各自在意的几条摊开；谁的名字更好，不在这张纸的权限里。<br>
-    码格式 NZ2：码尾两位是校验位（模 1296），改一个字符就打不开 · 这一页是引擎 2.13.0 出的；上面那串码可能是旧版签的，数值以码里为准</div>
+    码格式 NZ2：码尾两位是校验位（模 1296），改一个字符就打不开 · 这一页是引擎 2.14.0 出的；上面那串码可能是旧版签的，数值以码里为准</div>
 </div>
 
   <div class="hd-bar">
@@ -335,6 +342,21 @@ function tieCode(p) {
         p.cd = /^\d{6}$/.test(cd) ? cd : _tieToday();
       }
     } else { delete p.cd; }
+    /* P124：把「说到哪一步」带上纸（sp = step，sd = step date）。
+       这一格本来是「我自己记的」，只在浏览器里；写进码，才跟得上纸、到得了对面。
+       两条硬规矩：①不进号（号是同一批名字与勾选，人走到哪一步跟名字无关）；
+       ②不改任何数，也不冒充机器判断——页面上永远标成「他说的，机器没验过」。
+       只收 1—3：0（还没问）等于「没有这一格」，不占码。sd 只能是 6 位数字，垃圾值丢；
+       没有 sp 的 sd 没有意义，一并丢。 */
+    if (p.sp != null) {
+      const sp = parseInt(p.sp, 10);
+      if (sp >= 1 && sp <= 3) p.sp = sp; else delete p.sp;
+    }
+    if (!p.sp) delete p.sd;
+    else {
+      const sd = String(p.sd == null ? "" : p.sd).replace(/[^0-9]/g, "");
+      p.sd = /^\d{6}$/.test(sd) ? sd : _tieToday();
+    }
     /* P113：第几轮（rd = round）。1 是默认，不写进码（老码都没有）——只有真要接上一张纸时才需要。
        注意字段名不能用 t：t 是名字表，占着。上限 99：一轮谈一个月也够谈八年。
        传进来的 rd 若是垃圾（数组、NaN、0、负数），一律当「没有」。 */
@@ -373,7 +395,7 @@ const TIE_STALE_DAYS = 7;
 (function(){
   var LB = { k_st: "好写好认", k_ph: "念着顺", k_cant: "粤语不撞耳", k_cn: "换个算法也稳",
     k_dup: "不重名", k_cl: "连读不别扭", k_pit: "没有已知的坑", k_g: "字义有据", k_el: "合五行" };
-  var VER = "2.13.0";          // 这一页自己的引擎版本（码里那个 p.v 是签发时的版本，两者会不同）
+  var VER = "2.14.0";          // 这一页自己的引擎版本（码里那个 p.v 是签发时的版本，两者会不同）
   var ORDER = ["k_st", "k_ph", "k_cant", "k_cn", "k_dup", "k_cl", "k_pit", "k_g", "k_el"];
   var cur = null, mine = [];
   /* P110：纸上那个码扫出来应该直接是一页，而不是一段要人去贴的文本。
@@ -405,6 +427,47 @@ const TIE_STALE_DAYS = 7;
       if (!v) { localStorage.removeItem(stepKey(p)); return; }
       localStorage.setItem(stepKey(p), v + "|" + _tieToday());
     } catch (e) {}
+  }
+  /* P124：这一格跟着纸走。码里的 sp/sd 是**发起人自己填的**，机器没验过——
+     所以这里永远标成「他说的」，并与你自己记的分两行摆；不一样就把不一样写出来。 */
+  var STEP_LB4 = ["还没问", "问了，在等", "回了：同意", "回了：不同意"];
+  function fmtMD(d){ d = String(d || ""); return /^\d{6}$/.test(d) ? (d.slice(2, 4) + "-" + d.slice(4, 6)) : ""; }
+  function drawShare(p){
+    var el = $("shareOut"); if (!el) return;
+    var mine = stepGet(p), his = p.sp ? +p.sp : 0, hd = fmtMD(p.sd);
+    var h = '<div style="font-size:13px;line-height:1.9">';
+    h += '<div>' + ((p.f || "").trim() ? esc((p.f || "").trim()) : "他") + '那边记着：' +
+      (his ? '<b>' + STEP_LB4[his] + '</b>' + (hd ? '（' + hd + ' 点的）' : '') +
+        ' <span class="mini">他说的，机器没验过</span>'
+        : '<span class="mini">没记（码里没有这一格）</span>') + '</div>';
+    h += '<div>你这边记着：<b>' + (mine.v ? STEP_LB4[mine.v] + (mine.d ? '（' + fmtMD(mine.d) + ' 点的）' : '（没带日子）') : '还没记') + '</b></div>';
+    if (his && mine.v && his !== mine.v)
+      h += '<div style="color:#a3321f"><b>两边记的不一样</b>：他说「' + STEP_LB4[his] + '」，你说「' + STEP_LB4[mine.v] + '」。谁对不知道——问一句，比接着算有用。</div>';
+    else if (his && mine.v) h += '<div style="color:#2f6b46">两边一样。</div>';
+    else if (his && !mine.v) h += '<div class="mini">你这边还没记——他说的先当参考，别当结论。</div>';
+    h += '</div>';
+    h += '<div class="row" style="margin-top:7px"><button id="shareGo">把我记的这一步带上，重发一次码</button>' +
+      (p.sp ? '<button id="shareClr" style="background:#fff;color:#5b6678;border:1px solid #ccd5e2">撤掉这一格</button>' : '') + '</div>' +
+      '<div class="mini" id="shareTip" style="margin-top:5px">' +
+      (mine.v ? '' : '你这边还没记（按「还没问」算），点了也只会把这一格从码里去掉。') + '</div>';
+    el.innerHTML = h;
+    $("shareGo").onclick = function(){
+      var q = {}; for (var k in cur) if (Object.prototype.hasOwnProperty.call(cur, k)) q[k] = cur[k];
+      var mm = stepGet(cur);
+      if (mm.v) { q.sp = mm.v; q.sd = mm.d || _tieToday(); } else { delete q.sp; delete q.sd; }
+      var c = tieCode(q);
+      $("code").value = c; open(c);
+      $("shareTip").innerHTML = mm.v
+        ? '码已重发，带上了「' + STEP_LB4[mm.v] + '」。号没变（<b>' + esc(tieNo(q)) + '</b>）——同一批名字与勾选，人走到哪一步不换号。'
+        : '码里已经没有这一格了。';
+    };
+    if ($("shareClr")) $("shareClr").onclick = function(){
+      var q = {}; for (var k in cur) if (Object.prototype.hasOwnProperty.call(cur, k)) q[k] = cur[k];
+      delete q.sp; delete q.sd;
+      var c = tieCode(q);
+      $("code").value = c; open(c);
+      $("shareTip").textContent = '撤掉了：码跟他记之前一样。';
+    };
   }
 
   /* P108：这码多旧。7 天是助手定的提醒线，超了只提示、不拦——
@@ -671,6 +734,9 @@ const TIE_STALE_DAYS = 7;
     $("auditSect").style.display = "block";
     $("prevNo").value = "";
     $("auditOut").innerHTML = '<span class="mini">点「帮我判一下」，看这五条现在什么状态。</span>';
+    /* P124：这一步能不能跟着纸走——只在自检下方摆，不掺进「接下来该谁」的判定 */
+    $("shareSect").style.display = "block";
+    drawShare(p);
     drawTable(p);
     $("his").innerHTML = tieSay(p.t, (p.k || []).filter(function(k){ return LB[k]; }));
     drawMineBoxes();

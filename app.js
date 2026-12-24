@@ -503,6 +503,21 @@
         p.cd = /^\d{6}$/.test(cd) ? cd : _tieToday();
       }
     } else { delete p.cd; }
+    /* P124：把「说到哪一步」带上纸（sp = step，sd = step date）。
+       这一格本来是「我自己记的」，只在浏览器里；写进码，才跟得上纸、到得了对面。
+       两条硬规矩：①不进号（号是同一批名字与勾选，人走到哪一步跟名字无关）；
+       ②不改任何数，也不冒充机器判断——页面上永远标成「他说的，机器没验过」。
+       只收 1—3：0（还没问）等于「没有这一格」，不占码。sd 只能是 6 位数字，垃圾值丢；
+       没有 sp 的 sd 没有意义，一并丢。 */
+    if (p.sp != null) {
+      const sp = parseInt(p.sp, 10);
+      if (sp >= 1 && sp <= 3) p.sp = sp; else delete p.sp;
+    }
+    if (!p.sp) delete p.sd;
+    else {
+      const sd = String(p.sd == null ? "" : p.sd).replace(/[^0-9]/g, "");
+      p.sd = /^\d{6}$/.test(sd) ? sd : _tieToday();
+    }
     /* P113：第几轮（rd = round）。1 是默认，不写进码（老码都没有）——只有真要接上一张纸时才需要。
        注意字段名不能用 t：t 是名字表，占着。上限 99：一轮谈一个月也够谈八年。
        传进来的 rd 若是垃圾（数组、NaN、0、负数），一律当「没有」。 */

@@ -163,7 +163,7 @@ th .nm{font-size:14px;color:#20242c;font-weight:700}
   </div>
 
   <div class="foot"><b>这一页没有推荐。</b>它只把两个人各自在意的几条摊开；谁的名字更好，不在这张纸的权限里。<br>
-    码格式 NZ2：码尾两位是校验位（模 1296），改一个字符就打不开 · 这一页是引擎 2.12.0 出的；上面那串码可能是旧版签的，数值以码里为准</div>
+    码格式 NZ2：码尾两位是校验位（模 1296），改一个字符就打不开 · 这一页是引擎 2.13.0 出的；上面那串码可能是旧版签的，数值以码里为准</div>
 </div>
 
   <div class="hd-bar">
@@ -373,7 +373,7 @@ const TIE_STALE_DAYS = 7;
 (function(){
   var LB = { k_st: "好写好认", k_ph: "念着顺", k_cant: "粤语不撞耳", k_cn: "换个算法也稳",
     k_dup: "不重名", k_cl: "连读不别扭", k_pit: "没有已知的坑", k_g: "字义有据", k_el: "合五行" };
-  var VER = "2.12.0";          // 这一页自己的引擎版本（码里那个 p.v 是签发时的版本，两者会不同）
+  var VER = "2.13.0";          // 这一页自己的引擎版本（码里那个 p.v 是签发时的版本，两者会不同）
   var ORDER = ["k_st", "k_ph", "k_cant", "k_cn", "k_dup", "k_cl", "k_pit", "k_g", "k_el"];
   var cur = null, mine = [];
   /* P110：纸上那个码扫出来应该直接是一页，而不是一段要人去贴的文本。
@@ -388,12 +388,23 @@ const TIE_STALE_DAYS = 7;
   /* P122：这张纸谈到哪一步了，按号分开记在本机浏览器里（0 还没问 / 1 问了在等 / 2 回了同意 / 3 回了不同意）。
      只用 localStorage：不联网、不进码、不上传。取不到（隐私模式、清过缓存、换了设备）就当没记过。 */
   function stepKey(p){ return "tieStep:" + tieNo(p); }
+  /* P123：记步要带日子。上一版只记「走到第几步」，不记哪天——记着「问了」但不知道问了多久，
+     一周后再看，跟今天刚点的一样新。这里存 "步|YYMMDD"；旧记录（纯数字）照读，只是没有日子。 */
   function stepGet(p){
-    try { var v = localStorage.getItem(stepKey(p)); var n = v == null ? 0 : (parseInt(v, 10) || 0); return (n >= 0 && n <= 3) ? n : 0; }
-    catch (e) { return 0; }
+    try {
+      var v = localStorage.getItem(stepKey(p));
+      if (v == null) return { v: 0, d: "" };
+      if (/^[0-3]$/.test(v)) return { v: +v, d: "" };
+      var m = /^([0-3])[|,](\d{6})$/.exec(v);
+      if (!m) return { v: 0, d: "" };
+      return { v: +m[1], d: m[2] };
+    } catch (e) { return { v: 0, d: "" }; }
   }
   function stepSet(p, v){
-    try { if (v) localStorage.setItem(stepKey(p), String(v)); else localStorage.removeItem(stepKey(p)); } catch (e) {}
+    try {
+      if (!v) { localStorage.removeItem(stepKey(p)); return; }
+      localStorage.setItem(stepKey(p), v + "|" + _tieToday());
+    } catch (e) {}
   }
 
   /* P108：这码多旧。7 天是助手定的提醒线，超了只提示、不拦——
@@ -500,7 +511,7 @@ const TIE_STALE_DAYS = 7;
        这里给「这张纸谈到了哪一步」一个本地记录位。它只活在这台设备的浏览器里：
        不进码、不传给对方、纸上看不出来——所以它是备忘，不是凭证。
        五条里还有要补的，就先别记步：前置没补，走到哪一步都白走。 */
-    var st = stepGet(p);
+    var sg = stepGet(p), st = sg.v;
     if (green) {
       if (st === 1) { nx = "等对方回话，别重复问——同一张纸问两遍，对方会以为前一次没送到"; why = "你已经问了，现在球在对面"; }
       else if (st === 2) { nx = "两边都认了：把定下的名字写进要办的那些手续——那一步这机器不管"; why = "主意已经合上了，剩下的不是比名字的事"; }
@@ -512,11 +523,25 @@ const TIE_STALE_DAYS = 7;
          (green ? '' : '<div class="mini" style="margin-top:3px">五条里还有要补的——那些补齐之前，管到第几步都白管，所以这一格先不记。</div>') +
          '</div>';
     /* P122：四格。记到第几步，只改上面那句「接下来」，不改任何数。 */
+    /* P123：每格带日子。停太久的那一格自己会说「旧了」——跟码的 7 天寿命一套道理，
+       只是对象从「数」换成了「人的动作」。7 天这条线是助手定的，页面上写明。 */
     if (green) {
       var L = ["还没问", "问了，在等", "回了：同意", "回了：不同意"];
+      var sd = "", dd = null;
+      if (st && sg.d) { dd = _tieDays(sg.d); sd = (dd == null) ? "（日子读不出）" : (dd <= 0 ? "（今天点的）" : ("（" + dd + " 天前点的）")); }
+      else if (st) sd = "（这格是上一版记的，没带日子——不知道多久前点的）";
       h += '<div style="margin-top:8px;font-size:13px">说到哪一步了：' +
         L.map(function(t, i){ return '<button class="stbtn' + (i === st ? ' on' : '') + '" data-st="' + i + '">' + t + '</button>'; }).join('') +
-        '<span class="mini">' + (st ? '记着的是「' + L[st] + '」' : '没记，按「还没问」算') + '</span></div>' +
+        '<span class="mini">' + (st ? '记着的是「' + L[st] + '」' + sd : '没记，按「还没问」算') + '</span></div>' +
+        (st && dd !== null && dd > TIE_STALE_DAYS
+          ? '<div class="mini" style="margin-top:3px;color:#a3321f"><b>这一步是 ' + dd + ' 天前点的，旧了。</b>' +
+            (st === 1
+              ? '对面可能早回你了，也可能一直没回——别照这句话往下走，先去问一句，再回头改这一格。'
+              : st === 2
+                ? '你们「认了」已经 ' + dd + ' 天——还没去办？这一步机器不管、也不催；记它只是为了别把「认了」当成「办好了」。'
+                : '这次「不同意」是 ' + dd + ' 天前记的——中间要是又谈过，就在页面上改一次码；别让这一格一直停在旧的那次不同意上。') +
+            '<span style="color:#8a95a6">（' + TIE_STALE_DAYS + ' 天这条线是助手定的，不是规矩。）</span></div>'
+          : '') +
         '<div class="mini" style="margin-top:2px">这一格只记在<b>你这台设备的浏览器</b>里：不进码、不传给对方、<b>纸上看不出来</b>——它是备忘，不是凭证。换台设备或清了缓存就没了，得重记。' +
         '纸上另有一行四个方框，给不扫码的人手写圈一个；两边不会自动对上，得自己比。</div>';
     }
@@ -773,7 +798,8 @@ const TIE_STALE_DAYS = 7;
        重开页面它还是让你去问。这里给纸留一格手写：四格里圈一个。
        只记「人问到哪」，机器不读、不进码、不参与任何计算。 */
     h += '<div class="hd-step">说到哪了：<span class="qb">□</span>没问 <span class="qb">□</span>问了在等　' +
-      '<span class="qb">□</span>回了同意 <span class="qb">□</span>回了不同意</div>';
+      '<span class="qb">□</span>回了同意 <span class="qb">□</span>回了不同意　' +
+      '<span class="g">哪天圈的</span> ____</div>';
     var note;
     if (mode === "url") {
       note = '<b>扫这个码，直接打开这一页，两边对照已经在眼前。</b>不用打字、不用把码贴到哪儿。' +

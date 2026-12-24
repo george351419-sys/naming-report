@@ -1819,6 +1819,7 @@ tr.tot td{font-variant-numeric:tabular-nums;font-size:11px}
       <div style="display:flex;gap:2mm;align-items:center;margin-top:1mm">
         <button id="tieCodeCopy" style="font:inherit;font-size:9px;padding:1mm 2.6mm;border:1px solid #c9d6ef;border-radius:4px;background:#fff;color:#1a4fa0;cursor:pointer;white-space:nowrap">复制</button>
         <span class="mini" id="tieCodeHint"></span>
+        <span class="mini" id="tieCodeNo" style="margin-left:auto;color:#8b95a6"></span>
       </div>
     </div>
   </div>
@@ -1850,6 +1851,8 @@ ${APP.tieSrc()}
     var box = document.getElementById("tieCodeBox");
     box.style.display = "block";
     document.getElementById("tieCodeVal").value = code;
+    var noEl = document.getElementById("tieCodeNo");
+    if (noEl) noEl.innerHTML = "这一摊事的号 <b>" + tieNo(tieParse(code) || {}) + "</b>";
     document.getElementById("tieCodeHint").textContent =
       "这串码里只有这几个名字的几项数值、你们勾的 " + k.length + " 条" +
       ((who && who.value && who.value.replace(/\s/g, "")) ? "，和你的名字（只为让他认得出是谁）" : "") +

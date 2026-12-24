@@ -500,10 +500,32 @@
      所以把函数本体当字符串导出、由各处内联——不是复制粘贴两份逻辑，是同一份源码。 */
   let TIE_SRC = null;
   function tieSrc() {
-    if (!TIE_SRC) TIE_SRC = [tieSay, _tieB64, _tieUnb64, _tieChk, _tieToday, _tieDays, tieCode, tieParse]
+    if (!TIE_SRC) TIE_SRC = [tieSay, _tieB64, _tieUnb64, _tieChk, _tieToday, _tieDays, tieCode, tieParse, tieNo]
       .map(f => f.toString()).join("\n")
       + "\nconst TIE_STALE_DAYS = " + TIE_STALE_DAYS + ";";
     return TIE_SRC;
+  }
+
+  /* P115：一张纸的号。它不是轮次、不是名次，是「哪一摊事」——
+     同一批名字、同一批勾选，不管谈第几轮、不管哪天打，号都一样；
+     名字或勾选一变，号就变。所以两张纸对号，就是在问「这是不是同一件事的续页」。
+     ④位 Crockford Base32（去掉 I L O U，人念得出、抄得对）；FNV-1a 32 位，纯 JS，无依赖、跨浏览器一致。 */
+  function tieNo(p) {
+    /* 字母表放在函数里：tieSrc() 只外带函数体，外部常量带不过去，带上就会变成「页面里 tieNo 直接抛错」 */
+    const NB = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+    if (!p) return "";
+    const str = [p.s || "", p.d || "", p.r == null ? "" : p.r, p.n == null ? "" : p.n,
+                 (p.t || []).map(x => (x && x.n) || "").join(","),
+                 (p.k || []).slice().sort().join(","),
+                 p.f || ""].join("|");
+    let h = 2166136261;
+    for (let i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = (h + (h << 1) + (h << 4) + (h << 7) + (h << 8) + (h << 24)) >>> 0;   // ×16777619，避开精度丢失
+    }
+    let out = "";
+    for (let i = 0; i < 4; i++) { out += NB[h & 31]; h = h >>> 5; }
+    return out;
   }
 
   function tieParse(code) {
@@ -1660,7 +1682,7 @@
   }
 
   global.APP = { generate, generateSingle, scoreOne, scoreOne1, mkCtx, quotaProbe, wuge, sancai: sancaiOf, shapeOf, toneOf, shuli, normWeights, MAP, CH, clash, colloc,
-    dupRisk, soundRisk, dupPen, dupLevel, fmtDup, provMult, famOf, euphN, tieIndex, tieNote, tieCompare, tieRows, tieSay, tieCode, tieParse, tieSrc, ivOfName, _tieDays, _tieToday, TIE_KEYS, TIE_STALE_DAYS, TIE_BAND, anchorOf, soundAgeOf, ivOf, dupPenIv, soundRiskIv,
+    dupRisk, soundRisk, dupPen, dupLevel, fmtDup, provMult, famOf, euphN, tieIndex, tieNote, tieCompare, tieRows, tieSay, tieCode, tieParse, tieNo, tieSrc, ivOfName, _tieDays, _tieToday, TIE_KEYS, TIE_STALE_DAYS, TIE_BAND, anchorOf, soundAgeOf, ivOf, dupPenIv, soundRiskIv,
     singleIv, Q_BAND, Q_LO, Q_HI, Q_DEFAULT, setSingleQ, getSingleQ, qNoteText,
     dialectHit, tabooReach, tabooDetail, dialEff, dialNoteText, DSENS, W_MAX_DIALECT, SURCANT, surCantNote, dialBlind, blindText,
     knownPit, pitCount,

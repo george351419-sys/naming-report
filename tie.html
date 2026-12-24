@@ -47,11 +47,11 @@ th .nm{font-size:14px;color:#20242c;font-weight:700}
 @media print{
   html,body{background:#fff;margin:0;padding:0}
   .wrap{display:none!important}
-  .handoff{display:block!important;width:148mm;height:210mm;padding:8mm 9mm 7mm;box-sizing:border-box;
+  .handoff{display:block!important;width:148mm;height:210mm;padding:6mm 9mm 5mm;box-sizing:border-box;
     font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:#1d2330;font-size:7.6pt;line-height:1.42}
   .hd-k{font-size:6.6pt;letter-spacing:.22em;color:#9aa4b4;text-align:center}
   .hd-t{font-size:12.6pt;margin:1.2mm 0 .6mm;text-align:center;letter-spacing:.02em}
-  .hd-for{font-size:7pt;color:#3145a5;margin:.8mm 0 0;text-align:center}
+  .hd-for{font-size:6.8pt;color:#3145a5;margin:.4mm 0 0;text-align:center}
   .hd-for i{display:inline-block;min-width:26mm;border-bottom:.4pt solid #b9c6e0;margin:0 1mm}
   .hd-for span{font-size:6.2pt;color:#8b95a6;font-style:normal;margin-left:1.5mm}
   .hd-meta{font-size:6.9pt;color:#6b7688;text-align:center;margin-bottom:2mm}
@@ -72,7 +72,11 @@ th .nm{font-size:14px;color:#20242c;font-weight:700}
   .hd-note{font-size:6.6pt;color:#4a5568;line-height:1.5}
   .hd-note b{color:#1d2330}
   .hd-closer{margin-top:1.6mm;font-size:7pt;color:#3145a5;text-align:center}
-  .hd-end{margin-top:1.2mm;font-size:6.2pt;color:#9aa4b4;text-align:center}
+  .hd-end{margin-top:.5mm;font-size:6.2pt;color:#9aa4b4;text-align:center}
+  .hd-life{margin:.5mm 0 0;font-size:6.4pt;line-height:1.26;color:#7d8798;border-left:1.4pt solid #cfd8e6;padding-left:1.8mm}
+  .hd-life b{color:#5b6678}
+  .hd-life.dead{color:#a3321f;border-left-color:#c9463a;background:#fdf0ee;padding:1mm 2mm;border-radius:0 2px 2px 0}
+  .hd-life.dead b{color:#8f2413}
   .hd-old{margin:0 0 1.6mm;padding:1.2mm 2mm;background:#fdf6e3;border-left:1.6pt solid #d9a92b;font-size:6.9pt;line-height:1.42;color:#6a4f0e}
 }
 </style></head><body><div class="wrap">
@@ -116,7 +120,7 @@ th .nm{font-size:14px;color:#20242c;font-weight:700}
   </div>
 
   <div class="foot"><b>这一页没有推荐。</b>它只把两个人各自在意的几条摊开；谁的名字更好，不在这张纸的权限里。<br>
-    码格式 NZ2：码尾两位是校验位（模 1296），改一个字符就打不开 · 这一页是引擎 2.7.0 出的；上面那串码可能是旧版签的，数值以码里为准</div>
+    码格式 NZ2：码尾两位是校验位（模 1296），改一个字符就打不开 · 这一页是引擎 2.8.0 出的；上面那串码可能是旧版签的，数值以码里为准</div>
 </div>
 
   <div class="hd-bar">
@@ -314,7 +318,7 @@ const TIE_STALE_DAYS = 7;
 (function(){
   var LB = { k_st: "好写好认", k_ph: "念着顺", k_cant: "粤语不撞耳", k_cn: "换个算法也稳",
     k_dup: "不重名", k_cl: "连读不别扭", k_pit: "没有已知的坑", k_g: "字义有据", k_el: "合五行" };
-  var VER = "2.7.0";          // 这一页自己的引擎版本（码里那个 p.v 是签发时的版本，两者会不同）
+  var VER = "2.8.0";          // 这一页自己的引擎版本（码里那个 p.v 是签发时的版本，两者会不同）
   var ORDER = ["k_st", "k_ph", "k_cant", "k_cn", "k_dup", "k_cl", "k_pit", "k_g", "k_el"];
   var cur = null, mine = [];
   /* P110：纸上那个码扫出来应该直接是一页，而不是一段要人去贴的文本。
@@ -505,6 +509,13 @@ const TIE_STALE_DAYS = 7;
        拿在手里的人会以为「上面这些数就是今天算的」。 */
     var x = cur.x ? String(cur.x) : "";
     var signed = x ? ("20" + x.slice(0, 2) + "-" + x.slice(2, 4) + "-" + x.slice(4, 6)) : "";
+    /* 到期日：纸面上写「到 12-31 就别再拿它比了」，比写「7 天」好核 */
+    var expDay = function(dstr, n){
+      var t = new Date(dstr + "T00:00:00");
+      if (!dstr || isNaN(t.getTime())) return "";
+      t.setDate(t.getDate() + n);
+      return (t.getMonth() + 1) + "-" + t.getDate();
+    };
     var age = (days === null) ? "码没带签发日期"
       : (days <= 0 ? "码 " + signed + " 签（今天）" : "码 " + signed + " 签（" + days + " 天前）");
     var h = "";
@@ -520,7 +531,7 @@ const TIE_STALE_DAYS = 7;
     /* P116：这摊事给谁挑的。有 w 就印出来，没有就留一条手写横线——不填一样能用。 */
     var W = (cur.w || "").trim();
     h += '<div class="hd-for">这摊事是给 ' + (W ? '<b>' + esc(W) + '</b>' : '<i></i>') + ' 挑的' +
-         (W ? '' : '<span>（老大／老二／还没生——不填也行）</span>') + '</div>';
+         (W ? '' : '<span>（老大／老二…不填也行）</span>') + '</div>';
     /* 纸只有 A5：同一句话不印两遍。两边勾的一样，就写一遍并说明「你也勾了同样的」；
        收尾那句「占得多，不等于更好」在纸上挪到底部写一次，不在每段后面重复。 */
     var flat = function(html){
@@ -530,10 +541,21 @@ const TIE_STALE_DAYS = 7;
         .replace(/^[\s；·]+/, "").replace(/。；/g, "；")
         .replace(/；\s*·\s*/g, "；").replace(/；+/g, "；").replace(/；\s*$/, "");
     };
-    if (days !== null && days > TIE_STALE_DAYS) {
-      h += '<div class="hd-old"><b>注意这张纸的时间：</b>它是拿 ' + days + ' 天前签的码打的。' +
-           '上面的数是那几天算出来的，不是今天重算的——想让这些数跟上今天，让' + (F || "他") +
+    /* P117：纸的寿命，用人话说。原来只在过期时插一条黄条，人不知道「这张纸本来就有寿命」；
+       现在改成常驻一行：不过期是灰字、写清「到哪天就别再拿它比」，过期整行变红、直接说「现在就该重打」。
+       同一件事只在一处说——黄条不再单独插入，避免纸上两段都在讲时间。 */
+    var who2 = F || "他";
+    if (days === null) {
+      h += '<div class="hd-life">这串码<b>没带签发日期</b>，看不出它有多旧——别把它当今天算的。要接着比，让' + who2 +
            '用今天的页面重发一次码，再打一张。</div>';
+    } else if (days > TIE_STALE_DAYS) {
+      h += '<div class="hd-life dead"><b>这些数是 ' + days + ' 天前算的，现在就该重打。</b>' +
+           '别再拿这张比——让' + who2 + '用今天的页面重发一次码；过期的是数，不是你们谈拢的事，说过的话照样算。</div>';
+    } else {
+      var left = TIE_STALE_DAYS - days;
+      h += '<div class="hd-life">' +
+           (left <= 0 ? '到今天满 7 天，' : '还有 ' + left + ' 天（到 <b>' + expDay(signed, TIE_STALE_DAYS) + '</b>），') +
+           '<b>就别再拿它比了</b>——要接着比，让' + who2 + '用今天的页面重发一次码。</div>';
     }
     var same = pk.length === mk.length && pk.every(function(k){ return mk.indexOf(k) >= 0; });
     if (same && pk.length) {
@@ -553,8 +575,7 @@ const TIE_STALE_DAYS = 7;
           '<div class="lb2" style="color:#3145a5">上一轮定下的 ________　　这一轮要谈 ________</div>'
         : '<div class="lb2" style="color:#3145a5">上一轮定下的 ______　　这一轮要谈 ______</div>';
       h += '<div class="hd-decide" style="border-top:none;margin-top:1.2mm;padding-top:0">' + pads +
-           '<div class="lb2" style="color:#6b7688;font-size:6.6pt">（把' + (R3 ? '前面几张' : '前一张') + '纸上的「我们讨论后决定的是」照抄过来；这一页不知道它们写了什么。）</div>' +
-           '<div class="lb2" style="color:#6b7688;font-size:6.6pt">（号 <b>' + esc(tieNo(cur)) + '</b>：上一张同号＝同一批名字与勾选，是续页；号不同＝中间改过东西，不是续页。）</div></div>';
+           '<div class="lb2" style="color:#6b7688;font-size:6.5pt">（照抄' + (R3 ? '前面几张' : '前一张') + '纸上的「我们讨论后决定的是」——这一页不知道它们写了什么。号 <b>' + esc(tieNo(cur)) + '</b>：上一张同号＝同一批名字与勾选。）</div></div>';
     }
     h += '<div class="hd-decide"><div class="lb2">我们讨论后决定的是（写在纸上，才是决定；这张纸只记到讨论为止）</div>' +
          '<div class="ln"></div><div class="ln"></div><div class="ln"></div>' +

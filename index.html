@@ -27,6 +27,11 @@
   .warn{border-left:3px solid #d08b2c;background:#fff8ec;padding:10px 12px;border-radius:6px;font-size:13.5px;color:#8a5a12;margin-top:12px}
   .foot{font-size:12px;color:#8b95a6;line-height:1.8;margin-top:22px;border-top:1px solid var(--line);padding-top:14px}
   a{color:var(--brand)}
+  .move{background:linear-gradient(180deg,#eef5ff,#e6f0ff);border:1px solid #b8d1f5;border-radius:9px;
+        padding:12px 14px;margin:14px 0 4px;font-size:13.5px;line-height:1.75;color:#24406e}
+  .move b{color:#123a75}
+  .move .go{display:inline-block;margin-top:7px;background:var(--brand);color:#fff;text-decoration:none;
+        padding:6px 13px;border-radius:7px;font-weight:700;font-size:13px}
 </style>
 <script>
 /* P80：P65 之后站点根换成了这张说明页，于是 P65 之前发出去的 root#r=… 分享链接
@@ -38,16 +43,29 @@ if (/^#r=/.test(location.hash)) location.replace("share.html" + location.hash);
 <div class="wrap">
   <div class="kicker">起 名 助 手 · 只 读 报 告 站</div>
   <h1>这里只做一件事：让家人打开链接就看见报告</h1>
+
+  <div class="move">
+    <b>这个站已经搬家了。</b>新的地址是 <b>george351419-sys.github.io/name/</b>——
+    那边<b>不用下载压缩包，直接在网页上填姓氏和生辰就能生成</b>。
+    <br>这里的只读报告页和口径页都还在、旧链接不会失效，只是从今天起不再更新。
+    <a class="go" href="https://george351419-sys.github.io/name/">去新站看看 →</a>
+  </div>
   <p class="lead">每一份报告都是一个链接，命盘、候选、每个名字的分项都在里面。打开就能看，不注册、不登录、也不上传任何数据——因为这里只有网页，没有服务器。</p>
 
   <div class="card">
-    <h2>想生成一份新报告？在你自己电脑上跑</h2>
+    <h2>想生成一份新报告？两个办法</h2>
+    <p class="note" style="margin-bottom:8px"><b>办法一（推荐，什么都不用装）：</b>打开新站
+      <a href="https://george351419-sys.github.io/name/">george351419-sys.github.io/name/</a>，
+      填姓氏、生辰、性别，点 <b>生成候选</b>。第一次要等 6—60 秒（在下载约 13MB 的计算内核），
+      之后浏览器会缓存，再开近乎秒开。算的过程全在你自己的浏览器里，出生信息不上传。</p>
+    <p class="note" style="margin-bottom:10px"><b>办法二（离线用）：</b>解压「起名引擎」压缩包，Mac 双击
+      <span class="code">启动.command</span>，Windows 双击 <span class="code">启动.bat</span>，行为完全一样。</p>
     <ol>
       <li>解压「起名引擎」压缩包，Mac 双击 <span class="code">启动.command</span>，Windows 双击 <span class="code">启动.bat</span>。</li>
       <li>浏览器会打开生成页：填姓氏、生辰、性别，点 <b>生成候选</b>（第一次要等 5—7 秒，是在下载计算内核）。</li>
       <li>挑好后点 <b>复制分享链接</b>，把那条链接发出去；家人点开落到本页的只读版。</li>
     </ol>
-    <div class="warn">本站<b>不能</b>直接生成：生成要靠 Pyodide 在浏览器里算八字，这套东西只跟着压缩包走，没有部署在这个站点上。所以你在根地址这里看不到输入框——不是坏了，是本来就不在这儿算。</div>
+    <div class="warn">说明一下历史：这个老站确实<b>不能</b>生成——它当初只放了报告页，计算内核没往这儿部署。新站把内核一起部署了，所以现在能在线算。<b>这个老站保持只读，不再加功能</b>，免得两份代码各走各的。</div>
   </div>
 
   <div class="card">

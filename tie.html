@@ -170,7 +170,7 @@ th .nm{font-size:14px;color:#20242c;font-weight:700}
   </div>
 
   <div class="foot"><b>这一页没有推荐。</b>它只把两个人各自在意的几条摊开；谁的名字更好，不在这张纸的权限里。<br>
-    码格式 NZ2：码尾两位是校验位（模 1296），改一个字符就打不开 · 这一页是引擎 2.18.0 出的；上面那串码可能是旧版签的，数值以码里为准</div>
+    码格式 NZ2：码尾两位是校验位（模 1296），改一个字符就打不开 · 这一页是引擎 2.19.0 出的；上面那串码可能是旧版签的，数值以码里为准</div>
 </div>
 
   <div class="hd-bar">
@@ -395,7 +395,7 @@ const TIE_STALE_DAYS = 7;
 (function(){
   var LB = { k_st: "好写好认", k_ph: "念着顺", k_cant: "粤语不撞耳", k_cn: "换个算法也稳",
     k_dup: "不重名", k_cl: "连读不别扭", k_pit: "没有已知的坑", k_g: "字义有据", k_el: "合五行" };
-  var VER = "2.18.0";          // 这一页自己的引擎版本（码里那个 p.v 是签发时的版本，两者会不同）
+  var VER = "2.19.0";          // 这一页自己的引擎版本（码里那个 p.v 是签发时的版本，两者会不同）
   var ORDER = ["k_st", "k_ph", "k_cant", "k_cn", "k_dup", "k_cl", "k_pit", "k_g", "k_el"];
   var cur = null, mine = [];
   /* P110：纸上那个码扫出来应该直接是一页，而不是一段要人去贴的文本。
@@ -462,8 +462,12 @@ const TIE_STALE_DAYS = 7;
     h += '<div>你这边记着：<b>' + (mine.v ? STEP_LB4[mine.v] + (mine.a ? '' : (mine.d ? '（' + fmtMD(mine.d) + ' 点的）' : '（没带日子）')) : '还没记') + '</b>' +
       (mine.a ? ' <span class="mini">这一格是照他记的填的，不是你自己问到的——' + adoptTxt(mine) + '</span>' : '') + '</div>';
     if (his && mine.v && his !== mine.v)
-      h += '<div style="color:#a3321f"><b>两边记的不一样</b>：他说「' + STEP_LB4[his] + '」，你说「' + STEP_LB4[mine.v] + '」。谁对不知道——问一句，比接着算有用。</div>';
-    else if (his && mine.v) h += '<div style="color:#2f6b46">两边一样。</div>';
+      h += '<div style="color:#a3321f"><b>两边记的不一样</b>：他说「' + STEP_LB4[his] + '」，你说「' + STEP_LB4[mine.v] + '」。谁对不知道——问一句，比接着算有用。' +
+        (mine.a ? '<br><span style="color:#7a5a12">你这边那格是 <b>' + (fmtMD(mine.d) || "那时") + '</b> 照他 <b>' + (fmtMD(mine.hd) || "当时那句") +
+          '</b> 填的——他现在的码已经不一样了，可能是他后来改过。</span>' : '') + '</div>';
+    else if (his && mine.v) h += mine.a
+      ? '<div style="color:#2f6b46">两边一样——但<b>你这格是照他记的填的</b>，这个「一样」是抄来的，不是你问到的。</div>'
+      : '<div style="color:#2f6b46">两边一样。</div>';
     else if (his && !mine.v) h += '<div class="mini">你这边还没记——他说的先当参考，别当结论。</div>';
     h += '</div>';
     h += '<div class="row" style="margin-top:7px"><button id="shareGo">把我记的这一步带上，重发一次码</button>' +
@@ -478,8 +482,13 @@ const TIE_STALE_DAYS = 7;
       if (mm.v) { q.sp = mm.v; q.sd = mm.d || _tieToday(); } else { delete q.sp; delete q.sd; }
       var c = tieCode(q);
       $("code").value = c; open(c);
+      /* P129：抄来的那一格也能重发，但重发出去就只剩「你的说法」了——
+         码里没有位置标记「这是抄的」，所以必须在这里说清，不能让它悄悄洗白。 */
       $("shareTip").innerHTML = mm.v
-        ? '码已重发，带上了「' + STEP_LB4[mm.v] + '」。号没变（<b>' + esc(tieNo(q)) + '</b>）——同一批名字与勾选，人走到哪一步不换号。'
+        ? (mm.a
+            ? '码已重发，带上了「' + STEP_LB4[mm.v] + '」。号没变（<b>' + esc(tieNo(q)) + '</b>）。<b>但要说清</b>：这一格是照他记的填的，' +
+              '对方收到只会看见「' + STEP_LB4[mm.v] + '（' + (fmtMD(mm.d) || "今天") + ' 点的）」，<b>看不见它是抄来的</b>。'
+            : '码已重发，带上了「' + STEP_LB4[mm.v] + '」。号没变（<b>' + esc(tieNo(q)) + '</b>）——同一批名字与勾选，人走到哪一步不换号。')
         : '码里已经没有这一格了。';
     };
     if ($("shareClr")) $("shareClr").onclick = function(){
